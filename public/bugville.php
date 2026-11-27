@@ -10,6 +10,7 @@ declare(strict_types=1);
  * закриту місію чи іспит закритого будинку сервер не віддає й за прямим посиланням (bugville-mission.php, bv-api.php).
  * Назви рівнів і місій — з bv_world_texts (міграція № 41). Без реклами, статистики переглядів і сторонніх ресурсів.
  * Видима для всіх лише з 'bugville_public' => true; інакше — лише admin (решті 404).
+ * ?tab=rating — вкладка «Рейтинг» (app/bugville/bv-leaderboard-page.php, міграція № 42).
  */
 
 require_once __DIR__ . '/../app/auth.php';
@@ -82,6 +83,46 @@ $nextMs = $nextId !== null ? $all[$nextId] : null;
 // Обраний будинок: той, де наступна місія (усе пройдено — останній відкритий).
 $selLevel = $nextMs !== null ? (int) $nextMs['level'] : (int) $levels[count($levels) - 1]['id'];
 
+// Смужка звання й рахунку — спільна для вкладок «Місто» і «Рейтинг».
+ob_start(); ?>
+    <header class="bvh-bar">
+        <div class="bvh-rank" title="Звання зростає разом з XP">
+            <span class="bvh-rank__no" aria-hidden="true"><?= (int) $rankNo ?></span>
+            <span class="bvh-rank__t"><small>Ваше звання</small><b><?= bv_h($rk['rank']['title']) ?></b></span>
+            <span class="bvh-meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= $rankPct ?>"
+                  aria-label="<?= $rk['next'] === null ? 'Найвище звання' : bv_h('До звання «' . $rk['next']['title'] . '»: ' . ((int) $totals['xp'] - $rankFrom) . ' із ' . ($rankTo - $rankFrom) . ' XP') ?>"><i style="width: <?= max(3, $rankPct) ?>%"></i></span>
+        </div>
+        <ul class="bvh-pills" aria-label="Ваш рахунок">
+            <li><i>XP</i> <?= (int) $totals['xp'] ?></li>
+            <li><i aria-label="Зірки">★</i> <?= (int) $totals['stars'] ?></li>
+            <?php if ($saveId !== null): ?><li><i aria-label="Монети">●</i> <?= (int) $totals['coins'] ?></li><?php endif; ?>
+        </ul>
+        <?php if ($saveId === null && $doneCount > 0): ?>
+            <p class="bvh-guestnote">Це прогрес цього сеансу. <a href="<?= bv_h(auth_login_url('bugville.php', 'register.php')) ?>">Зареєструйтесь, щоб зберегти</a>.</p>
+        <?php endif; ?>
+    </header>
+<?php
+$barHtml = (string) ob_get_clean();
+
+/** Вкладки першої сторінки гри: «Місто» і «Рейтинг» (звичайні посилання). */
+function bvh_tabs(string $active): string
+{
+    $tabs = ['city' => ['Місто', 'bugville.php'], 'rating' => ['Рейтинг', 'bugville.php?tab=rating']];
+    $h = '<nav class="bvh-tabs" aria-label="Розділи гри">';
+    foreach ($tabs as $k => [$label, $href]) {
+        $h .= '<a href="' . bv_h($href) . '"' . ($k === $active ? ' aria-current="page" class="is-on"' : '') . '>' . bv_h($label) . '</a>';
+    }
+
+    return $h . '</nav>';
+}
+
+// Вкладка «Рейтинг» (міграція № 42): окремий шаблон, без карти міста.
+if (($_GET['tab'] ?? '') === 'rating') {
+    require __DIR__ . '/../app/bugville/bv-leaderboard-page.php';
+
+    return;
+}
+
 $examStatus = [];
 foreach ($levels as $lv) {
     try {
@@ -151,22 +192,8 @@ bv_page_start('Місто', ['user' => $account, 'back' => '/', 'next' => 'bugvi
 <main class="bv-main bvh" id="bv-main">
     <h1 class="bv-sr">Багвіль — місто поломок</h1>
 
-    <header class="bvh-bar">
-        <div class="bvh-rank" title="Звання зростає разом з XP">
-            <span class="bvh-rank__no" aria-hidden="true"><?= (int) $rankNo ?></span>
-            <span class="bvh-rank__t"><small>Ваше звання</small><b><?= bv_h($rk['rank']['title']) ?></b></span>
-            <span class="bvh-meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= $rankPct ?>"
-                  aria-label="<?= $rk['next'] === null ? 'Найвище звання' : bv_h('До звання «' . $rk['next']['title'] . '»: ' . ((int) $totals['xp'] - $rankFrom) . ' із ' . ($rankTo - $rankFrom) . ' XP') ?>"><i style="width: <?= max(3, $rankPct) ?>%"></i></span>
-        </div>
-        <ul class="bvh-pills" aria-label="Ваш рахунок">
-            <li><i>XP</i> <?= (int) $totals['xp'] ?></li>
-            <li><i aria-label="Зірки">★</i> <?= (int) $totals['stars'] ?></li>
-            <?php if ($saveId !== null): ?><li><i aria-label="Монети">●</i> <?= (int) $totals['coins'] ?></li><?php endif; ?>
-        </ul>
-        <?php if ($saveId === null && $doneCount > 0): ?>
-            <p class="bvh-guestnote">Це прогрес цього сеансу. <a href="<?= bv_h(auth_login_url('bugville.php', 'register.php')) ?>">Зареєструйтесь, щоб зберегти</a>.</p>
-        <?php endif; ?>
-    </header>
+    <?= bvh_tabs('city') ?>
+    <?= $barHtml ?>
 
     <section class="bvh-town" aria-label="Місто Багвіль">
         <svg class="bvh-sky" viewBox="0 0 400 160" preserveAspectRatio="none" aria-hidden="true" focusable="false"><g fill="#fff" opacity=".9"><circle cx="30" cy="30" r="1.6"/><circle cx="90" cy="70" r="1.2"/><circle cx="150" cy="22" r="1.8"/><circle cx="240" cy="55" r="1.3"/><circle cx="310" cy="25" r="1.7"/><circle cx="370" cy="75" r="1.2"/><circle cx="200" cy="100" r="1"/><circle cx="60" cy="120" r="1.1"/><circle cx="270" cy="110" r="1.3"/></g></svg>
@@ -325,6 +352,8 @@ bv_page_start('Місто', ['user' => $account, 'back' => '/', 'next' => 'bugvi
                 <span><b>Майстерня</b><small>Прикраси для героя за монети гри</small></span>
             <?php endif; ?>
         </a>
+        <a class="bvh-card bvh-link" href="bugville.php?tab=rating"><span class="bvh-link__i" aria-hidden="true">🏆</span>
+            <span><b>Рейтинг гравців</b><small>Тиждень, місяць і весь час</small></span></a>
     </section>
 
     <?php if ($prog !== null && $prog['badges'] !== []): $got = count(array_filter($prog['badges'], static fn($b) => $b['earned'])); ?>

@@ -13,6 +13,9 @@ declare(strict_types=1);
  *                              коли пул ≥ 3 × завдань).
  *   ?view=workshop           — каталог Майстерні (перегляд): предмет, вид, ціна, статус, скільки разів куплено.
  *   ?view=words              — Книга чарівних слів: слова з bv_words, статус, скільки гравців вивчили (перегляд).
+ *   ?view=leaderboard        — рейтинг (міграція № 42): скарги на псевдоніми, підозрілі (flagged), приховані й заблоковані
+ *                              гравці; дії — скинути псевдонім на «Гравець№…», приховати / показати, заблокувати / розблокувати,
+ *                              зняти позначку «підозрілий», відхилити скаргу. Кожна дія пишеться в bv_admin_log.
  * Звання, значки й майстерня зʼявляться тут разом із їхніми таблицями.
  */
 
@@ -22,6 +25,7 @@ require_once __DIR__ . '/../app/bugville/bv-missions.php';
 require_once __DIR__ . '/../app/bugville/bv-crm.php';
 require_once __DIR__ . '/../app/bugville/bv-words.php';
 require_once __DIR__ . '/../app/bugville/bv-workshop.php';
+require_once __DIR__ . '/../app/bugville/bv-leaderboard.php';
 
 /** @var PDO $pdo */
 $pdo = require __DIR__ . '/../config/database.php';
@@ -87,6 +91,25 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             exit;
         }
         $view = 'progress';
+    } elseif ($action === 'lb_admin') {
+        $act = (string) ($_POST['act'] ?? '');
+        $rid = (int) ($_POST['report'] ?? 0);
+        try {
+            $r = bv_lb_admin_action($pdo, (int) $uid, $act, (int) ($_POST['user'] ?? 0), $rid > 0 ? $rid : null);
+        } catch (Throwable $ex) {
+            error_log('[bugville] lb admin: ' . get_class($ex));
+            $r = ['ok' => false, 'error' => 'db'];
+        }
+        if ($r['ok']) {
+            $labels = ['nick_reset' => 'Псевдонім скинуто' . (isset($r['nickname']) ? ' на «' . $r['nickname'] . '»' : ''), 'hide' => 'Гравця приховано з рейтингу',
+                'unhide' => 'Гравця знову показано', 'block' => 'Гравця заблоковано в рейтингу', 'unblock' => 'Гравця розблоковано',
+                'unflag' => 'Позначку «підозрілий» знято', 'report_dismiss' => 'Скаргу відхилено'];
+            $_SESSION['bv_crm_flash'] = ($labels[$act] ?? 'Готово') . '. Дію записано в журнал.';
+            header('Location: crm-bugville.php?view=leaderboard');
+            exit;
+        }
+        $errors[] = 'Не вдалося виконати дію (' . $r['error'] . ').';
+        $view = 'leaderboard';
     } else {
         $errors[] = 'Невідома дія.';
     }
@@ -116,7 +139,14 @@ $adminPanel = static function (array $pv) use ($e): string {
         . ($pv['hint'] !== '' ? '<p><strong>Підказка:</strong> ' . $e($pv['hint']) . '</p>' : '')
         . '<p class="rep__note">Ключ варіанта: ' . $e($pv['key']) . ($pv['seed'] !== null ? ' · seed ' . $e($pv['seed']) : '') . '</p></div>';
 };
-$tabs = ['missions' => 'Місії', 'exams' => 'Іспити', 'progress' => 'Звання й значки', 'words' => 'Слова', 'workshop' => 'Майстерня'];
+$tabs = ['missions' => 'Місії', 'exams' => 'Іспити', 'progress' => 'Звання й значки', 'words' => 'Слова', 'workshop' => 'Майстерня', 'leaderboard' => 'Рейтинг'];
+/** Кнопка дії адміна над гравцем рейтингу (POST + CSRF). */
+$lbBtn = static function (string $act, int $user, string $label, int $report = 0) use ($e): string {
+    return '<form method="post" action="crm-bugville.php?view=leaderboard" style="display:inline">' . csrf_field()
+        . '<input type="hidden" name="action" value="lb_admin"><input type="hidden" name="act" value="' . $e($act) . '">'
+        . '<input type="hidden" name="user" value="' . $user . '">' . ($report > 0 ? '<input type="hidden" name="report" value="' . $report . '">' : '')
+        . '<button type="submit" class="rep-btn">' . $e($label) . '</button></form> ';
+};
 ?>
 <!DOCTYPE html>
 <html lang="uk">
@@ -404,6 +434,102 @@ $tabs = ['missions' => 'Місії', 'exams' => 'Іспити', 'progress' => '�
         <?php endforeach; ?>
         </tbody>
     </table></div>
+
+<?php elseif ($view === 'leaderboard'):
+    $lbOk = true;
+    try {
+        $reports = $pdo->query("SELECT r.id, r.reported_user_id, r.reporter_id, r.nickname, r.reason, r.created_at, p.nickname AS now_nick,
+                                       p.hidden_by_admin, p.blocked_by_admin,
+                                       (SELECT COUNT(*) FROM bv_nickname_reports r2 WHERE r2.reported_user_id = r.reported_user_id AND r2.status = 'open') AS open_cnt
+                                FROM bv_nickname_reports r LEFT JOIN bv_players p ON p.user_id = r.reported_user_id
+                                WHERE r.status = 'open' ORDER BY r.created_at LIMIT 100")->fetchAll(PDO::FETCH_ASSOC);
+        $flaggedRows = $pdo->query('SELECT user_id, nickname, flag_reason, flagged_at FROM bv_players WHERE flagged = 1 ORDER BY flagged_at DESC LIMIT 100')
+            ->fetchAll(PDO::FETCH_ASSOC);
+        $restricted = $pdo->query('SELECT user_id, nickname, hidden_by_admin, blocked_by_admin FROM bv_players
+                                   WHERE hidden_by_admin = 1 OR blocked_by_admin = 1 ORDER BY user_id LIMIT 200')->fetchAll(PDO::FETCH_ASSOC);
+        $log = $pdo->query('SELECT created_at, admin_id, action, target_user_id, details FROM bv_admin_log ORDER BY id DESC LIMIT 40')
+            ->fetchAll(PDO::FETCH_ASSOC);
+        $lbLatest = bv_lb_latest($pdo);
+        $lbCount = 0;
+        if ($lbLatest !== null) {
+            $cst = $pdo->prepare("SELECT COUNT(*) FROM bv_leaderboard_snapshots WHERE snap_date = :d AND period = 'all'");
+            $cst->execute([':d' => $lbLatest['snap_date']]);
+            $lbCount = (int) $cst->fetchColumn();
+        }
+    } catch (Throwable) {
+        $lbOk = false;
+    }
+    $actNames = ['nick_reset' => 'скинуто псевдонім', 'hide' => 'приховано', 'unhide' => 'показано', 'block' => 'заблоковано', 'unblock' => 'розблоковано',
+        'unflag' => 'знято «підозрілий»', 'report_dismiss' => 'скаргу відхилено'];
+    ?>
+    <?php if (!$lbOk): ?>
+        <p class="bvc-warn">Таблиць рейтингу ще немає — застосуйте міграцію database/migration-2026-11-27-bugville-leaderboard.sql (№ 42).</p>
+    <?php else: ?>
+        <p class="rep__note">Останній знімок: <?= $lbLatest !== null ? $e(bv_lb_fmt_time($lbLatest['finished_at'])) . ' (дата ' . $e($lbLatest['snap_date']) . ', у таблиці «за весь час» — ' . $lbCount . ' гравців)' : 'ще не було' ?>.
+            Приховування, блокування й скидання псевдоніма діють на сторінці рейтингу одразу; знімок перераховується щодня о 00:05.
+            <a href="bugville.php?tab=rating">Відкрити рейтинг</a></p>
+
+        <h2 class="rep__h2">Скарги на псевдоніми (<?= count($reports) ?>)</h2>
+        <?php if ($reports === []): ?><p class="bvc-ok">Нових скарг немає.</p><?php else: ?>
+        <div class="rep-table-wrap"><table class="rep-table">
+            <thead><tr><th>Коли</th><th>Псевдонім у скарзі</th><th>Зараз</th><th>Причина</th><th>Скарг на гравця</th><th>Гравець / хто скаржився</th><th>Дії</th></tr></thead>
+            <tbody>
+            <?php foreach ($reports as $rp): $tu = (int) $rp['reported_user_id']; ?>
+                <tr><td><?= $e(bv_lb_fmt_time($rp['created_at'])) ?></td><td><strong><?= $e($rp['nickname']) ?></strong></td>
+                    <td><?= $e($rp['now_nick'] ?? '—') ?><?= (int) ($rp['hidden_by_admin'] ?? 0) ? ' <span class="bvc-warn">(прихований)</span>' : '' ?><?= (int) ($rp['blocked_by_admin'] ?? 0) ? ' <span class="bvc-bad">(заблокований)</span>' : '' ?></td>
+                    <td><?= $e(BV_LB_REPORT_REASONS[$rp['reason']] ?? $rp['reason']) ?></td><td><?= (int) $rp['open_cnt'] ?></td>
+                    <td><code>#<?= $tu ?></code> / <code>#<?= (int) $rp['reporter_id'] ?></code></td>
+                    <td><?= $lbBtn('nick_reset', $tu, 'Скинути псевдонім', (int) $rp['id']) . $lbBtn('hide', $tu, 'Приховати', (int) $rp['id'])
+                        . $lbBtn('block', $tu, 'Заблокувати', (int) $rp['id']) . $lbBtn('report_dismiss', $tu, 'Відхилити', (int) $rp['id']) ?></td></tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table></div>
+        <?php endif; ?>
+
+        <h2 class="rep__h2">Підозріла активність (<?= count($flaggedRows) ?>)</h2>
+        <p class="rep__note">Позначені автоматично під час щоденного перерахунку. До розгляду їх немає в рейтингу. «Зняти позначку» — гравець повертається
+            в рейтинг з наступного оновлення, і автоматично його більше не позначатимуть.</p>
+        <?php if ($flaggedRows === []): ?><p class="bvc-ok">Немає.</p><?php else: ?>
+        <div class="rep-table-wrap"><table class="rep-table">
+            <thead><tr><th>Гравець</th><th>Псевдонім</th><th>Причина</th><th>Коли</th><th>Дії</th></tr></thead>
+            <tbody>
+            <?php foreach ($flaggedRows as $fr): $tu = (int) $fr['user_id']; ?>
+                <tr><td><code>#<?= $tu ?></code></td><td><?= $e($fr['nickname'] ?? '—') ?></td><td><?= $e($fr['flag_reason'] ?? '') ?></td>
+                    <td><?= $e(bv_lb_fmt_time($fr['flagged_at'])) ?></td>
+                    <td><?= $lbBtn('unflag', $tu, 'Зняти позначку') . $lbBtn('block', $tu, 'Заблокувати') ?></td></tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table></div>
+        <?php endif; ?>
+
+        <h2 class="rep__h2">Приховані й заблоковані (<?= count($restricted) ?>)</h2>
+        <?php if ($restricted === []): ?><p class="bvc-ok">Немає.</p><?php else: ?>
+        <div class="rep-table-wrap"><table class="rep-table">
+            <thead><tr><th>Гравець</th><th>Псевдонім</th><th>Стан</th><th>Дії</th></tr></thead>
+            <tbody>
+            <?php foreach ($restricted as $rr): $tu = (int) $rr['user_id']; ?>
+                <tr><td><code>#<?= $tu ?></code></td><td><?= $e($rr['nickname'] ?? '—') ?></td>
+                    <td><?= (int) $rr['hidden_by_admin'] ? 'прихований ' : '' ?><?= (int) $rr['blocked_by_admin'] ? 'заблокований' : '' ?></td>
+                    <td><?= ((int) $rr['hidden_by_admin'] ? $lbBtn('unhide', $tu, 'Показати') : '') . ((int) $rr['blocked_by_admin'] ? $lbBtn('unblock', $tu, 'Розблокувати') : '') ?></td></tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table></div>
+        <?php endif; ?>
+
+        <h2 class="rep__h2">Журнал дій</h2>
+        <?php if ($log === []): ?><p class="rep__note">Поки порожньо.</p><?php else: ?>
+        <div class="rep-table-wrap"><table class="rep-table">
+            <thead><tr><th>Коли</th><th>Адмін</th><th>Дія</th><th>Гравець</th><th>Деталі</th></tr></thead>
+            <tbody>
+            <?php foreach ($log as $l): ?>
+                <tr><td><?= $e(bv_lb_fmt_time($l['created_at'])) ?></td><td><code>#<?= (int) $l['admin_id'] ?></code></td>
+                    <td><?= $e($actNames[$l['action']] ?? $l['action']) ?></td><td><?= $l['target_user_id'] !== null ? '<code>#' . (int) $l['target_user_id'] . '</code>' : '—' ?></td>
+                    <td><?= $e($l['details'] ?? '') ?></td></tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table></div>
+        <?php endif; ?>
+    <?php endif; ?>
 
 <?php else: $rows = bv_crm_missions($pdo); $warn = count(array_filter($rows, static fn($r) => $r['warnings'] !== [])); ?>
     <p class="<?= $warn > 0 ? 'bvc-warn' : 'bvc-ok' ?>"><?= $warn > 0 ? "Місій із попередженнями: $warn з " . count($rows) . '.' : 'Усі місії готові.' ?></p>

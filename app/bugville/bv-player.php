@@ -286,7 +286,16 @@ function bv_reward_checked(PDO $pdo, string $token, array $r, array $ctx): array
 const BV_PLAYER_TABLES = [
     'bv_xp_log', 'bv_exam_tasks', 'bv_attempts', 'bv_seen_variants',
     'bv_progress', 'bv_wallet', 'bv_daily_results', 'bv_user_badges', 'bv_user_words', 'bv_user_items', 'bv_user_look', 'bv_streaks', 'bv_certificates',
+    'bv_leaderboard_snapshots',
     'bv_players',
+];
+
+/**
+ * Таблиці, де гравець записаний не в полі user_id: таблиця → поля. Скарги на псевдонім (його й від нього) видаляються
+ * разом з гравцем. Журнал дій адміна (bv_admin_log) лишається: у ньому лише номер акаунта й дія.
+ */
+const BV_PLAYER_TABLES_OTHER = [
+    'bv_nickname_reports' => ['reported_user_id', 'reporter_id'],
 ];
 
 /**
@@ -302,7 +311,7 @@ function bv_delete_player_data(PDO $pdo, int $userId, bool $dryRun = false): arr
         throw new InvalidArgumentException('user_id must be positive');
     }
     $exists = [];
-    foreach (BV_PLAYER_TABLES as $t) {
+    foreach (array_merge(BV_PLAYER_TABLES, array_keys(BV_PLAYER_TABLES_OTHER)) as $t) {
         try {
             $pdo->query("SELECT 1 FROM $t LIMIT 0");
             $exists[$t] = true;
@@ -320,6 +329,16 @@ function bv_delete_player_data(PDO $pdo, int $userId, bool $dryRun = false): arr
             }
             $st = $pdo->prepare($dryRun ? "SELECT COUNT(*) FROM $t WHERE user_id = :u" : "DELETE FROM $t WHERE user_id = :u");
             $st->execute([':u' => $userId]);
+            $out[$t] = $dryRun ? (int) $st->fetchColumn() : $st->rowCount();
+        }
+        foreach (BV_PLAYER_TABLES_OTHER as $t => $cols) {
+            if (!$exists[$t]) {
+                $out[$t] = null;
+                continue;
+            }
+            $where = implode(' OR ', array_map(static fn($i, $c) => "$c = :u$i", array_keys($cols), $cols));
+            $st = $pdo->prepare($dryRun ? "SELECT COUNT(*) FROM $t WHERE $where" : "DELETE FROM $t WHERE $where");
+            $st->execute(array_combine(array_map(static fn($i) => ":u$i", array_keys($cols)), array_fill(0, count($cols), $userId)));
             $out[$t] = $dryRun ? (int) $st->fetchColumn() : $st->rowCount();
         }
         $dryRun ? $pdo->rollBack() : $pdo->commit();

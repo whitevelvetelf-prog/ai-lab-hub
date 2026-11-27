@@ -24,6 +24,8 @@ declare(strict_types=1);
  *   exam_start   — {exam} → {token, tasks: [{n, scene, answered}]}; незавершений іспит продовжується (лише акаунт 16+).
  *   exam_answer  — {token, n, answer} → прийнято (правильність — лише в підсумку).
  *   exam_finish  — {token} → бал, складено, розбори, нагорода й грамота за перше складання.
+ *   leaderboard  — {period: week|month|all} → рейтинг зі щоденного знімка: місце, псевдонім, бали, звання, значки, зміна;
+ *                  me — рядок «Ваше місце» того, хто ввійшов. Без user_id, пошти, імені акаунта, IP, віку (міграція № 42).
  * Помилки: 400 bad_request / bad_answer, 401 auth_required, 403 cross_site / csrf, 404 not_found, 405, 410 expired,
  *          429 rate_limited, 503 unavailable (таблиці гри не створено).
  */
@@ -37,6 +39,7 @@ require_once __DIR__ . '/../app/bugville/bv-progress.php';
 require_once __DIR__ . '/../app/bugville/bv-scene-play.php';
 require_once __DIR__ . '/../app/bugville/bv-words.php';
 require_once __DIR__ . '/../app/bugville/bv-workshop.php';
+require_once __DIR__ . '/../app/bugville/bv-leaderboard.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -321,6 +324,20 @@ switch ($action) {
             bv_api_out(['ok' => false, 'error' => $r['error']] + array_intersect_key($r, ['price' => 1, 'balance' => 1]), $codes[$r['error']] ?? 400);
         }
         bv_api_out($r + ['balance' => bv_ws_balance($pdo, $uid)] + $who);
+
+    // ---------- Рейтинг (лише читання; бали й місця рахує сервер у щоденному знімку) ----------
+    case 'leaderboard':
+        if (!bv_lb_view_rate_ok($pdo, (string) $ctx['ip'])) {
+            bv_api_out(['ok' => false, 'error' => 'rate_limited'], 429);
+        }
+        try {
+            bv_lb_ensure_today($pdo);
+            $v = bv_lb_view($pdo, is_string($in['period'] ?? null) ? $in['period'] : 'week', $accountId);
+        } catch (Throwable $e) {
+            error_log('[bugville] leaderboard api: ' . get_class($e));
+            bv_api_out(['ok' => false, 'error' => 'unavailable'], 503);
+        }
+        bv_api_out(['ok' => true, 'leaderboard' => $v] + $who);
 
     default:
         bv_api_out(['ok' => false, 'error' => 'bad_request'], 400);
