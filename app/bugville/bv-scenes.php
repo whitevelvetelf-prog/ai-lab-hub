@@ -19,8 +19,9 @@ require_once __DIR__ . '/bv-config.php';
 require_once __DIR__ . '/bv-content.php';
 require_once __DIR__ . '/bv-scene-form.php';
 require_once __DIR__ . '/bv-scene-table.php';
+require_once __DIR__ . '/bv-scene-report.php';
 
-const BV_SCENE_TYPES = ['input_machine', 'form_scene', 'table_scene'];
+const BV_SCENE_TYPES = ['input_machine', 'form_scene', 'table_scene', 'report_scene'];
 const BV_SCENE_WALLET = 100;
 const BV_SCENE_BOTTLE_GOODS = ['лимонад', 'сік', 'вода', 'какао', 'компот', 'кефір'];
 const BV_SCENE_NOTES = [10, 20, 50, 100, 200];
@@ -30,6 +31,7 @@ function bv_scene_generators(): array
 {
     return ['machine_change' => 'bv_scene_gen_change', 'machine_zero' => 'bv_scene_gen_zero', 'machine_limit' => 'bv_scene_gen_limit',
         'machine_minus' => 'bv_scene_gen_minus', 'machine_boundary' => 'bv_scene_gen_boundary'] + bv_form_generators() + bv_table_generators()
+        + bv_report_generators()
         + bv_daily_generators();
 }
 
@@ -269,6 +271,9 @@ function bv_scene_public(array $r): array
     if (($r['type'] ?? '') === 'table_scene') {
         return bv_table_public($r);
     }
+    if (($r['type'] ?? '') === 'report_scene') {
+        return bv_report_public($r);
+    }
     $good = (string) $r['good'];
     $title = mb_strtoupper($good);
     $base = ['type' => 'input_machine', 'kind' => $r['kind'], 'good' => $good, 'total' => count($r['bugs']), 'min_found' => (int) $r['min_found'],
@@ -299,6 +304,9 @@ function bv_scene_bug_card(array $r, string $bug, array $ctx = []): array
     }
     if (($r['type'] ?? '') === 'table_scene') {
         return bv_table_bug_card($r, $bug);
+    }
+    if (($r['type'] ?? '') === 'report_scene') {
+        return bv_report_bug_card($r, $bug);
     }
     $p = (int) ($r['price'] ?? 0);
     $max = (int) ($r['max'] ?? 0);

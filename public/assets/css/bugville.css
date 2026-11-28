@@ -502,6 +502,58 @@ a.bv-mission__link:hover { border-color: var(--bv-brand); background: var(--bv-b
 .bvs-ledger .bvs-msg { background: #e3f7ee; }
 .bvs-ledger .bvs-msg.is-bad { background: #ffd9d4; color: #7a1308; }
 
+
+/* ---------- Сцена «Скринька звітів» (report_scene, Глава 2): картка ситуації, записка, картки-заміни ---------- */
+.bvs-hall__box { position: relative; z-index: 1; display: flex; justify-content: center; margin-bottom: -4px; }
+.bvs-hall__svg { width: 120px; height: auto; }
+.bvs-desk { position: relative; z-index: 1; display: grid; gap: 12px; max-width: 520px; margin: 0 auto; }
+.bvs-case { background: #0d1a38; border: 3px solid #3a4a9a; border-radius: 12px; padding: 10px 12px; color: #f2f5ff; }
+.bvs-case h3 { font-size: .8rem; letter-spacing: .14em; text-transform: uppercase; color: #8a99e0; margin: 0 0 4px; }
+.bvs-case__where { margin: 0 0 6px; font: 800 .95rem var(--f-display); color: var(--lemon); }
+.bvs-case__story { margin: 0 0 6px; font-size: .92rem; line-height: 1.4; }
+.bvs-case__facts { margin: 0; padding-left: 18px; display: grid; gap: 2px; font-size: .88rem; font-weight: 700; overflow-wrap: anywhere; }
+.bvs-note { background: #fffbe0; color: #2c2c2c; border-radius: 10px; padding: 12px; display: grid; gap: 10px; box-shadow: 0 18px 30px rgba(0, 0, 0, .35);
+    border-top: 8px solid #2116ad; }
+.bvs-note[hidden] { display: none; }
+.bvs-note.is-shake { animation: bvs-shake .5s; }
+.bvs-note.is-done { border-top-color: #1d7a4b; }
+.bvs-note--new { border-top-color: #1d7a4b; }
+.bvs-note__lines { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.bvs-note--new .bvs-note__lines { padding-left: 18px; list-style: disc; font-weight: 700; font-size: .9rem; }
+.bvs-line { display: block; width: 100%; min-height: 44px; text-align: left; padding: 6px 8px; background: transparent; border: 2px solid #e3dcb8; border-radius: 8px;
+    font: 600 .9rem/1.3 var(--f-body); color: #222; overflow-wrap: anywhere; cursor: pointer; }
+.bvs-line b { color: #8a5a00; }
+.bvs-line:hover { background: #f4ecc4; }
+.bvs-line[aria-pressed="true"] { border-color: #2116ad; background: #eceafd; }
+.bvs-line[aria-pressed="true"]::before { content: "◎ "; color: #2116ad; }
+.bvs-line.is-found { border-color: #1d7a4b; background: #e3f7ee; }
+.bvs-line.is-found::before { content: "✓ "; color: #1d7a4b; }
+.bvs-line.is-wrong:not([aria-pressed="true"]) { border-style: dashed; border-color: #9aa0b8; }
+.bvs-line.is-wrong:not([aria-pressed="true"])::after { content: " (у порядку)"; color: #1d7a4b; font-weight: 800; }
+.bvs-line.is-moved { opacity: .55; text-decoration: line-through; cursor: default; }
+.bvs-line:focus-visible { outline: 3px solid #2116ad; outline-offset: 1px; }
+.bvs-note__act { display: grid; gap: 10px; }
+.bvs-cards { margin: 0; padding: 8px; border: 2px solid #e3dcb8; border-radius: 10px; display: grid; gap: 4px; min-width: 0; }
+.bvs-cards legend { padding: 0 4px; font-weight: 800; font-size: .9rem; color: #1b2559; }
+.bvs-cards.is-wrong { border-color: #b3261e; background: #fff4f2; }
+.bvs-cards.is-wrong legend::after { content: " — майстер повернув"; color: #b3261e; }
+.bvs-cardopt { display: flex; gap: 8px; align-items: flex-start; min-height: 44px; padding: 6px 8px; border-radius: 8px; background: #fff; border: 1px solid #e3dcb8;
+    font-size: .9rem; font-weight: 600; cursor: pointer; overflow-wrap: anywhere; }
+.bvs-cardopt input { width: 20px; height: 20px; margin: 1px 0 0; flex: 0 0 auto; accent-color: #2116ad; color-scheme: light; }
+.bvs-cardopt:has(input:checked) { border-color: #2116ad; background: #eceafd; }
+.bvs-cardopt:has(input:focus-visible) { outline: 3px solid #2116ad; outline-offset: 1px; }
+.bvs-note .bvs-msg { background: #e3f7ee; }
+.bvs-note .bvs-msg.is-bad { background: #ffd9d4; color: #7a1308; }
+
+/* Перемикач глав на першій сторінці */
+.bvh-chapters { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 4px 0 10px; }
+.bvh-chapters a, .bvh-chapters span.is-locked { display: grid; min-height: 44px; padding: 6px 14px; border-radius: 12px; background: rgba(255, 255, 255, .1);
+    color: #f2f5ff; text-decoration: none; font-weight: 800; border: 2px solid rgba(255, 255, 255, .25); }
+.bvh-chapters small { font-weight: 600; font-size: .78rem; opacity: .85; }
+.bvh-chapters a.is-on { background: #fff; color: #2116ad; border-color: #fff; }
+.bvh-chapters a:focus-visible { outline: 3px solid var(--lemon); outline-offset: 2px; }
+.bvh-chapters span.is-locked { opacity: .6; }
+
 @media (max-width: 420px) {
     .bvs { padding: 10px; border-radius: 16px; }
     .bvs-scene { padding: 14px 8px 0; }

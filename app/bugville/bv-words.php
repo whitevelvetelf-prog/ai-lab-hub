@@ -30,6 +30,22 @@ const BV_WORD_EXAMPLES = [
     'missing'   => ["The reader's name is missing.", 'Імені читача бракує.'],
     'mismatch'  => ['There is a mismatch in the columns.', 'У стовпцях невідповідність.'],
     'report'    => ['Write a short bug report.', 'Напиши короткий звіт про поломку.'],
+    // Глава 2 «Розповісти про поломку»
+    'title'       => ['The title says what is broken.', 'Заголовок каже, що зламалося.'],
+    'steps'       => ['Write the steps one by one.', 'Запиши кроки по черзі.'],
+    'result'      => ['The result was three coins.', 'Результат — три монети.'],
+    'issue'       => ['One issue, one report.', 'Одна поломка — один звіт.'],
+    'description' => ['The description has all the steps.', 'В описі є всі кроки.'],
+    'reproduce'   => ['Can you reproduce the bug?', 'Ти можеш повторити поломку?'],
+    'environment' => ['The bug happens only in this environment.', 'Поломка буває лише в цьому середовищі.'],
+    'screenshot'  => ['Add a screenshot to the report.', 'Додай знімок екрана до звіту.'],
+    'log'         => ['The log shows two tickets.', 'Журнал показує два квитки.'],
+    'version'     => ['The bug appeared in version 2.0.', 'Поломка зʼявилася у версії 2.0.'],
+    'severity'    => ['The severity of this bug is high.', 'Серйозність цієї поломки висока.'],
+    'priority'    => ['Fix the top priority first.', 'Спершу виправ найважливіше.'],
+    'status'      => ['The status is «Fixed».', 'Стан — «Виправлено».'],
+    'retest'      => ['Please retest the fix.', 'Будь ласка, перевір виправлення ще раз.'],
+    'feature'     => ['It is not a bug, it is a feature.', 'Це не поломка, так задумано.'],
 ];
 
 /** Слова Етапу 1 для сиду й запасного показу. @return list<array> */

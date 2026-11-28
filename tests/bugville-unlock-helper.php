@@ -149,6 +149,15 @@ function bvt_moves(array $r): array
 
         return $mv;
     }
+    if ($r['type'] === 'report_scene') {   // «Скринька звітів» (Глава 2): правильний рядок / картки з правил варіанта
+        $d = $r['bug_defs'][0];
+
+        return [match ($r['mode']) {
+            'fix' => ['fix', ['line' => $d['line'], 'card' => $d['card']]],
+            'split' => ['split', $d['lines']],
+            default => ['build', array_combine(array_column($r['slots'], 'key'), array_column($r['slots'], 'ok'))],
+        }];
+    }
     if (($r['mode'] ?? '') === 'report') {
         return [['report', ['expected' => (string) $r['expected'], 'actual' => (string) $r['actual']]]];
     }

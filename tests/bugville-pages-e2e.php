@@ -88,11 +88,13 @@ $userIds = [];
 try {
     echo "Світ\n";
     $all = bv_world_missions();
-    check(count($all) === 15 && count(array_unique(array_column($all, 'word'))) === 15, '15 місій Глави 1, 15 різних чарівних слів');
+    $ch1 = array_filter($all, static fn($m) => $m['chapter'] === 1);
+    check(count($ch1) === 15 && count(array_unique(array_column($ch1, 'word'))) === 15, '15 місій Глави 1, 15 різних чарівних слів');
+    check(count($all) === 30 && count(array_unique(array_column($all, 'word'))) === 30, 'разом із Главою 2 — 30 місій, 30 різних слів');
     check(array_diff(array_column($all, 'word'), array_keys(BV_WORDS)) === [], 'кожне слово має вимову й значення');
-    check(count(array_filter(array_keys($all), static fn($id) => bv_world_playable($id))) === 15, 'після сиду грабельні всі 15 місій');
-    check(bv_world_next_playable(101) === 102 && bv_world_next_playable(105) === 201 && bv_world_next_playable(305) === null,
-        'наступна місія: 1.1 → 1.2, 1.5 → 2.1, після 3.5 — немає');
+    check(count(array_filter(array_keys($ch1), static fn($id) => bv_world_playable($id))) === 15, 'після сиду грабельні всі 15 місій Глави 1');
+    check(bv_world_next_playable(101) === 102 && bv_world_next_playable(105) === 201 && bv_world_next_playable(305) === 401,
+        'наступна місія: 1.1 → 1.2, 1.5 → 2.1, 3.5 → 4.1 (Глава 2)');
     $GLOBALS['bv_cfg_override'] = ['bugville_public' => false];
     check(!bv_pages_visible(null) && !bv_pages_visible(['role' => 'user']) && bv_pages_visible(['role' => 'admin']),
         'без bugville_public сторінки бачить лише admin');
@@ -108,7 +110,7 @@ try {
     // Етап 0: місії відкриваються по черзі; новий гість бачить лише 1.1, назви ще не досягнутих — «???».
     check($map['code'] === 200 && str_contains($map['body'], 'Скільки монет?') && !str_contains($map['body'], 'Остання монета'),
         'карта 200: є 1.1, назва закритої 1.5 прихована');
-    check(substr_count($map['body'], '>скоро<') === 6, '«скоро» — лише глави 2–7');
+    check(substr_count($map['body'], '>скоро<') === 5, '«скоро» — лише глави 3–7 (Глава 2 уже на карті)');
     preg_match_all('~href="bugville-mission\.php\?m=(\d+)"~', $map['body'], $mm);
     check(array_values(array_unique($mm[1])) === ['101'], 'новому гостю — посилання лише на 1.1');
     $ms = http($jar, $base . '/bugville-mission.php?m=105');

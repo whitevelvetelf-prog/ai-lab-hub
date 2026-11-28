@@ -123,12 +123,12 @@ try {
     check(str_contains(page($ju, $base . '/crm-bugville.php')['location'], 'account.php'), 'user — на account.php');
     $ja = $login($mk('admin'));
     $home = page($ja, $base . '/crm-bugville.php');
-    check($home['code'] === 200 && substr_count($home['body'], 'view=mission&amp;m=') === 15, 'admin: 15 місій у списку');
+    check($home['code'] === 200 && substr_count($home['body'], 'view=mission&amp;m=') === 30 && str_contains($home['body'], 'Ще будуються: 11'), 'admin: 30 місій у списку (Глава 2: 11 «будується»)');
     $wsv = page($ja, $base . '/crm-bugville.php?view=workshop');
     check($wsv['code'] === 200 && str_contains($wsv['body'], 'Каталог Майстерні: 12 предметів') && substr_count($wsv['body'], '<svg class="bvw-look__svg"') === 8
         && substr_count($wsv['body'], 'bvw-swatch bvw-bg--') === 4 && !str_contains($wsv['body'], '<form' . ' method="post" class="bvc-ws'), 'admin: вкладка «Майстерня» — 12 предметів (8 малюнків, 4 фони), лише перегляд');
-    check(str_contains($home['body'], 'менше 6 активних варіантів (0)') && str_contains($home['body'], 'Місій із попередженнями: 1 з 15'),
-        'попередження «менше 6» лише в 2.5 (її посіяні варіанти вимкнено на час тесту)');
+    check(str_contains($home['body'], 'менше 6 активних варіантів (0)') && str_contains($home['body'], 'Місій із попередженнями: 5 з 30') && str_contains($home['body'], 'немає генератора для іспиту'),
+        'попередження: у Главі 1 лише 2.5 «менше 6» (варіанти вимкнено на час тесту) + 4 сцени Глави 2 без іспиту (Етап G)');
     check(str_contains(page($ja, $base . '/account.php')['body'], 'crm-bugville.php'), 'посилання «Багвіль» у CRM кабінету адміна');
 
     echo "Варіанти місії 2.5 (пул)\n";
@@ -178,7 +178,7 @@ try {
     echo "Пул іспитів\n";
     page($ja, $base . '/crm-bugville.php', ['csrf' => $csrf, 'action' => 'save_variant', 'm' => POOL_M, 'id' => $ids[5]] + $variant(6));   // знову 6 активних
     $ex = page($ja, $base . '/crm-bugville.php?view=exams');
-    check($ex['code'] === 200 && substr_count($ex['body'], 'Іспит рівня «') === 3, '3 іспити рівнів');
+    check($ex['code'] === 200 && substr_count($ex['body'], 'Іспит рівня «') === 6, '6 іспитів рівнів (4–6 — пули на Етапі G)');
     $c2 = csrf_of($ex['body']);
     $r = page($ja, $base . '/crm-bugville.php', ['csrf' => $c2, 'action' => 'save_item', 'id' => 0, 'exam_id' => 9002, 'mission_id' => POOL_M, 'weight' => 99, 'status' => 'active']);
     check(str_contains($r['body'], 'Вага — від 1 до 50'), 'вага 99 — помилка');
@@ -193,7 +193,7 @@ try {
 
     echo "Слова\n";
     $w = page($ja, $base . '/crm-bugville.php?view=words');
-    check(substr_count($w['body'], '<td lang="en">') === 15 && str_contains($w['body'], 'бáундері'), '15 слів із вимовою');
+    check(substr_count($w['body'], '<td lang="en">') === 30 && str_contains($w['body'], 'бáундері') && str_contains($w['body'], 'тáйтл'), '30 слів із вимовою (Глави 1–2)');
 } finally {
     $pdo->exec('DELETE FROM bv_mission_variants WHERE mission_id = ' . POOL_M . " AND id NOT IN ($seededIds)");   // лише свої
     $restore = $pdo->prepare('UPDATE bv_mission_variants SET status = :s WHERE id = :id');

@@ -73,15 +73,40 @@ $rankTo = $rk['next'] !== null ? (int) $rk['next']['min_xp'] : $rankFrom;
 $rankPct = $rk['next'] === null ? 100 : (int) max(0, min(100, round(100 * ((int) $totals['xp'] - $rankFrom) / max(1, $rankTo - $rankFrom))));
 
 $world = bv_world();
-$chapter = $world[0];
-$levels = $chapter['levels'];
 $all = bv_world_missions();
 $wp = bv_world_progress($stars);
 $nextId = $wp['next'];
 $doneCount = count(array_filter($wp['missions'], static fn($s) => $s === 'done'));
 $nextMs = $nextId !== null ? $all[$nextId] : null;
-// Обраний будинок: той, де наступна місія (усе пройдено — останній відкритий).
-$selLevel = $nextMs !== null ? (int) $nextMs['level'] : (int) $levels[count($levels) - 1]['id'];
+// Глави з контентом; показуємо одну: з ?ch=N (якщо вона відкрита), інакше ту, де наступна місія (усе пройдено — останню).
+$openChapters = array_values(array_filter($world, static fn($c) => $c['status'] === 'open' && $c['levels'] !== []));
+$chOpen = static fn(array $c): bool => ($wp['levels'][(int) $c['levels'][0]['id']]['open'] ?? false) === true;
+$chapter = $openChapters[count($openChapters) - 1];
+foreach ($openChapters as $c) {
+    if ($nextMs !== null && (int) $c['id'] === (int) $nextMs['chapter']) {
+        $chapter = $c;
+    }
+}
+$askCh = (int) ($_GET['ch'] ?? 0);
+foreach ($openChapters as $c) {
+    if ((int) $c['id'] === $askCh && $chOpen($c)) {
+        $chapter = $c;
+    }
+}
+$levels = $chapter['levels'];
+// Глава 1 пройдена — показуємо екран «це називається тестування».
+$ch1Done = $openChapters !== [] && array_filter(array_merge(...array_map(static fn($l) => array_column($l['missions'], 'id'), $openChapters[0]['levels'])),
+    static fn($id) => ($wp['missions'][$id] ?? 'soon') !== 'done' && ($wp['missions'][$id] ?? 'soon') !== 'soon') === [];
+// Обраний будинок: той, де наступна місія (інша глава або все пройдено — останній відкритий рівень глави).
+$selLevel = (int) $levels[0]['id'];
+foreach ($levels as $lv) {
+    if (($wp['levels'][$lv['id']]['open'] ?? false) === true) {
+        $selLevel = (int) $lv['id'];
+    }
+}
+if ($nextMs !== null && (int) $nextMs['chapter'] === (int) $chapter['id']) {
+    $selLevel = (int) $nextMs['level'];
+}
 
 // Смужка звання й рахунку — спільна для вкладок «Місто» і «Рейтинг».
 ob_start(); ?>
@@ -137,11 +162,15 @@ $name = $account !== null ? trim((string) ($account['name'] ?? '')) : '';
 $name = mb_substr($name, 0, 40);
 $hi = $name !== '' ? ', ' . bv_h($name) : '';
 if ($nextMs === null) {
-    $sayHtml = 'Ура! Усі місії Глави 1 пройдено. Зіграйте «Поломку дня» або складіть іспити рівнів.';
+    $sayHtml = 'Ура! Усі відкриті місії пройдено. Зіграйте «Поломку дня» або складіть іспити рівнів. Нові місії вже готуються.';
     $go = ['text' => 'Поломка дня', 'href' => 'bugville-daily.php'];
 } elseif ($doneCount === 0) {
     $sayHtml = 'Привіт' . $hi . '! Я майстер Гайка. У місті Багвіль усе ламається: автомати, пошта, бібліотека. '
         . 'Допоможи мені <em>знайти поломки</em>, і я розповім, як вони називаються.';
+    $go = ['text' => 'Почати: ' . $nextMs['level_title'], 'href' => 'bugville-mission.php?m=' . (int) $nextId];
+} elseif ((int) $nextMs['chapter'] > 1 && ($wp['levels'][(int) $nextMs['level']]['done'] ?? 0) === 0 && (int) $nextMs['level'] === (int) $chapter['levels'][0]['id']) {
+    $sayHtml = 'Чудово' . $hi . '! Поломки ви вже знаходите. Тепер навчимося <em>розповідати про них</em> так, щоб майстри одразу все зрозуміли. '
+        . 'Глава ' . (int) $nextMs['chapter'] . ' починається в будинку «' . bv_h($nextMs['level_title']) . '».';
     $go = ['text' => 'Почати: ' . $nextMs['level_title'], 'href' => 'bugville-mission.php?m=' . (int) $nextId];
 } else {
     $sayHtml = 'З поверненням' . $hi . '! Наступна поломка ховається в місії <em>«' . bv_h($nextMs['title']) . '»</em>.';
@@ -162,6 +191,27 @@ function bvh_building_svg(string $icon): string
             . '<path d="M14 58L105 8l91 50z" fill="#8a3524" stroke="#7a2a1c" stroke-width="4" stroke-linejoin="round"/><rect x="88" y="112" width="34" height="64" rx="4" fill="#3a2a00"/>'
             . '<rect x="40" y="76" width="34" height="30" rx="3" fill="#ffd23f"/><rect x="136" y="76" width="34" height="30" rx="3" fill="#ffd23f"/>'
             . '<rect x="180" y="124" width="22" height="52" rx="6" fill="#ff6b5b" stroke="#7a2a1c" stroke-width="3"/><rect x="184" y="132" width="14" height="4" fill="#3a2a00"/></svg>',
+        // Глава 2: Ратуша (годинник і скринька), Вокзал (дах-арка й табло), Диспетчерська (вежа з антеною й дошкою).
+        'townhall' => '<svg viewBox="0 0 210 190" aria-hidden="true" focusable="false"><rect x="30" y="70" width="150" height="106" fill="#f3e6c8" stroke="#6b4a12" stroke-width="4"/>'
+            . '<rect x="82" y="20" width="46" height="52" fill="#e0c48a" stroke="#6b4a12" stroke-width="4"/><path d="M76 22L105 2l29 20z" fill="#b5462f" stroke="#6b4a12" stroke-width="4" stroke-linejoin="round"/>'
+            . '<circle cx="105" cy="46" r="14" fill="#fffbe0" stroke="#6b4a12" stroke-width="3"/><path d="M105 46V36M105 46l7 4" stroke="#3a2a00" stroke-width="3" stroke-linecap="round"/>'
+            . '<g fill="#7fb3ff" stroke="#6b4a12" stroke-width="2"><rect x="44" y="86" width="24" height="30" rx="12"/><rect x="142" y="86" width="24" height="30" rx="12"/></g>'
+            . '<rect x="90" y="118" width="30" height="58" rx="15" fill="#6b4a12"/><rect x="138" y="134" width="30" height="26" rx="4" fill="#2116ad" stroke="#00032c" stroke-width="3"/>'
+            . '<rect x="146" y="140" width="14" height="4" rx="2" fill="#ffd23f"/><path d="M20 176h170" stroke="#1b2a6e" stroke-width="4"/></svg>',
+        'station' => '<svg viewBox="0 0 210 190" aria-hidden="true" focusable="false"><path d="M16 84Q105 10 194 84z" fill="#3f8f7a" stroke="#1d4b3f" stroke-width="4" stroke-linejoin="round"/>'
+            . '<rect x="24" y="84" width="162" height="92" fill="#dff3ec" stroke="#1d4b3f" stroke-width="4"/><rect x="62" y="94" width="86" height="26" rx="4" fill="#0f1a3d"/>'
+            . '<g fill="#ffd23f"><rect x="70" y="102" width="22" height="4"/><rect x="98" y="102" width="40" height="4"/><rect x="70" y="110" width="30" height="4"/><rect x="106" y="110" width="18" height="4"/></g>'
+            . '<g fill="#9fd4c4" stroke="#1d4b3f" stroke-width="2"><rect x="36" y="128" width="20" height="34"/><rect x="154" y="128" width="20" height="34"/></g>'
+            . '<rect x="86" y="130" width="38" height="46" rx="4" fill="#1d4b3f"/><circle cx="105" cy="48" r="10" fill="#fffbe0" stroke="#1d4b3f" stroke-width="3"/>'
+            . '<path d="M8 182h194" stroke="#6b4a12" stroke-width="4"/><path d="M14 188h182" stroke="#6b4a12" stroke-width="2" stroke-dasharray="8 6"/></svg>',
+        'dispatch' => '<svg viewBox="0 0 210 190" aria-hidden="true" focusable="false"><path d="M118 8v26" stroke="#2c3a85" stroke-width="4"/><circle cx="118" cy="8" r="6" fill="#ff6b5b"/>'
+            . '<rect x="92" y="34" width="52" height="40" rx="6" fill="#ffd23f" stroke="#2c3a85" stroke-width="4"/><rect x="100" y="42" width="36" height="18" rx="3" fill="#0f1a3d"/>'
+            . '<rect x="26" y="74" width="158" height="102" fill="#e8ecff" stroke="#2c3a85" stroke-width="4"/>'
+            . '<rect x="40" y="88" width="74" height="54" rx="4" fill="#fff" stroke="#2c3a85" stroke-width="3"/>'
+            . '<g><rect x="46" y="96" width="18" height="12" fill="#ff9f43"/><rect x="68" y="96" width="18" height="12" fill="#9be15d"/><rect x="90" y="96" width="18" height="12" fill="#7fb3ff"/>'
+            . '<rect x="46" y="114" width="18" height="12" fill="#ffd23f"/><rect x="90" y="114" width="18" height="12" fill="#ff6b5b"/></g>'
+            . '<rect x="132" y="116" width="34" height="60" rx="4" fill="#2c3a85"/><rect x="132" y="88" width="34" height="20" rx="3" fill="#b4bdf0" stroke="#2c3a85" stroke-width="2"/>'
+            . '<path d="M16 176h178" stroke="#1b2a6e" stroke-width="4"/></svg>',
         default => '<svg viewBox="0 0 210 190" aria-hidden="true" focusable="false"><path d="M12 60L105 12l93 48z" fill="#5b6fd6" stroke="#2c3a85" stroke-width="4" stroke-linejoin="round"/>'
             . '<rect x="24" y="60" width="162" height="116" fill="#e8ecff" stroke="#2c3a85" stroke-width="4"/>'
             . '<g fill="#b4bdf0" stroke="#2c3a85" stroke-width="2"><rect x="38" y="68" width="16" height="100"/><rect x="72" y="68" width="16" height="100"/><rect x="122" y="68" width="16" height="100"/><rect x="156" y="68" width="16" height="100"/></g>'
@@ -211,7 +261,18 @@ bv_page_start('Місто', ['user' => $account, 'back' => '/', 'next' => 'bugvi
             <?php endif; ?>
         </div>
 
-        <div class="bvh-street" role="group" aria-label="Будинки міста">
+        <?php if (count($openChapters) > 1): ?>
+            <nav class="bvh-chapters" aria-label="Глави гри">
+                <?php foreach ($openChapters as $c): $isOn = (int) $c['id'] === (int) $chapter['id']; ?>
+                    <?php if ($chOpen($c)): ?>
+                        <a href="bugville.php?ch=<?= (int) $c['id'] ?>"<?= $isOn ? ' aria-current="page" class="is-on"' : '' ?>>Глава <?= (int) $c['id'] ?><small><?= bv_h($c['title']) ?></small></a>
+                    <?php else: ?>
+                        <span class="is-locked"><span aria-hidden="true">🔒</span> Глава <?= (int) $c['id'] ?><small><?= bv_h($c['title']) ?> — відкриється після попередньої глави</small></span>
+                    <?php endif; ?>
+                <?php endforeach; ?>
+            </nav>
+        <?php endif; ?>
+        <div class="bvh-street" role="group" aria-label="<?= bv_h('Будинки міста, глава ' . (int) $chapter['id']) ?>">
             <?php foreach ($levels as $i => $lv): $ls = $wp['levels'][$lv['id']] ?? ['open' => false, 'done' => 0, 'total' => 0];
                 $prev = $levels[$i - 1] ?? null; ?>
                 <button type="button" class="bvh-bld<?= $ls['open'] ? '' : ' is-locked' ?>" data-level="<?= (int) $lv['id'] ?>"
@@ -220,7 +281,7 @@ bv_page_start('Місто', ['user' => $account, 'back' => '/', 'next' => 'bugvi
                     <?php if (!$ls['open'] && $prev !== null): ?>
                         <span class="bvh-lock"><span aria-hidden="true">🔒</span><span class="bvh-lock__t"> відкриється після: <?= bv_h($prev['title']) ?></span></span>
                     <?php endif; ?>
-                    <span class="bvh-plate"><?= (int) ($i + 1) ?>. <?= bv_h($lv['title']) ?><small><?= bv_h($lv['subtitle'] ?? '') ?></small>
+                    <span class="bvh-plate"><?= (int) $lv['id'] ?>. <?= bv_h($lv['title']) ?><small><?= bv_h($lv['subtitle'] ?? '') ?></small>
                         <span class="bvh-dots" aria-label="<?= bv_h('Пройдено ' . $ls['done'] . ' з ' . $ls['total']) ?>"><?php
                             foreach ($lv['missions'] as $ms): ?><i class="<?= ($wp['missions'][$ms['id']] ?? '') === 'done' ? 'on' : '' ?>"></i><?php endforeach; ?></span>
                         <?php if (!$ls['open']): ?><span class="bv-sr">(закрито)</span><?php endif; ?></span>
@@ -371,7 +432,7 @@ bv_page_start('Місто', ['user' => $account, 'back' => '/', 'next' => 'bugvi
         </section>
     <?php endif; ?>
 
-    <?php if ($nextMs === null): ?>
+    <?php if ($ch1Done && (int) $chapter['id'] === 1): ?>
         <section class="bvh-card bvh-reveal" aria-labelledby="bvh-reveal-h">
             <h2 id="bvh-reveal-h">Тепер ви знаєте, що це називається тестування</h2>
             <p>Шукати поломки, перевіряти межі й описувати, що пішло не так, — це і є тестування. Нове чарівне слово: <strong lang="en">test</strong> [тест] — перевірка.</p>

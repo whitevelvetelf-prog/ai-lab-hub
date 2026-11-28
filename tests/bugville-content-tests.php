@@ -131,20 +131,29 @@ foreach (bv_pool_content() as $m => $variants) {
 }
 
 echo "Після сиду\n";
-$playable = array_filter(array_keys(bv_world_missions()), static fn($id) => bv_world_playable($id));
-check(count($playable) === 15, 'грабельні всі 15 місій (генератор або ≥ 6 активних варіантів)');
+$worldAll = bv_world_missions();
+$ch1Ids = array_keys(array_filter($worldAll, static fn($m) => $m['chapter'] === 1));
+$playable = array_filter($ch1Ids, static fn($id) => bv_world_playable($id));
+check(count($playable) === 15, 'грабельні всі 15 місій Глави 1 (генератор або ≥ 6 активних варіантів)');
+// Глава 2 будується по етапах: грабельні саме ті місії, що вже мають сцену.
+$ch2 = array_filter($worldAll, static fn($m) => $m['chapter'] === 2);
+check(array_keys(array_filter($ch2, static fn($m) => bv_world_playable($m['id']))) === array_keys(array_filter($ch2, static fn($m) => $m['scene_gen'] !== null)),
+    'Глава 2: грабельні рівно місії зі сценою (' . implode(', ', array_map(static fn($m) => $m['n'], array_filter($ch2, static fn($m) => $m['scene_gen'] !== null))) . ')');
 foreach ([9001, 9002, 9003] as $ex) {
     $pool = bv_exam_pool($pdo, $ex);
     check($pool['ok'] && count($pool['items']) === 5, "іспит $ex: 5 місій, пул {$pool['weight']} / {$pool['need']}");
 }
-$warn = array_filter(bv_crm_missions($pdo), static fn($r) => $r['warnings'] !== []);
-check($warn === [], 'CRM: жодного попередження' . ($warn ? ' (' . implode(', ', array_map(static fn($r) => $r['mission']['n'], $warn)) . ')' : ''));
+$warn = array_filter(bv_crm_missions($pdo), static fn($r) => $r['warnings'] !== [] && $r['mission']['chapter'] === 1);
+check($warn === [], 'CRM: жодного попередження в Главі 1' . ($warn ? ' (' . implode(', ', array_map(static fn($r) => $r['mission']['n'], $warn)) . ')' : ''));
+$bld = array_filter(bv_crm_missions($pdo), static fn($r) => !empty($r['building']));
+check(array_map(static fn($r) => $r['mission']['id'], array_values($bld)) === array_keys(array_filter($ch2, static fn($m) => $m['scene_gen'] === null)),
+    'CRM: місії Глави 2 без сцени — «будується», а не попередження (' . count($bld) . ')');
 $out = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/../tools/bugville-seed.php') . ' 2>&1');
 check(str_contains($out, 'варіантів пулу 0, завдань іспитів 0'), 'сид ідемпотентний: повторний запуск нічого не додає');
 $sql = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/../tools/bugville-seed.php') . ' --sql 2>&1');
 $sql = (string) preg_replace('/^--.*$/m', '', $sql);   // коментарі заголовка не рахуються
-check(substr_count($sql, 'INSERT INTO') === 80 && preg_match('/\b(DELETE|UPDATE|DROP|TRUNCATE|ALTER)\b|^USE /mi', $sql) === 0,
-    'SQL для проду: 80 INSERT … WHERE NOT EXISTS (з 15 словами, 12 предметами Майстерні й 15 значками), без DELETE / UPDATE / DROP / USE');
+check(substr_count($sql, 'INSERT INTO') === 95 && preg_match('/\b(DELETE|UPDATE|DROP|TRUNCATE|ALTER)\b|^USE /mi', $sql) === 0,
+    'SQL для проду: 95 INSERT … WHERE NOT EXISTS (з 30 словами Глав 1–2, 12 предметами Майстерні й 15 значками), без DELETE / UPDATE / DROP / USE');
 
 echo "\n" . ($fails === 0 ? "PASS $total/$total" : "FAIL $fails з $total") . "\n";
 exit($fails === 0 ? 0 : 1);

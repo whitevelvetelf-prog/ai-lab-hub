@@ -532,7 +532,9 @@ $lbBtn = static function (string $act, int $user, string $label, int $report = 0
     <?php endif; ?>
 
 <?php else: $rows = bv_crm_missions($pdo); $warn = count(array_filter($rows, static fn($r) => $r['warnings'] !== [])); ?>
-    <p class="<?= $warn > 0 ? 'bvc-warn' : 'bvc-ok' ?>"><?= $warn > 0 ? "Місій із попередженнями: $warn з " . count($rows) . '.' : 'Усі місії готові.' ?></p>
+    <?php $building = count(array_filter($rows, static fn($r) => !empty($r['building']))); ?>
+    <p class="<?= $warn > 0 ? 'bvc-warn' : 'bvc-ok' ?>"><?= $warn > 0 ? "Місій із попередженнями: $warn з " . count($rows) . '.' : 'Усі місії готові.' ?>
+        <?= $building > 0 ? $e(" Ще будуються: $building (глава в роботі, у грі — «скоро»).") : '' ?></p>
     <div class="rep-table-wrap"><table class="rep-table">
         <thead><tr><th>Місія</th><th>Режим</th><th>Генератор</th><th>Варіанти (активні / усі)</th><th>У грі</th><th>Попередження</th></tr></thead>
         <tbody>
@@ -542,7 +544,7 @@ $lbBtn = static function (string $act, int $user, string $label, int $report = 0
                 <td><?= $e($ms['mode']) ?></td>
                 <td class="<?= $r['has_generator'] ? 'bvc-ok' : '' ?>"><?= $e($r['generator'] ?? '—') ?></td>
                 <td><?= (int) $r['active'] ?> / <?= (int) $r['total'] ?></td>
-                <td class="<?= $r['playable'] ? 'bvc-ok' : 'bvc-warn' ?>"><?= $r['playable'] ? 'так' : 'ні' ?></td>
+                <td class="<?= $r['playable'] ? 'bvc-ok' : (!empty($r['building']) ? '' : 'bvc-warn') ?>"><?= $r['playable'] ? 'так' : (!empty($r['building']) ? 'будується' : 'ні') ?></td>
                 <td class="bvc-warn"><?= $e(implode('; ', $r['warnings'])) ?></td>
             </tr>
         <?php endforeach; ?>

@@ -16,7 +16,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/bv-player.php';
 require_once __DIR__ . '/bv-daily.php';
 
-const BV_SCENE_OPS = ['buy', 'claim', 'refill', 'submit', 'check', 'report'];
+const BV_SCENE_OPS = ['buy', 'claim', 'refill', 'submit', 'check', 'report', 'fix', 'split', 'build'];
 
 /** Ліміт дій у сцені: гравець / сесія і IP (окремо від лімітів перевірок — дій у сцені набагато більше). */
 function bv_scene_rate_ok(PDO $pdo, array $ctx): bool
@@ -126,6 +126,12 @@ function bv_scene_act(PDO $pdo, string $token, string $op, mixed $input, array $
             return ['ok' => false, 'error' => 'too_long'];
         }
         [$react, $state] = bv_scene_table_act($rules, $state, $op, $in);
+    } elseif ($rules['type'] === 'report_scene') {
+        $in = bv_report_clean($rules, $op, is_array($input) ? $input : null);
+        if ($in === null) {
+            return ['ok' => false, 'error' => 'too_long'];
+        }
+        [$react, $state] = bv_scene_report_act($rules, $state, $op, $in);
     } elseif ($clean === null) {
         return ['ok' => false, 'error' => 'too_long'];
     } else {
@@ -146,6 +152,11 @@ function bv_scene_act(PDO $pdo, string $token, string $op, mixed $input, array $
 /** Розбір після здачі: що знайдено і скільки лишилося (самі незнайдені поломки не розкриваються — для повтору). */
 function bv_scene_explain(array $sum, string $type = 'input_machine'): string
 {
+    if ($type === 'report_scene') {
+        return ($sum['missing'] > 0 ? 'Записку ще не виправлено.' : 'Записку виправлено!')
+            . ($sum['useless'] > 0 ? " Спроб, які майстер не прийняв: {$sum['useless']}." : ' З першого разу!')
+            . ' Хороший звіт — це чіткий заголовок, кроки, очікувано і фактично, без здогадок і з однією поломкою.';
+    }
     $where = ['form_scene' => 'у бланку пошти', 'table_scene' => 'у таблиці бібліотеки'][$type] ?? 'в автоматі';
     $t = "Знайдено поломок: {$sum['found']} з {$sum['total']}.";
     if ($sum['missing'] > 0) {

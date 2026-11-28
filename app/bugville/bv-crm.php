@@ -138,8 +138,15 @@ function bv_crm_missions(PDO $pdo): array
         $active = (int) ($counts[$id]['active'] ?? 0);
         $sk = array_keys($skills[$id] ?? []);
         $w = [];
+        // Місія глави, що ще будується (немає ні сцени, ні генератора) — не помилка, а «будується» (Глава 2, етапи D–G).
+        $building = !$hasGen && ($ms['scene_gen'] ?? null) === null && (int) ($ms['chapter'] ?? 1) > 1;
+        if ($building) {
+            $out[] = ['mission' => $ms, 'generator' => null, 'has_generator' => false, 'active' => $active,
+                'total' => (int) ($counts[$id]['total'] ?? 0), 'skills' => $sk, 'warnings' => [], 'playable' => false, 'building' => true];
+            continue;
+        }
         if ($ms['mode'] === 'generator' && !$hasGen) {
-            $w[] = 'немає генератора';
+            $w[] = ($ms['scene_gen'] ?? null) !== null ? 'немає генератора для іспиту' : 'немає генератора';
         }
         if (in_array($ms['mode'], ['pool', 'mixed'], true) && $active < BV_MIN_POOL_VARIANTS) {
             $w[] = 'менше ' . BV_MIN_POOL_VARIANTS . ' активних варіантів (' . $active . ')';
@@ -151,7 +158,7 @@ function bv_crm_missions(PDO $pdo): array
             $w[] = 'варіанти перевіряють різне: ' . implode(', ', $sk);
         }
         $out[] = ['mission' => $ms, 'generator' => $ms['generator'], 'has_generator' => $hasGen, 'active' => $active,
-            'total' => (int) ($counts[$id]['total'] ?? 0), 'skills' => $sk, 'warnings' => $w, 'playable' => bv_mission($id) !== null];
+            'total' => (int) ($counts[$id]['total'] ?? 0), 'skills' => $sk, 'warnings' => $w, 'playable' => bv_mission($id) !== null, 'building' => false];
     }
 
     return $out;

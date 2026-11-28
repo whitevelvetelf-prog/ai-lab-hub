@@ -31,6 +31,22 @@ const BV_WORDS = [
     'missing'   => ['мíсінґ', 'відсутній, пропущений'],
     'mismatch'  => ['мíсметч', 'невідповідність'],
     'report'    => ['ріпóрт', 'звіт; повідомити про щось'],
+    // Глава 2 «Розповісти про поломку»
+    'title'       => ['тáйтл', 'заголовок, назва'],
+    'steps'       => ['степс', 'кроки: дії по черзі'],
+    'result'      => ['різáлт', 'результат: що вийшло насправді'],
+    'issue'       => ['íшʼю', 'проблема; одна окрема поломка у звіті'],
+    'description' => ['діскрíпшн', 'опис'],
+    'reproduce'   => ['ріпродʼю́с', 'повторити: викликати поломку ще раз'],
+    'environment' => ['енвáйронмент', 'середовище: де і на чому сталася поломка'],
+    'screenshot'  => ['скрíншот', 'знімок екрана'],
+    'log'         => ['лоґ', 'журнал подій'],
+    'version'     => ['вéршн', 'версія'],
+    'severity'    => ['севéріті', 'серйозність: наскільки погано'],
+    'priority'    => ['прайóріті', 'пріоритет: що робити першим'],
+    'status'      => ['стéйтус', 'стан: де зараз звіт'],
+    'retest'      => ['рітéст', 'перевірити ще раз після виправлення'],
+    'feature'     => ['фíчер', 'так задумано; можливість програми'],
 ];
 
 /**
@@ -53,10 +69,14 @@ function bv_world(bool $reset = false): array
     // Інтерактивні сцени (app/bugville/bv-scenes.php): тип сцени й генератор правил. Генератор вибору ($gen) лишається для іспитів.
     $scene = [101 => 'machine_change', 102 => 'machine_zero', 103 => 'machine_limit', 104 => 'machine_minus', 105 => 'machine_boundary',
         201 => 'form_required', 202 => 'form_email', 203 => 'form_phone', 204 => 'form_length', 205 => 'form_duplicate',
-        301 => 'table_date', 302 => 'table_twin', 303 => 'table_empty', 304 => 'table_swap', 305 => 'table_report'];
+        301 => 'table_date', 302 => 'table_twin', 303 => 'table_empty', 304 => 'table_swap', 305 => 'table_report',
+        // Глава 2 (Етап D): «Скринька звітів». 402 («Дошка майстрів») і Рівні 5–6 — наступні етапи, поки «скоро».
+        401 => 'report_title', 403 => 'report_result', 404 => 'report_issue', 405 => 'report_build'];
+    $sceneType = static fn(string $g): string => match (explode('_', $g, 2)[0]) {
+        'machine' => 'input_machine', 'form' => 'form_scene', 'table' => 'table_scene', default => 'report_scene'};
     $m = static fn(int $id, string $n, string $title, string $word, string $mode) =>
         ['id' => $id, 'n' => $n, 'title' => $title, 'word' => $word, 'mode' => $mode, 'generator' => $gen[$id] ?? null, 'generator_json' => [],
-            'scene' => isset($scene[$id]) ? ($id < 200 ? 'input_machine' : ($id < 300 ? 'form_scene' : 'table_scene')) : null, 'scene_gen' => $scene[$id] ?? null];
+            'scene' => isset($scene[$id]) ? $sceneType($scene[$id]) : null, 'scene_gen' => $scene[$id] ?? null];
     $world = [
         ['id' => 1, 'path' => 'Junior', 'title' => 'Перші поломки', 'access' => 'free', 'status' => 'open', 'levels' => [
             ['id' => 1, 'icon' => 'vending', 'title' => 'Автомат', 'intro' => 'Торговий автомат приймає монети, рахує решту й видає смаколики. Іноді він помиляється.',
@@ -84,7 +104,33 @@ function bv_world(bool $reset = false): array
                     $m(305, '3.5', 'Історія бібліотекаря', 'report', 'mixed'),
                 ]],
         ]],
-        ['id' => 2, 'path' => 'Junior', 'title' => 'Розповісти про поломку', 'access' => 'free', 'status' => 'soon', 'levels' => []],
+        // Глава 2 — документ «Багвіль: Глава 2 — пропозиція», затверджено власницею 2026-11-28.
+        ['id' => 2, 'path' => 'Junior', 'title' => 'Розповісти про поломку', 'access' => 'free', 'status' => 'open', 'levels' => [
+            ['id' => 4, 'icon' => 'townhall', 'title' => 'Ратуша', 'intro' => 'У Ратуші є скринька для записок про поломки. Майстри скаржаться: записки незрозумілі. Перепишіть їх так, щоб можна було лагодити.',
+                'missions' => [
+                    $m(401, '4.1', 'Розмитий заголовок', 'title', 'generator'),
+                    $m(402, '4.2', 'Кроки по порядку', 'steps', 'generator'),
+                    $m(403, '4.3', 'Факт, а не здогадка', 'result', 'generator'),
+                    $m(404, '4.4', 'Одна поломка — один звіт', 'issue', 'generator'),
+                    $m(405, '4.5', 'Звіт від початку до кінця', 'description', 'mixed'),
+                ]],
+            ['id' => 5, 'icon' => 'station', 'title' => 'Вокзал', 'intro' => 'На вокзалі каси, табло й журнали. Поломки тут хитріші: бувають не завжди й не скрізь.',
+                'missions' => [
+                    $m(501, '5.1', 'Ще раз!', 'reproduce', 'generator'),
+                    $m(502, '5.2', 'Де саме?', 'environment', 'generator'),
+                    $m(503, '5.3', 'Доказ', 'screenshot', 'generator'),
+                    $m(504, '5.4', 'Журнал каси', 'log', 'generator'),
+                    $m(505, '5.5', 'Після оновлення', 'version', 'mixed'),
+                ]],
+            ['id' => 6, 'icon' => 'dispatch', 'title' => 'Диспетчерська', 'intro' => 'У Диспетчерській вирішують, що робити зі звітами: що серйозне, що першим і чи справді все полагоджено.',
+                'missions' => [
+                    $m(601, '6.1', 'Наскільки серйозно?', 'severity', 'generator'),
+                    $m(602, '6.2', 'Що першим?', 'priority', 'generator'),
+                    $m(603, '6.3', 'Шлях звіту', 'status', 'generator'),
+                    $m(604, '6.4', 'Перевір виправлення', 'retest', 'generator'),
+                    $m(605, '6.5', 'Так задумано?', 'feature', 'pool'),
+                ]],
+        ]],
         ['id' => 3, 'path' => 'Junior', 'title' => 'Ніби справжня робота', 'access' => 'free', 'status' => 'soon', 'levels' => []],
         ['id' => 4, 'path' => 'Middle', 'title' => 'Планування перевірок', 'access' => 'paid', 'status' => 'soon', 'levels' => []],
         ['id' => 5, 'path' => 'Middle', 'title' => 'Помічники й інструменти', 'access' => 'paid', 'status' => 'soon', 'levels' => []],
@@ -93,7 +139,8 @@ function bv_world(bool $reset = false): array
     ];
     // Назви й описи з бази (міграція № 41, bv_world_texts); без таблиці чи рядка — тексти вище.
     $txt = bv_world_texts();
-    $sub = [1 => 'числа й межі', 2 => 'форми й поля', 3 => 'таблиці й дані'];
+    $sub = [1 => 'числа й межі', 2 => 'форми й поля', 3 => 'таблиці й дані', 4 => 'з чого складається звіт', 5 => 'повторити й довести',
+        6 => 'що далі зі звітом'];
     foreach ($world as &$ch) {
         foreach ($ch['levels'] as &$lv) {
             $t = $txt['level'][$lv['id']] ?? null;
@@ -151,12 +198,14 @@ function bv_world_texts(?PDO $pdo = null, string $lang = 'uk'): array
 function bv_world_progress(array $stars): array
 {
     $out = ['missions' => [], 'levels' => [], 'next' => null];
+    $first = true;   // завжди відкритий лише перший рівень світу; рівні наступних глав — по черзі, як і місії
     foreach (bv_world() as $ch) {
         if ($ch['status'] !== 'open') {
             continue;
         }
-        foreach ($ch['levels'] as $i => $lv) {
-            $open = $i === 0;
+        foreach ($ch['levels'] as $lv) {
+            $open = $first;
+            $first = false;
             $done = 0;
             $total = 0;
             foreach ($lv['missions'] as $ms) {

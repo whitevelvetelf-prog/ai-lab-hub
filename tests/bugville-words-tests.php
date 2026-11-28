@@ -102,22 +102,23 @@ try {
     echo "1. Слова Етапу 1\n";
     $content = bv_words_content();
     $worldWords = array_column(bv_world_missions(), 'word');
-    check(count($content) === 15 && array_column($content, 'key') === $worldWords, '15 слів — по одному на місію, у порядку карти');
+    $N = count($worldWords);   // Глава 1 — 15 слів, Глава 2 — ще 15 (2026-11-28)
+    check(count($content) === $N && $N >= 15 && array_column($content, 'key') === $worldWords, "{$N} слів — по одному на місію, у порядку карти");
     $full = true;
     foreach ($content as $w) {
         $full = $full && $w['say'] !== '' && $w['meaning'] !== '' && $w['example_tr'] !== '' && stripos($w['example_en'], $w['key']) !== false;
     }
     check($full, 'у кожного слова вимова, значення, переклад і приклад, де є саме слово');
-    check(count(array_unique(array_column($content, 'meaning'))) === 15, 'значення різні — вправа має чотири різні варіанти');
+    check(count(array_unique(array_column($content, 'meaning'))) === $N, 'значення різні — вправа має чотири різні варіанти');
     $db = bv_words_all($pdo);
     $cnt = (int) $pdo->query("SELECT COUNT(*) FROM bv_words WHERE lang = 'uk' AND status = 'active'")->fetchColumn();
-    check($cnt === 15 && count($db) === 15 && $db['boundary']['mission_id'] === 105, 'сид записав 15 слів у bv_words; Книга читає їх із БД');
+    check($cnt === $N && count($db) === $N && $db['boundary']['mission_id'] === 105, "сид записав {$N} слів у bv_words; Книга читає їх із БД");
 
     echo "2. Стан слів і вправа\n";
     $u = $mk('a');
     $_SESSION = [];
     $book = bv_words_book($pdo, $u['id']);
-    check(count(array_filter($book, static fn($w) => $w['state'] === 'locked')) === 15, 'новий гравець: усі 15 слів закриті');
+    check(count(array_filter($book, static fn($w) => $w['state'] === 'locked')) === $N, "новий гравець: усі {$N} слів закриті");
     check(bv_word_quiz($pdo, $u['id'], 'check')['error'] === 'locked', 'вправа закритого слова — locked');
     open_mission($pdo, $u['id'], 102);
     $q = bv_word_quiz($pdo, $u['id'], 'check');
@@ -171,7 +172,7 @@ try {
     $g = $jars[] = (string) tempnam(sys_get_temp_dir(), 'bvw');
     $gp = page($g, $base . '/bugville-words.php');
     check($gp['code'] === 200 && str_contains($gp['body'], 'Вправи й позначка «вивчено» — для акаунтів') && !str_contains($gp['body'], 'bv-wquiz-btn')
-        && substr_count($gp['body'], 'class="bv-wcard is-locked"') === 15, 'гість: сторінка Книги, 15 закритих карток, без вправ');
+        && substr_count($gp['body'], 'class="bv-wcard is-locked"') === $N, "гість: сторінка Книги, {$N} закритих карток, без вправ");
     $gq = api($base, $g, csrf_of($gp['body']), ['action' => 'word_quiz', 'word' => 'bug']);
     check($gq['code'] === 403 && ($gq['json']['error'] ?? '') === 'auth_required', 'гість: word_quiz — 403');
     $map = page($g, $base . '/bugville.php')['body'];
@@ -185,8 +186,8 @@ try {
     page($jar, $base . '/login.php', ['csrf' => csrf_of($lp['body']), 'email' => $h['email'], 'password' => $pass, 'next' => 'bugville-words.php']);
     open_mission($pdo, $h['id'], 301);
     $ap = page($jar, $base . '/bugville-words.php');
-    check($ap['code'] === 200 && str_contains($ap['body'], 'Вивчено: <strong>0</strong> з 15') && substr_count($ap['body'], 'bv-wquiz-btn') === 1,
-        'акаунт: лічильник 0 з 15, одна відкрита картка (expected) з вправою');
+    check($ap['code'] === 200 && str_contains($ap['body'], 'Вивчено: <strong>0</strong> з ' . $N) && substr_count($ap['body'], 'bv-wquiz-btn') === 1,
+        'акаунт: лічильник 0 з N, одна відкрита картка (expected) з вправою');
     $csrf = csrf_of($ap['body']);
     $bad = api($base, $jar, $csrf, ['action' => 'word_quiz', 'word' => '<script>']);
     check($bad['code'] === 400, 'дивне слово в запиті — 400');
@@ -200,7 +201,7 @@ try {
     check(($ac['json']['correct'] ?? false) === true && ($ac['json']['learned_count'] ?? 0) === 1, 'правильна відповідь через API — вивчено');
     $again = api($base, $jar, $csrf, ['action' => 'word_check', 'word' => 'expected', 'option' => $rightId]);
     check($again['code'] === 409 && ($again['json']['error'] ?? '') === 'no_quiz', 'та сама відповідь удруге — 409');
-    check(str_contains(page($jar, $base . '/bugville-words.php')['body'], 'Вивчено: <strong>1</strong> з 15'), 'після вправи на сторінці — 1 з 15');
+    check(str_contains(page($jar, $base . '/bugville-words.php')['body'], 'Вивчено: <strong>1</strong> з ' . $N), 'після вправи на сторінці — 1 з N');
 
     echo "6. Видалення даних гравця\n";
     $dry = bv_delete_player_data($pdo, $u['id'], true);
