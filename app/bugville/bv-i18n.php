@@ -308,6 +308,8 @@ function bv_tr_finish_html(string $tr, string $src): ?string
     }
     // Google ставить пробіл між закритим тегом і розділовим знаком: «<em>бреше</em> .»
     $out = (string) preg_replace('~(</[a-z]+>)\s+(?=[.,!?;:)])~', '$1', $out);
+    // …і пробіли між лапками та виділенням: «" <b>Решта</b> "» → «"<b>Решта</b>"».
+    $out = (string) preg_replace(['~(^|\s)(["“])\s+(?=<[a-z])~', '~(</[a-z]+>)\s+(["”])(?=$|[\s.,!?;:)])~'], ['$1$2', '$1$2'], $out);
 
     return trim($out);
 }
