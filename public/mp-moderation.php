@@ -177,6 +177,7 @@ $ruleSelect = static fn(): string => mpl_rule_select_html('select');
     </style>
 </head>
 <body>
+<?php require_once __DIR__ . '/../app/lang-switch.php'; lang_switch_bar(); // перемикач мови UA/EN (сторінка без спільного підвалу) ?>
     <header class="site-header">
         <a class="site-header__brand" href="index.php"><img class="site-header__logo" src="/logo.png" alt="AI LAB HUB"></a>
     </header>

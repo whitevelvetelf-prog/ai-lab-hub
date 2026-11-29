@@ -63,6 +63,7 @@ $contact = 'partners.ailabhub.directory@gmail.com';
     </style>
 </head>
 <body>
+<?php require_once __DIR__ . '/../app/lang-switch.php'; lang_switch_bar(); // перемикач мови UA/EN (сторінка без спільного підвалу) ?>
 <main>
     <?php if ($state === 'form'): ?>
         <h1><?= $tx('Відписатися від листів AI LAB HUB', 'Unsubscribe from AI LAB HUB emails') ?></h1>

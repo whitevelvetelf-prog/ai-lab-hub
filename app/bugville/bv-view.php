@@ -10,6 +10,8 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/../csrf.php';
+require_once __DIR__ . '/../lang-switch.php';   // перемикач мови UA/EN — той самий компонент, що й на всьому сайті
+require_once __DIR__ . '/bv-i18n.php';         // переклад гри мовою інтерфейсу (сервер + assets/js/bugville-i18n.js)
 
 function bv_h(mixed $v): string
 {
@@ -45,9 +47,16 @@ function bv_page_start(string $title, array $o = []): void
     $next = (string) ($o['next'] ?? 'bugville.php');
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: same-origin');
+    header('Content-Language: ' . bv_tr_lang());
+    header('Vary: Cookie');
+    // Уся сторінка проходить через переклад (мова ≠ uk) — bv_tr_ob(); буфер закриває bv_page_end() або кінець запиту.
+    if (empty($GLOBALS['bv_tr_ob_started'])) {
+        $GLOBALS['bv_tr_ob_started'] = true;
+        ob_start('bv_tr_ob');
+    }
     ?>
 <!DOCTYPE html>
-<html lang="uk">
+<html lang="<?= bv_h(bv_tr_lang()) ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -57,6 +66,8 @@ function bv_page_start(string $title, array $o = []): void
     <meta name="theme-color" content="#00032c">
     <link rel="icon" href="/logo.png">
     <link rel="stylesheet" href="<?= bv_h(bv_asset('assets/css/bugville.css')) ?>">
+    <?php lang_switch_assets(true); ?>
+    <script src="<?= bv_h(bv_asset('assets/js/bugville-i18n.js')) ?>" defer></script>
 </head>
 <body class="bv <?= bv_h($o['body_class'] ?? '') ?>">
 <a class="bv-skip" href="#bv-main">До змісту</a>
@@ -72,6 +83,7 @@ function bv_page_start(string $title, array $o = []): void
     <button type="button" class="bv-top__btn bv-share" aria-label="Поділитися">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></g></svg>
     </button>
+    <?= lang_switch_html('site-lang--bv') ?>
     <?php if ($user === null): ?>
         <a class="bv-top__link" href="<?= bv_h(auth_login_url($next)) ?>">Увійти</a>
     <?php else: ?>
@@ -93,8 +105,13 @@ function bv_page_end(bool $parents = false): void
         <a href="privacy.php">Конфіденційність</a> · <a href="/">AI LAB HUB</a>
     </p>
 </footer>
+<span hidden id="bv-i18n-slot"></span>
 <script src="<?= bv_h(bv_asset('assets/js/bugville.js')) ?>" defer></script>
 </body>
 </html>
     <?php
+    if (!empty($GLOBALS['bv_tr_ob_started'])) {
+        $GLOBALS['bv_tr_ob_started'] = false;
+        ob_end_flush();
+    }
 }

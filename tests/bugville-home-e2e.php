@@ -189,7 +189,7 @@ try {
     $rk = bv_rank_for(bv_ranks($pdo), $xp);
     check(str_contains($h2, '<b>' . htmlspecialchars($rk['rank']['title']) . '</b>') && str_contains($h2, '<li><i>XP</i> ' . $xp . '</li>'),
         'звання з bv_ranks і XP акаунта (' . $xp . ' XP — «' . $rk['rank']['title'] . '»)');
-    check(str_contains($h2, 'З поверненням, Тест Прогрес!'), 'привітання з поверненням на імʼя');
+    check(str_contains($h2, 'З поверненням, <span translate="no">Тест Прогрес</span>!'), 'привітання з поверненням на імʼя');
     check(str_contains(page($j2, $base . '/bugville-mission.php?m=201')['body'], 'id="bv-game"'), 'наступна 2.1 — грається');
     check(str_contains(page($j2, $base . '/bugville-mission.php?m=105')['body'], 'id="bv-game"'), 'пройдена 1.5 — можна повторити');
     $l301 = page($j2, $base . '/bugville-mission.php?m=301');

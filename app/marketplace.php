@@ -681,8 +681,17 @@ function mp_not_found(): never
 {
     http_response_code(404);
     header('Content-Type: text/html; charset=utf-8');
-    echo "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>404 Not Found</title></head>"
-        . "<body><h1>Not Found</h1><p>The requested URL was not found on this server.</p></body></html>";
+    // Мінімальна сторінка, як у веб-сервера (без причини), але з перемикачем мови — як на всіх сторінках сайту.
+    require_once __DIR__ . '/lang-switch.php';
+    $uk = current_lang() === 'uk';
+    echo "<!DOCTYPE html>\n<html lang=\"" . htmlspecialchars(current_lang(), ENT_QUOTES) . "\"><head><meta charset=\"utf-8\">"
+        . '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">'
+        . '<title>404 ' . ($uk ? 'Сторінку не знайдено' : 'Not Found') . '</title>';
+    lang_switch_assets(true);
+    echo '</head><body>' . '<div class="site-lang-bar">' . lang_switch_html() . '</div>'
+        . ($uk ? '<h1>Сторінку не знайдено</h1><p>Запитаної адреси на сервері немає.</p>'
+               : '<h1>Not Found</h1><p>The requested URL was not found on this server.</p>')
+        . '<p><a href="/">AI LAB HUB</a></p></body></html>';
     exit;
 }
 

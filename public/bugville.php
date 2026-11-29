@@ -135,7 +135,7 @@ foreach ($levels as $lv) {
 // Привітання майстра: HTML складається з власних рядків, імʼя й назва місії — лише через bv_h().
 $name = $account !== null ? trim((string) ($account['name'] ?? '')) : '';
 $name = mb_substr($name, 0, 40);
-$hi = $name !== '' ? ', ' . bv_h($name) : '';
+$hi = $name !== '' ? ', <span translate="no">' . bv_h($name) . '</span>' : '';
 if ($nextMs === null) {
     $sayHtml = 'Ура! Усі місії Глави 1 пройдено. Зіграйте «Поломку дня» або складіть іспити рівнів.';
     $go = ['text' => 'Поломка дня', 'href' => 'bugville-daily.php'];

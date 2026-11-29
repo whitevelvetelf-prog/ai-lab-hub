@@ -60,7 +60,7 @@ foreach (['acc-saved', 'acc-login-methods', 'acc-donate', 'acc-listings', 'acc-a
     check(str_contains($html, 'id="' . $id . '"'), "розділ #{$id}");
 }
 check(str_contains($html, "a.href = 'saved.php'"), 'підвал підключено: пункт «Моя добірка» в шапці');
-check(str_contains($html, "box.className = 'site-lang'"), 'підвал підключено: перемикач UA/EN');
+check(str_contains($html, 'id="siteLangTpl"') && str_contains($html, 'data-lang-switch'), 'підвал підключено: перемикач UA/EN (app/lang-switch.php)');
 check(str_contains($html, 'crm-add-product.php') && str_contains($html, 'crm-list.php'), 'CRM: додати продукт і таблиця продуктів');
 check(!str_contains($html, 'Стати працівником') && !str_contains($html, 'id="employee-requests"'), 'свідомо приховані розділи працівника лишаються прихованими');
 
