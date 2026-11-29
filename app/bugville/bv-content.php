@@ -528,11 +528,12 @@ function bv_pool_content(): array
     ];
 }
 
-/** Пули іспитів Етапу 1: усі 5 місій рівня з вагою 3 (разом 15 = 3 × 5 завдань). @return array<int, list<array{mission:int, weight:int}>> */
+/** Пули іспитів Глав 1–2 (9001–9006): усі 5 місій рівня з вагою 3 (разом 15 = 3 × 5 завдань). @return array<int, list<array{mission:int, weight:int}>> */
 function bv_exam_pool_content(): array
 {
     $out = [];
-    foreach ([1 => [101, 102, 103, 104, 105], 2 => [201, 202, 203, 204, 205], 3 => [301, 302, 303, 304, 305]] as $level => $ms) {
+    foreach ([1 => [101, 102, 103, 104, 105], 2 => [201, 202, 203, 204, 205], 3 => [301, 302, 303, 304, 305],
+        4 => [401, 402, 403, 404, 405], 5 => [501, 502, 503, 504, 505], 6 => [601, 602, 603, 604, 605]] as $level => $ms) {
         $out[9000 + $level] = array_map(static fn($m) => ['mission' => $m, 'weight' => 3], $ms);
     }
 

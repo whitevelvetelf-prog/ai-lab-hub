@@ -65,7 +65,11 @@ function bv_world(bool $reset = false): array
     // Генератор місії (app/bugville/bv-content.php): generator — уся поломка; mixed — числа для сюжетів пулу; pool — немає.
     $gen = [101 => 'change_due', 102 => 'zero_qty', 103 => 'over_limit', 104 => 'negative_input', 105 => 'boundary_mix',
         201 => 'required_field', 202 => 'email_valid', 203 => 'phone_digits', 204 => 'name_length',
-        301 => 'bad_date', 302 => 'duplicate_row', 303 => 'empty_cell', 304 => 'swapped_columns', 305 => 'report_mix'];
+        301 => 'bad_date', 302 => 'duplicate_row', 303 => 'empty_cell', 304 => 'swapped_columns', 305 => 'report_mix',
+        // Глава 2 (Етап G): питання іспитів з тих самих генераторів сцен (app/bugville/bv-content-ch2.php).
+        401 => 'ex_title', 402 => 'ex_steps', 403 => 'ex_result', 404 => 'ex_issue', 405 => 'ex_build',
+        501 => 'ex_repro', 502 => 'ex_env', 503 => 'ex_shot', 504 => 'ex_log', 505 => 'ex_version',
+        601 => 'ex_severity', 602 => 'ex_priority', 603 => 'ex_status', 604 => 'ex_retest', 605 => 'ex_feature'];
     // Інтерактивні сцени (app/bugville/bv-scenes.php): тип сцени й генератор правил. Генератор вибору ($gen) лишається для іспитів.
     $scene = [101 => 'machine_change', 102 => 'machine_zero', 103 => 'machine_limit', 104 => 'machine_minus', 105 => 'machine_boundary',
         201 => 'form_required', 202 => 'form_email', 203 => 'form_phone', 204 => 'form_length', 205 => 'form_duplicate',
@@ -114,7 +118,7 @@ function bv_world(bool $reset = false): array
                     $m(402, '4.2', 'Кроки по порядку', 'steps', 'generator'),
                     $m(403, '4.3', 'Факт, а не здогадка', 'result', 'generator'),
                     $m(404, '4.4', 'Одна поломка — один звіт', 'issue', 'generator'),
-                    $m(405, '4.5', 'Звіт від початку до кінця', 'description', 'mixed'),
+                    $m(405, '4.5', 'Звіт від початку до кінця', 'description', 'generator'),
                 ]],
             ['id' => 5, 'icon' => 'station', 'title' => 'Вокзал', 'intro' => 'На вокзалі каси, табло й журнали. Поломки тут хитріші: бувають не завжди й не скрізь.',
                 'missions' => [
@@ -122,7 +126,7 @@ function bv_world(bool $reset = false): array
                     $m(502, '5.2', 'Де саме?', 'environment', 'generator'),
                     $m(503, '5.3', 'Доказ', 'screenshot', 'generator'),
                     $m(504, '5.4', 'Журнал каси', 'log', 'generator'),
-                    $m(505, '5.5', 'Після оновлення', 'version', 'mixed'),
+                    $m(505, '5.5', 'Після оновлення', 'version', 'generator'),
                 ]],
             ['id' => 6, 'icon' => 'dispatch', 'title' => 'Диспетчерська', 'intro' => 'У Диспетчерській вирішують, що робити зі звітами: що серйозне, що першим і чи справді все полагоджено.',
                 'missions' => [
@@ -130,7 +134,7 @@ function bv_world(bool $reset = false): array
                     $m(602, '6.2', 'Що першим?', 'priority', 'generator'),
                     $m(603, '6.3', 'Шлях звіту', 'status', 'generator'),
                     $m(604, '6.4', 'Перевір виправлення', 'retest', 'generator'),
-                    $m(605, '6.5', 'Так задумано?', 'feature', 'pool'),
+                    $m(605, '6.5', 'Так задумано?', 'feature', 'generator'),
                 ]],
         ]],
         ['id' => 3, 'path' => 'Junior', 'title' => 'Ніби справжня робота', 'access' => 'free', 'status' => 'soon', 'levels' => []],

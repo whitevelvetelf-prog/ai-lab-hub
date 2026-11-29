@@ -164,8 +164,8 @@ try {
     check(bv_badges_check($pdo, $u['id']) === [], 'повторна перевірка — нічого нового');
     $sum = bv_progress_summary($pdo, $u['id']);
     $earned = array_filter($sum['badges'], static fn($b) => $b['earned']);
-    check(count($sum['badges']) === 15 && count($earned) === 6 && !isset(array_column($earned, null, 'key')['words_beginner']),
-        'підсумок: 15 значків, отримано 6, слів — ні (книги слів ще немає)');
+    check(count($sum['badges']) === 21 && count($earned) === 6 && !isset(array_column($earned, null, 'key')['words_beginner']),
+        'підсумок: 21 значок, отримано 6, слів — ні (книги слів ще немає)');
 
     echo "Підвищення звання\n";
     $v = $mk('rankup');
@@ -216,7 +216,7 @@ try {
     check(($ck['correct'] ?? false) && in_array('first_bug', array_column($ck['progress']['new_badges'] ?? [], 'key'), true)
         && ($ck['progress']['streak']['current'] ?? -1) === 0, 'відповідь акаунта: у відповіді «Перша поломка»; серію звичайна місія не зараховує (лише Поломка дня)');
     $map = page($jar, $base . '/bugville.php')['body'];
-    check(str_contains($map, '<b>Учень-шукач</b>') && str_contains($map, 'Значки: 2 з 15') && str_contains($map, 'Днів поспіль: <b>0</b>'),
+    check(str_contains($map, '<b>Учень-шукач</b>') && str_contains($map, 'Значки: 2 з 21') && str_contains($map, 'Днів поспіль: <b>0</b>'),
         'карта акаунта: звання, серія, значки');
     $g = $jars[] = (string) tempnam(sys_get_temp_dir(), 'bvg');
     $gm = page($g, $base . '/bugville.php')['body'];

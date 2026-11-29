@@ -94,9 +94,11 @@ foreach ($openChapters as $c) {
     }
 }
 $levels = $chapter['levels'];
-// Глава 1 пройдена — показуємо екран «це називається тестування».
-$ch1Done = $openChapters !== [] && array_filter(array_merge(...array_map(static fn($l) => array_column($l['missions'], 'id'), $openChapters[0]['levels'])),
+// Главу пройдено — показуємо її підсумковий екран (Глава 1: «це називається тестування», Глава 2: «bug report»).
+$chDone = static fn(array $c): bool => array_filter(array_merge(...array_map(static fn($l) => array_column($l['missions'], 'id'), $c['levels'])),
     static fn($id) => ($wp['missions'][$id] ?? 'soon') !== 'done' && ($wp['missions'][$id] ?? 'soon') !== 'soon') === [];
+$ch1Done = $openChapters !== [] && $chDone($openChapters[0]);
+$ch2Done = isset($openChapters[1]) && (int) $openChapters[1]['id'] === 2 && $chDone($openChapters[1]);
 // Обраний будинок: той, де наступна місія (інша глава або все пройдено — останній відкритий рівень глави).
 $selLevel = (int) $levels[0]['id'];
 foreach ($levels as $lv) {
@@ -436,6 +438,15 @@ bv_page_start('Місто', ['user' => $account, 'back' => '/', 'next' => 'bugvi
         <section class="bvh-card bvh-reveal" aria-labelledby="bvh-reveal-h">
             <h2 id="bvh-reveal-h">Тепер ви знаєте, що це називається тестування</h2>
             <p>Шукати поломки, перевіряти межі й описувати, що пішло не так, — це і є тестування. Нове чарівне слово: <strong lang="en">test</strong> [тест] — перевірка.</p>
+        </section>
+    <?php endif; ?>
+
+    <?php if ($ch2Done && (int) $chapter['id'] === 2): ?>
+        <section class="bvh-card bvh-reveal" aria-labelledby="bvh-reveal2-h">
+            <h2 id="bvh-reveal2-h">Тепер ви вмієте писати bug report</h2>
+            <p>Чіткий заголовок, кроки по порядку, очікувано й фактично, доказ і версія, а потім серйозність, пріоритет і перевірка
+                після виправлення — так розповідають про поломку, щоб її полагодили. Нове чарівне слово: <strong lang="en">bug report</strong>
+                [баг ріпóрт] — звіт про поломку.</p>
         </section>
     <?php endif; ?>
 
