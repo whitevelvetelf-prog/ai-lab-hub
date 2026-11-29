@@ -190,6 +190,14 @@ function bv_tr_prepare(string $text): string
     }, $h);
 }
 
+/** Пробіли всередині лапок, які Google лишає навколо захищених слів: «" Wrong change "» → «"Wrong change"». */
+function bv_tr_quotes(string $t): string
+{
+    $t = (string) preg_replace_callback('~"([^"<>]*)"~u', static fn(array $m): string => '"' . trim($m[1]) . '"', $t);
+
+    return (string) preg_replace_callback('~“([^”<>]*)”~u', static fn(array $m): string => '“' . trim($m[1]) . '”', $t);
+}
+
 /** Відповідь Google (HTML) → звичайний текст. */
 function bv_tr_finish(string $html): string
 {
@@ -200,7 +208,7 @@ function bv_tr_finish(string $html): string
     // Українські лапки «…» → англійські “…” (Google лишає «» і вставляє пробіли всередині).
     $t = (string) preg_replace(['/«\s*/u', '/\s*»/u'], ['“', '”'], $t);
 
-    return trim($t);
+    return trim(bv_tr_quotes($t));
 }
 
 /** Рядкові теги, разом з якими речення перекладається цілим (а не шматками між тегами). */
@@ -287,7 +295,7 @@ function bv_tr_finish_html(string $tr, string $src): ?string
         if ($tk[0] === 't') {
             $t = html_entity_decode($tk[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
             $t = (string) preg_replace(['/«\s*/u', '/\s*»/u'], ['“', '”'], $t);
-            $out .= htmlspecialchars($t, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $out .= htmlspecialchars(bv_tr_quotes($t), ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8');
         } elseif ($tk[0] === 'o') {
             if (empty($orig[$tk[1]])) {
                 return null;
