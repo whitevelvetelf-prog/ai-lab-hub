@@ -1,0 +1,87 @@
+/*
+ * AI LAB HUB — перемикач мови UA/EN (app/lang-switch.php) для сторінок БЕЗ app/footer.php:
+ * CRM/службові сторінки (рядок .site-lang-bar угорі) і шапка гри «Багвіль» (.site-lang--bv).
+ * На звичайних сторінках ті самі класи стилізує app/footer.php — кольори однакові (бренд #00032c / #5b8cff).
+ */
+.site-lang {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.site-lang__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 38px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    font: 700 0.8rem/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    letter-spacing: 0.04em;
+    text-decoration: none;
+    color: rgba(255, 255, 255, 0.75);
+    transition: color 0.15s ease, background 0.15s ease;
+}
+
+.site-lang__btn:hover {
+    color: #ffffff;
+}
+
+.site-lang__btn:focus-visible {
+    outline: 2px solid #a5c0ff;
+    outline-offset: 2px;
+}
+
+.site-lang__btn.is-active {
+    color: #00032c;
+    background: linear-gradient(135deg, #5b8cff, #a5c0ff);
+}
+
+/* Рядок угорі службової сторінки без спільної шапки. */
+.site-lang-bar {
+    display: flex;
+    justify-content: flex-end;
+    padding: 8px 16px;
+    background: #00032c;
+}
+
+/* Шапка гри: компактно, щоб на 320 px вміщались «Назад», лого, «Поділитися», мова й «Увійти». */
+.site-lang--bv {
+    flex-shrink: 0;
+    padding: 2px;
+}
+
+.site-lang--bv .site-lang__btn {
+    min-width: 34px;
+    min-height: 34px;
+    box-sizing: border-box;
+    padding: 4px 7px;
+    font-size: 0.75rem;
+}
+
+@media (max-width: 400px) {
+    .site-lang--bv .site-lang__btn {
+        min-width: 30px;
+        padding: 4px 5px;
+    }
+}
+
+/* Шапка гри на вузьких екранах (≤ 360 px): назва гри стискається, «Увійти / Кабінет» не переноситься. */
+.bv-top__link {
+    white-space: nowrap;
+}
+
+@media (max-width: 360px) {
+    .bv-top__brand { min-width: 0; overflow: hidden; font-size: 16px; }
+    .bv-top__brand span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bv-top__spacer { min-width: 2px; }
+    .bv-top__btn { width: 38px; }
+    .bv-top__link { padding: 0 6px; }
+}
+
+@media (max-width: 330px) {
+    .bv-top__brand span { display: none; }
+}

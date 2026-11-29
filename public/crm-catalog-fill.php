@@ -94,6 +94,7 @@ $levelLabel = ['zero' => 'немає', 'low' => 'мало', 'ok' => 'досит�
     <?php include __DIR__ . '/../app/header.php'; ?>
 </head>
 <body>
+<?php require_once __DIR__ . '/../app/lang-switch.php'; lang_switch_bar(); // перемикач мови UA/EN (сторінка без спільного підвалу) ?>
     <main class="rep">
         <a class="rep__back" href="account.php#acc-crm">← Кабінет</a>
         <h1 class="rep__title">Наповнення каталогу</h1>

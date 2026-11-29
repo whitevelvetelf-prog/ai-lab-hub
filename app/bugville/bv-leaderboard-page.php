@@ -137,7 +137,7 @@ bv_page_start('Рейтинг', ['user' => $account, 'back' => 'bugville.php', '
                 <input type="hidden" name="snap" value="<?= bv_h($view['snap_date']) ?>">
                 <input type="hidden" name="period" value="<?= bv_h($period) ?>">
                 <input type="hidden" name="ref" value="<?= (int) $reportRow['ref'] ?>">
-                <h3>Скарга на псевдонім «<?= bv_h($reportRow['nickname']) ?>»</h3>
+                <h3>Скарга на псевдонім «<span translate="no"><?= bv_h($reportRow['nickname']) ?></span>»</h3>
                 <?php if ($accountId === null): ?>
                     <p>Скаргу можуть надіслати зареєстровані гравці. <a href="<?= bv_h(auth_login_url('bugville.php?tab=rating')) ?>">Увійти</a></p>
                 <?php else: ?>
@@ -175,7 +175,7 @@ bv_page_start('Рейтинг', ['user' => $account, 'back' => 'bugville.php', '
                     <?php foreach ($view['rows'] as $r): $isMe = $r['ref'] === $myRef; ?>
                         <tr class="<?= trim(($r['pos'] <= 3 ? 'is-top is-top' . $r['pos'] : '') . ($isMe ? ' is-me' : '')) ?>"<?= $isMe ? ' id="bvl-me-row"' : '' ?>>
                             <td class="bvl-c-pos"><?= $posCell($r['pos']) ?></td>
-                            <th scope="row" class="bvl-nick"><?= bv_h($r['nickname']) ?><?= $isMe ? ' <span class="bvh-chip">це ви</span>' : '' ?><span class="bvl-rank-m"><?= bv_h($r['rank_title']) ?></span></th>
+                            <th scope="row" class="bvl-nick"><span translate="no"><?= bv_h($r['nickname']) ?></span><?= $isMe ? ' <span class="bvh-chip">це ви</span>' : '' ?><span class="bvl-rank-m"><?= bv_h($r['rank_title']) ?></span></th>
                             <td class="bvl-c-rank"><?= bv_h($r['rank_title']) ?></td>
                             <td class="bvl-c-badges"><?= (int) $r['badges'] ?></td>
                             <td class="bvl-c-num"><?= (int) $r['score'] ?><span class="bvl-ch-m"><?= $changeCell($r['change']) ?></span></td>
@@ -189,7 +189,7 @@ bv_page_start('Рейтинг', ['user' => $account, 'back' => 'bugville.php', '
                         <tfoot>
                         <tr class="is-me" id="bvl-me-row">
                             <td class="bvl-c-pos"><?= (int) $r['pos'] ?></td>
-                            <th scope="row" class="bvl-nick"><span class="bvl-me-label">Ваше місце</span> <?= bv_h($r['nickname']) ?><span class="bvl-rank-m"><?= bv_h($r['rank_title']) ?></span></th>
+                            <th scope="row" class="bvl-nick"><span class="bvl-me-label">Ваше місце</span> <span translate="no"><?= bv_h($r['nickname']) ?></span><span class="bvl-rank-m"><?= bv_h($r['rank_title']) ?></span></th>
                             <td class="bvl-c-rank"><?= bv_h($r['rank_title']) ?></td>
                             <td class="bvl-c-badges"><?= (int) $r['badges'] ?></td>
                             <td class="bvl-c-num"><?= (int) $r['score'] ?><span class="bvl-ch-m"><?= $changeCell($r['change']) ?></span></td>
@@ -224,7 +224,7 @@ bv_page_start('Рейтинг', ['user' => $account, 'back' => 'bugville.php', '
     <?php if ($nickState !== null): $first = $nickState['nickname'] === null; $confirmNick = is_array($flash) ? ($flash['confirm'] ?? null) : null; ?>
         <section class="bvh-card bvl-settings" aria-labelledby="bvl-set-h">
             <h2 id="bvl-set-h"><?= $first ? 'Оберіть ігровий псевдонім' : 'Мій псевдонім у рейтингу' ?></h2>
-            <?php if (!$first): ?><p>Зараз: <b class="bvl-nick-now"><?= bv_h($nickState['nickname']) ?></b></p><?php endif; ?>
+            <?php if (!$first): ?><p>Зараз: <b class="bvl-nick-now" translate="no"><?= bv_h($nickState['nickname']) ?></b></p><?php endif; ?>
             <?php if (!$first && $nickState['next_change_at'] !== null && $confirmNick === null): ?>
                 <p>Змінити псевдонім можна раз на <?= (int) (bv_cfg('bugville_nickname_change_days') ?: 30) ?> днів. Наступна зміна — з
                     <?= bv_h((new DateTimeImmutable($nickState['next_change_at'], new DateTimeZone('UTC')))->setTimezone(bv_lb_tz())->format('d.m.Y')) ?>.</p>

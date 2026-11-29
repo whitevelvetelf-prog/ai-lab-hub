@@ -14,6 +14,7 @@
 
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/translations.php';
+require_once __DIR__ . '/lang-switch.php';   // перемикач мови UA/EN (спільний компонент)
 require_once __DIR__ . '/paw-icon.php';
 require_once __DIR__ . '/marketplace.php';
 require_once __DIR__ . '/mp-legal-i18n.php';   // «Правила Marketplace» у підвалі
@@ -1918,45 +1919,32 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
     })();
 </script>
 
+<?php /* ===== Перемикач мови UA/EN: спільний компонент app/lang-switch.php (розмітка + lang-switch.js) =====
+   Розмітку дає PHP у <template>, скрипт нижче ставить її в шапку (перед «Викликати Асистента») і копію —
+   першим пунктом мобільного меню. Перемикання — fetch + перезавантаження тієї ж адреси, без перенаправлень. */ ?>
+<style>
+    .site-lang-bar { display: flex; justify-content: flex-end; padding: 8px 16px; background: #00032c; }
+</style>
+<template id="siteLangTpl"><?= lang_switch_html() ?></template>
+<?php lang_switch_assets(); ?>
 <script>
-    /* Перемикач мови UA/EN. Вставляємо в кожну шапку сайту, щоб не дублювати
-       розмітку в десятках сторінок. Посилання ведуть на поточний URL із
-       ?lang=uk|en — сервер (app/translations.php) зберігає вибір у сесію
-       і повертає на цю ж сторінку без параметра. */
     (function () {
-        var current = <?= json_encode(current_lang()) ?>;
-        var label = <?= json_encode(t('lang_switch')) ?>;
-        var languages = <?= json_encode(active_languages(), JSON_UNESCAPED_UNICODE) ?>;
+        var tpl = document.getElementById('siteLangTpl');
         var header = document.querySelector('.site-header');
-        if (!header || header.querySelector('.site-lang')) {
+        if (!tpl || document.querySelector('[data-lang-switch]')) {
             return;
         }
-
-        function langUrl(lang) {
-            var url = new URL(window.location.href);
-            url.searchParams.set('lang', lang);
-            return url.pathname + url.search + url.hash;
+        var box = tpl.content.firstElementChild.cloneNode(true);
+        if (!header) {
+            // Сторінка без спільної шапки (службові звіти адміністратора): окремий рядок угорі сторінки.
+            var bar = document.createElement('div');
+            bar.className = 'site-lang-bar';
+            bar.appendChild(box);
+            document.body.insertBefore(bar, document.body.firstChild);
+            return;
         }
-
-        var box = document.createElement('div');
-        box.className = 'site-lang';
-        box.setAttribute('role', 'group');
-        box.setAttribute('aria-label', label);
-
-        Object.keys(languages).forEach(function (code) {
-            var a = document.createElement('a');
-            a.className = 'site-lang__btn' + (code === current ? ' is-active' : '');
-            a.href = langUrl(code);
-            a.textContent = languages[code];
-            a.setAttribute('lang', code);
-            if (code === current) {
-                a.setAttribute('aria-current', 'true');
-            }
-            box.appendChild(a);
-        });
-
         var cta = header.querySelector('.site-header__cta');
-        if (cta) {
+        if (cta && cta.parentNode === header) {
             header.insertBefore(box, cta);
         } else {
             header.appendChild(box);
@@ -1966,7 +1954,7 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
         var nav = document.getElementById('siteNav');
         if (nav) {
             var menuBox = box.cloneNode(true);
-            menuBox.className = 'site-lang site-lang--menu';
+            menuBox.classList.add('site-lang--menu');
             nav.insertBefore(menuBox, nav.firstChild);
         }
     })();

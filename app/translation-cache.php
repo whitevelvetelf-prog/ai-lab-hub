@@ -73,9 +73,10 @@ function translation_api_key(): string
  * помилку користувачу, лишити оригінал).
  *
  * @param list<string> $texts
+ * @param string $format 'text' або 'html' (теги й translate="no" зберігаються — переклад гри, app/bugville/bv-i18n.php)
  * @return list<string>|null Переклади в тому самому порядку, що й $texts.
  */
-function google_translate_batch(array $texts, string $targetLang, string $sourceLang): ?array
+function google_translate_batch(array $texts, string $targetLang, string $sourceLang, string $format = 'text'): ?array
 {
     if ($texts === []) {
         return [];
@@ -92,7 +93,7 @@ function google_translate_batch(array $texts, string $targetLang, string $source
         'q' => array_values($texts),
         'source' => $sourceLang,
         'target' => $targetLang,
-        'format' => 'text',
+        'format' => $format === 'html' ? 'html' : 'text',
     ], JSON_UNESCAPED_UNICODE);
 
     if ($payload === false) {

@@ -55,6 +55,7 @@ $lang = ast_lang();
     </style>
 </head>
 <body>
+<?php require_once __DIR__ . '/../app/lang-switch.php'; lang_switch_bar(); // перемикач мови UA/EN (сторінка без спільного підвалу) ?>
     <h1><?= ast_e(ast_tr('proof_title')) ?> — AI LAB HUB</h1>
     <p class="note"><?= ast_e(ast_tr('proof_note')) ?></p>
     <dl>

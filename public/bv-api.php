@@ -40,6 +40,7 @@ require_once __DIR__ . '/../app/bugville/bv-scene-play.php';
 require_once __DIR__ . '/../app/bugville/bv-words.php';
 require_once __DIR__ . '/../app/bugville/bv-workshop.php';
 require_once __DIR__ . '/../app/bugville/bv-leaderboard.php';
+require_once __DIR__ . '/../app/bugville/bv-i18n.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -82,6 +83,25 @@ bv_load_missions($pdo);
 $account = auth_check() ? auth_current_user($pdo) : null;
 $accountId = $account !== null ? (int) $account['id'] : null;
 $action = (string) ($in['action'] ?? '');
+
+// Переклад текстів, які гра малює в браузері (assets/js/bugville-i18n.js → app/bugville/bv-i18n.php). Лише мовою
+// інтерфейсу цієї сесії (≠ uk), рядки з кирилицею: ≤ 50 за запит, ≤ 2000 символів. Готові переклади — з кешу;
+// нові — з лімітом запитів на гравця/IP і денним бюджетом символів (bugville_tr_daily_chars).
+if ($action === 'tr') {
+    $texts = $in['texts'] ?? null;
+    if (!is_array($texts) || !array_is_list($texts) || count($texts) > 50) {
+        bv_api_out(['ok' => false, 'error' => 'bad_request'], 400);
+    }
+    $texts = array_values(array_filter($texts, static fn($t) => is_string($t) && mb_check_encoding($t, 'UTF-8') && mb_strlen($t) <= BV_TR_MAX_LEN));
+    if (!bv_tr_active()) {
+        bv_api_out(['ok' => true, 'lang' => bv_tr_lang(), 'map' => (object) []]);
+    }
+    $who = $accountId !== null ? 'u:' . $accountId : 's:' . hash('sha256', session_id() ?: (string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+    $ipHash = bv_ip_hash((string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+    $api = bv_rate_hit($pdo, 'bv_tr_p', $who, (int) (bv_cfg('bugville_tr_per_min_player') ?? 30))
+        && ($ipHash === null || bv_rate_hit($pdo, 'bv_tr_ip', $ipHash, (int) (bv_cfg('bugville_tr_per_min_ip') ?? 120)));
+    bv_api_out(['ok' => true, 'lang' => bv_tr_lang(), 'map' => (object) bv_tr_many($texts, null, $api)]);
+}
 
 if ($action === 'confirm_age') {
     if ($accountId === null) {

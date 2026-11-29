@@ -250,7 +250,7 @@ try {
     preg_match('~href="([^"]*report=(\d+)[^"]*)"[^>]*aria-label="Поскаржитись на псевдонім Лідер' . $suffix . '"~u', html_entity_decode($h3), $m);
     $ref = (int) ($m[2] ?? 0);
     $rf = page($j3, $url('all', ['report' => $ref]))['body'];
-    check($ref > 0 && str_contains($rf, 'Скарга на псевдонім «Лідер' . $suffix . '»'), 'форма скарги на рядок');
+    check($ref > 0 && str_contains($rf, 'Скарга на псевдонім «<span translate="no">Лідер' . $suffix . '</span>»'), 'форма скарги на рядок');
     $p = page($j3, $url('all'), ['csrf' => csrf_of($rf), 'lb_action' => 'report', 'snap' => E_SNAP, 'period' => 'all', 'ref' => $ref, 'reason' => 'rude']);
     check(str_contains($p['body'], 'Скаргу надіслано'), 'скаргу надіслано');
     $ja = $login($admin);
