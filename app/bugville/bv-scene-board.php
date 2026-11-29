@@ -1,0 +1,498 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Багвіль — сцена «Дошка майстрів» (board_scene, Глава 2, Етап E). Картки поломок і кроків розкладають по місцях дошки:
+ * без перетягування — дотик до картки, потім до місця (кнопки від 44 px, клавіатура, екранний читач).
+ *
+ * Режими (поле mode):
+ *   order   — 4.2 steps: картки кроків розкласти в порядку з історії мешканця; зайву дію — у «Не стосується поломки»;
+ *   columns — 6.1 severity: по одній картці в стовпці Критична / Висока / Середня / Низька за правилами на екрані;
+ *   pick    — 6.2 priority: одну картку з трьох — у «Першим у роботу» (де саме зараз найбільше людей);
+ *   status  — 6.3 status: картки вже стоять у стовпцях Новий → … → Закрито; одна стоїть не там, де каже її історія.
+ * Ввід — розкладка: список «місце для кожної картки» (ключ місця або null — картка в лотку). Оцінювання лише на сервері:
+ * правильна розкладка (answer) і види карток (kinds) є тільки в правилах від seed спроби; браузер отримує
+ * bv_board_public() без них. Після bugville_table_max_wrong хибних розкладок дошка блокується (як таблиця бібліотеки).
+ * Місії й приклади — з документа «Багвіль: Глава 2 — пропозиція» (4.2, 6.1–6.3), затвердженого власницею 2026-11-28.
+ */
+
+require_once __DIR__ . '/bv-config.php';
+require_once __DIR__ . '/bv-content.php';
+require_once __DIR__ . '/bv-scene-report.php';
+
+const BV_BOARD_EXTRA = [
+    ['Полити квіти', 'поливає квіти біля входу'],
+    ['Подивитися на годинник', 'дивиться на годинник'],
+    ['Привітатися з сусідом', 'вітається із сусідом'],
+    ['Поправити окуляри', 'поправляє окуляри'],
+];
+
+/** Правила серйозності (6.1): ключ стовпця → [назва, коли]. Однакові в кожному варіанті й написані на екрані. */
+const BV_BOARD_SEVERITY = [
+    'crit' => ['Критична', 'хтось втрачає гроші'],
+    'high' => ['Висока', 'неправильний результат: видає, рахує чи показує не те'],
+    'mid'  => ['Середня', 'заважає, але все працює'],
+    'low'  => ['Низька', 'лише вигляд'],
+];
+
+/** Картки для 6.1: місце → стовпець → варіанти тексту ({acc}, {p} — з генератора). */
+const BV_BOARD_SEVERITY_CARDS = [
+    'automat' => [
+        'crit' => ['Автомат забирає монети й не видає {acc}', 'Автомат списує {p} за кількість 0'],
+        'high' => ['Решта на 1 монету менша, ніж треба', 'На екрані ціна — {p}, а на наліпці інша'],
+        'mid'  => ['Кнопку «Купити» треба натискати двічі', 'Монети приймаються лише з другого разу'],
+        'low'  => ['У слові «пляшка» на наліпці помилка: «пляжка»', 'Напис «Ціна» на екрані трохи кривий'],
+    ],
+    'station' => [
+        'crit' => ['Каса списує гроші за квиток двічі', 'Каса бере гроші, а квиток не друкує'],
+        'high' => ['Табло показує не ту платформу', 'На квитку не та дата поїздки'],
+        'mid'  => ['Кнопка «Оплатити» заходить за край, але натискається', 'Касу треба торкнутися двічі, щоб вона прокинулася'],
+        'low'  => ['На квитку не той колір', 'Назву вокзалу на квитку надруковано задрібно'],
+    ],
+    'post' => [
+        'crit' => ['Бланк двічі списує плату за доставку'],
+        'high' => ['Посилку записано на іншу адресу, ніж у бланку'],
+        'mid'  => ['Після помилки бланк стирає всі поля, і їх доводиться вписувати знову'],
+        'low'  => ['Кнопка «Надіслати» не того кольору, що інші'],
+    ],
+    'library' => [
+        'crit' => ['Бібліотека бере штраф за книжку, яку вже повернули'],
+        'high' => ['Таблиця показує не ту дату повернення'],
+        'mid'  => ['Пошук книжки спрацьовує лише з другого разу'],
+        'low'  => ['У назві стовпця «Читач» зайвий пробіл'],
+    ],
+];
+
+const BV_BOARD_PLACE_TITLES = ['automat' => 'Автомат біля парку', 'station' => 'Вокзал', 'post' => 'Пошта', 'library' => 'Бібліотека'];
+
+/** Стовпці шляху звіту (6.3): ключ → [назва, що означає]. */
+const BV_BOARD_STATUS = [
+    'new'     => ['Новий', 'звіт записали, майстер ще не брався'],
+    'work'    => ['У роботі', 'майстер лагодить'],
+    'fixed'   => ['Виправлено', 'майстер каже «готово», але ніхто ще не перевірив'],
+    'checked' => ['Перевірено', 'перевірили: поломки більше немає'],
+    'closed'  => ['Закрито', 'після перевірки звіт закрили'],
+];
+
+const BV_BOARD_STATUS_BUGS = ['Каса друкує зайвий квиток', 'Табло показує час 25:10', 'Решта на 1 монету менша', 'Поле «Телефон» приймає літери',
+    'Книжку записано двічі', 'Кнопка «Оплатити» заходить за край', 'Автомат списує монети за кількість 0', 'Бланк приймає адресу без @'];
+
+/** Чому вибір у 6.2 не перший (вид картки → пояснення майстра). */
+const BV_BOARD_PRIORITY_WHY = [
+    'closed' => 'Ця поломка серйозніша, але там зараз нікого немає. Серйозність каже «наскільки погано», а пріоритет — «що раніше».',
+    'later'  => 'Ця поломка знадобиться лише ввечері — до того майстер встигне. Першим — те, що заважає людям уже зараз.',
+    'few'    => 'Тут поломка заважає лише кільком людям. Першим — те, що заважає найбільшій кількості людей.',
+];
+
+function bv_board_generators(): array
+{
+    return ['board_steps' => 'bv_board_gen_steps', 'board_severity' => 'bv_board_gen_severity', 'board_priority' => 'bv_board_gen_priority',
+        'board_status' => 'bv_board_gen_status'];
+}
+
+function bv_board_max_wrong(): int
+{
+    return bv_scene_cfg_int('bugville_table_max_wrong', 6);
+}
+
+/** Місце дошки: key, label, cap (скільки карток уміщує; 0 — без обмеження), note (підпис під назвою). */
+function bv_bp(string $key, string $label, int $cap, string $note = ''): array
+{
+    return ['key' => $key, 'label' => $label, 'cap' => $cap, 'note' => $note];
+}
+
+/** Основа правил дошки. cards: [['text', 'tags' => [...], 'notes' => [...]], …]; answer, kinds — за індексом картки. */
+function bv_board_rules(string $kind, string $mode, string $placeTitle, array $places, array $cards, array $answer, array $def, array $hints,
+    string $intro, array $extra = []): array
+{
+    return ['type' => 'board_scene', 'kind' => $kind, 'mode' => $mode, 'place_title' => $placeTitle, 'places' => $places, 'cards' => $cards,
+        'answer' => $answer, 'start' => $extra['start'] ?? array_fill(0, count($cards), null), 'story' => $extra['story'] ?? null,
+        'facts' => $extra['facts'] ?? [], 'rules_text' => $extra['rules_text'] ?? [], 'kinds' => $extra['kinds'] ?? [],
+        'bugs' => [$def['id']], 'bug_defs' => [$def], 'hints' => $hints, 'intro' => $intro];
+}
+
+/** Перемішати картки: [[картка, відповідь, вид], …] → cards, answer, kinds в одному новому порядку. */
+function bv_board_shuffle(BvRng $rng, array $rows): array
+{
+    $rows = $rng->shuffle($rows);
+
+    return [array_column($rows, 0), array_column($rows, 1), array_column($rows, 2)];
+}
+
+function bv_board_card(string $text, array $tags = [], array $notes = []): array
+{
+    return ['text' => $text, 'tags' => $tags, 'notes' => $notes];
+}
+
+// ---------- 4.2 «Кроки по порядку» (steps) --------------------------------------------------------------------
+
+/**
+ * Історія для 4.2: кроки [картка, як це звучить в історії], що сталося в кінці, місце. Середні кроки, які можна робити
+ * в будь-якому порядку, міняються місцями від seed — тож порядок треба взяти з історії, а не з досвіду.
+ */
+function bv_board_story(BvRng $rng): array
+{
+    $good = $rng->pick(BV_SCENE_BOTTLE_GOODS);
+    $acc = BV_REPORT_GOODS_ACC[$good] ?? $good;
+    $paid = $rng->pick([10, 20]);
+    $kind = $rng->pick(['zero', 'change', 'phone', 'empty', 'date', 'dup']);
+    $swap = $rng->int(0, 1) === 1;
+    switch ($kind) {
+        case 'zero':
+            $mid = [['Ввести кількість 0', 'вводить кількість 0'], ["Вкинути {$paid} монет", "вкидає {$paid} монет"]];
+            $s = ['place' => 'automat', 'first' => ["Вибрати {$acc}", "вибирає {$acc}"], 'last' => ['Натиснути «Купити»', 'натискає «Купити»'],
+                'end' => 'Автомат забирає монети й нічого не видає.'];
+            break;
+        case 'change':
+            $paid = 20;
+            $p = $rng->int(3, 9);
+            $q = $rng->int(1, 2);
+            $due = $paid - $p * $q;
+            $mid = [["Ввести кількість {$q}", "вводить кількість {$q}"], ["Вкинути {$paid} монет", "вкидає {$paid} монет"]];
+            $s = ['place' => 'automat', 'first' => ["Вибрати {$acc}", "вибирає {$acc} по " . bv_coins($p)], 'last' => ['Натиснути «Купити»', 'натискає «Купити»'],
+                'end' => 'Решти мало бути ' . bv_coins($due) . ', а на лотку лише ' . bv_coins($due - 1) . '.'];
+            $swap = false;   // спершу кількість, потім оплата: інакше решта незрозуміла
+            break;
+        case 'phone':
+            $val = '0' . $rng->pick(['67', '50', '63']) . $rng->pick(['абв', 'ооо', 'хх']) . $rng->int(1000, 9999);
+            $who = $rng->pick(BV_NAMES);
+            $mid = [["Вписати імʼя {$who}", "вписує імʼя отримувача — {$who}"], ["Ввести в «Телефон» {$val}", "вводить у «Телефон» {$val}"]];
+            $s = ['place' => 'post', 'first' => ['Відкрити бланк посилки', 'відкриває бланк посилки'], 'last' => ['Натиснути «Надіслати»', 'натискає «Надіслати»'],
+                'end' => 'Бланк каже «Прийнято!», хоча в телефоні літери.'];
+            break;
+        case 'empty':
+            $city = $rng->pick(['Липова, 3', 'Садова, 12', 'Річкова, 7', 'Зелена, 5']);
+            $mid = [["Вписати адресу {$city}", "вписує адресу {$city}"], ['Залишити «Імʼя» порожнім', 'пропускає поле «Імʼя»']];
+            $s = ['place' => 'post', 'first' => ['Відкрити бланк посилки', 'відкриває бланк посилки'], 'last' => ['Натиснути «Надіслати»', 'натискає «Надіслати»'],
+                'end' => 'Бланк каже «Прийнято!», хоча «Імʼя» — обовʼязкове поле.'];
+            break;
+        case 'date':
+            $book = $rng->pick(BV_BOOKS);
+            $d = $rng->pick(['30.02', '31.02', '31.04', '31.06', '31.09', '31.11']);
+            $mid = [["Вписати книжку «{$book}»", "вписує книжку «{$book}»"], ["Вписати дату повернення {$d}", "вписує дату повернення {$d}"]];
+            $s = ['place' => 'library', 'first' => ['Відкрити таблицю видачі', 'відкриває таблицю видачі'], 'last' => ['Натиснути «Зберегти»', 'натискає «Зберегти»'],
+                'end' => "Таблиця зберігає неможливу дату {$d} без жодної помилки."];
+            break;
+        default:   // dup
+            $book = $rng->pick(BV_BOOKS);
+            $mid = [["Вписати книжку «{$book}»", "вписує книжку «{$book}»"], ['Натиснути «Зберегти»', 'натискає «Зберегти»']];
+            $s = ['place' => 'library', 'first' => ['Відкрити таблицю видачі', 'відкриває таблицю видачі'], 'last' => ['Ще раз натиснути «Зберегти»', 'ще раз натискає «Зберегти»'],
+                'end' => "Книжка «{$book}» тепер записана двічі."];
+            $swap = false;
+            $kind = 'dup';
+    }
+    if ($swap) {
+        $mid = array_reverse($mid);
+    }
+
+    return ['kind' => $kind, 'place' => $s['place'], 'steps' => array_merge([$s['first']], $mid, [$s['last']]), 'end' => $s['end']];
+}
+
+function bv_board_gen_steps(BvRng $rng, int $missionId): array
+{
+    $name = $rng->pick(BV_NAMES);
+    $st = bv_board_story($rng);
+    $hasExtra = $rng->int(0, 1) === 1;
+    $extra = $rng->pick(BV_BOARD_EXTRA);
+    $ph = array_column($st['steps'], 1);
+    // Зайву дію історія теж згадує: вона була, але до поломки не веде.
+    $story = $name . ' ' . ($hasExtra ? $extra[1] . ', потім ' : '') . $ph[0] . '. Далі ' . $ph[1] . ', ' . $ph[2] . ' і нарешті ' . $ph[3] . '. ' . $st['end'];
+    $rows = [];
+    foreach ($st['steps'] as $k => $step) {
+        $rows[] = [bv_board_card($step[0]), 'p' . ($k + 1), 'step'];
+    }
+    if ($hasExtra) {
+        $rows[] = [bv_board_card($extra[0]), 'aside', 'extra'];
+    }
+    [$cards, $answer, $kinds] = bv_board_shuffle($rng, $rows);
+    $places = [];
+    for ($k = 1; $k <= 4; $k++) {
+        $places[] = bv_bp('p' . $k, "Крок {$k}", 1);
+    }
+    $places[] = bv_bp('aside', 'Не стосується поломки', 0, 'сюди — дії, без яких поломка однаково сталася б');
+    $def = ['id' => 'steps',
+        'show' => ['title' => 'Кроки по порядку', 'inp' => 'Картки впереміш', 'got' => implode(' → ', array_column($st['steps'], 0)),
+            'exp' => 'Майстер повторить кроки один за одним і побачить ту саму поломку.', 'labels' => ['Було', 'Стало', 'Чому так краще'],
+            'say' => 'Тепер поломку можна повторити. Дії, які до неї ведуть, по порядку — це steps.']];
+
+    return bv_board_rules('steps', 'order', BV_BOARD_PLACE_TITLES[$st['place']], $places, $cards, $answer, $def,
+        ['Перечитайте історію: що мешканець зробив спершу, а що — наприкінці?', 'Кроки — лише дії, які ведуть до поломки. Усе інше відкладіть.'],
+        'Майстер хоче повторити поломку, але кроки в записці перемішалися. Прочитайте історію й розкладіть <b>кроки по порядку</b>: '
+        . 'торкніться картки, потім місця на дошці.',
+        ['story' => $story, 'kinds' => $kinds]);
+}
+
+// ---------- 6.1 «Наскільки серйозно?» (severity) ----------------------------------------------------------------
+
+function bv_board_gen_severity(BvRng $rng, int $missionId): array
+{
+    $place = $rng->pick(['automat', 'automat', 'station', 'station', 'post', 'library']);
+    $good = $rng->pick(BV_SCENE_BOTTLE_GOODS);
+    $vars = ['{acc}' => BV_REPORT_GOODS_ACC[$good] ?? $good, '{p}' => bv_coins($rng->int(3, 9))];
+    $rows = [];
+    foreach (BV_BOARD_SEVERITY_CARDS[$place] as $col => $texts) {
+        $rows[] = [bv_board_card(strtr($rng->pick($texts), $vars)), $col, $col];
+    }
+    [$cards, $answer, $kinds] = bv_board_shuffle($rng, $rows);
+    $places = [];
+    $rulesText = [];
+    foreach (BV_BOARD_SEVERITY as $key => [$label, $when]) {
+        $places[] = bv_bp($key, $label, 1, $when);
+        $rulesText[] = "{$label} — {$when}";
+    }
+    $got = [];
+    foreach (BV_BOARD_SEVERITY as $col => [$label]) {
+        $got[] = $label . ': «' . $cards[(int) array_search($col, $answer, true)]['text'] . '»';
+    }
+    $def = ['id' => 'severity',
+        'show' => ['title' => 'Кожній поломці — своя серйозність', 'inp' => 'Чотири звіти без позначки',
+            'got' => implode('; ', $got),
+            'exp' => 'Майстри бачать, де втрачають гроші, а де лише вигляд.', 'labels' => ['Було', 'Стало', 'Чому так краще'],
+            'say' => 'Наскільки погано, коли поломка трапляється, — це severity. Правила однакові для всіх звітів.']];
+
+    return bv_board_rules('severity', 'columns', BV_BOARD_PLACE_TITLES[$place], $places, $cards, $answer, $def,
+        ['Спершу знайдіть звіт, де хтось втрачає гроші, — він критичний.', 'Якщо все працює і змінюється лише вигляд — серйозність низька.'],
+        'У Диспетчерській на дошці чотири звіти. Правила серйозності — на синій картці. Покладіть <b>по одному звіту в кожен стовпець</b>.',
+        ['rules_text' => $rulesText, 'kinds' => $kinds]);
+}
+
+// ---------- 6.2 «Що першим?» (priority) -------------------------------------------------------------------------
+
+function bv_board_gen_priority(BvRng $rng, int $missionId): array
+{
+    $sc = $rng->pick(['fair', 'station', 'library']);
+    $n = 10 * $rng->int(15, 40);
+    $few = $rng->int(2, 5);
+    $good = $rng->pick(BV_SCENE_BOTTLE_GOODS);
+    $acc = BV_REPORT_GOODS_ACC[$good] ?? $good;
+    switch ($sc) {
+        case 'fair':
+            $when = 'до завтрашнього ярмарку';
+            $facts = ['Завтра біля сцени ярмарок', 'Майстер встигне полагодити лише одну поломку'];
+            $rows = [
+                [bv_board_card('Автомат дає решту на 1 монету меншу', ['Біля сцени ярмарку', "завтра тут близько {$n} людей"]), 'first', 'ok'],
+                [bv_board_card("Автомат забирає монети й не видає {$acc}", ['Крило Ратуші, закрите на ремонт', 'зараз тут нікого']), null, 'closed'],
+                [bv_board_card('Кнопку «Купити» треба натискати двічі', ['Автомат на складі', bv_pl($few, 'людина', 'людини', 'людей') . ' на тиждень']), null, 'few'],
+            ];
+            $placeTitle = 'Автомати Багвіля';
+            break;
+        case 'station':
+            $when = 'у понеділок зранку';
+            $facts = ['Понеділок, 8:00 — найбільше пасажирів за тиждень', 'Майстер встигне полагодити лише одну поломку'];
+            $rows = [
+                [bv_board_card('Табло показує не ту платформу', ['Головна зала', "зранку тут близько {$n} пасажирів"]), 'first', 'ok'],
+                [bv_board_card('Каса списує гроші за квиток двічі', ['Каса нічного рейсу', 'відкривається о 22:00']), null, 'later'],
+                [bv_board_card('На квитку не той колір', ['Каса приміських потягів', bv_pl($few, 'пасажир', 'пасажири', 'пасажирів') . ' за ранок']), null, 'few'],
+            ];
+            $placeTitle = 'Вокзал';
+            break;
+        default:   // library
+            $when = 'сьогодні';
+            $facts = ["Сьогодні день читання: прийде близько {$n} школярів", 'Майстер встигне полагодити лише одну поломку'];
+            $rows = [
+                [bv_board_card('Пошук у дитячій залі не знаходить жодної книжки', ['Дитяча зала', "сьогодні тут близько {$n} школярів"]), 'first', 'ok'],
+                [bv_board_card('Каса штрафів бере гроші двічі', ['Каса штрафів', 'сьогодні вихідний, зачинено']), null, 'closed'],
+                [bv_board_card('У назві стовпця «Читач» зайвий пробіл', ['Архів', bv_pl($few, 'відвідувач', 'відвідувачі', 'відвідувачів') . ' на місяць']), null, 'few'],
+            ];
+            $placeTitle = 'Бібліотека';
+    }
+    [$cards, $answer, $kinds] = bv_board_shuffle($rng, $rows);
+    $okIdx = (int) array_search('first', $answer, true);
+    $def = ['id' => 'priority',
+        'show' => ['title' => 'Спершу — те, що заважає зараз', 'inp' => 'Три звіти, а час є на один', 'got' => 'Першим: «' . $cards[$okIdx]['text'] . '»',
+            'exp' => 'Тут поломка заважає найбільшій кількості людей саме тоді, коли треба.', 'labels' => ['Було', 'Стало', 'Чому так'],
+            'say' => 'Серйозність каже «наскільки погано», а пріоритет — «що раніше». Що робити першим — це priority.']];
+
+    return bv_board_rules('priority', 'pick', $placeTitle, [bv_bp('first', 'Першим у роботу', 1, 'лише одна картка')], $cards, $answer, $def,
+        ['Подивіться на сірі позначки під кожним звітом: де це і скільки там людей?', 'Найсерйозніша поломка не завжди перша, якщо там зараз нікого немає.'],
+        "Майстер має час лише на одну поломку {$when}. Виберіть, що він лагодить <b>першим</b>: туди, де поломка заважає найбільшій кількості людей.",
+        ['facts' => $facts, 'kinds' => $kinds, 'rules_text' => ['Першим — те, що заважає найбільшій кількості людей саме тоді, коли треба']]);
+}
+
+// ---------- 6.3 «Шлях звіту» (status) ---------------------------------------------------------------------------
+
+function bv_board_gen_status(BvRng $rng, int $missionId): array
+{
+    $keys = array_keys(BV_BOARD_STATUS);
+    // Помилки, які трапляються насправді: закрили без перевірки, «виправлено» без роботи, «перевірено» без перевірки.
+    [$true, $shown] = $rng->pick([['fixed', 'closed'], ['new', 'fixed'], ['work', 'checked'], ['fixed', 'checked'], ['work', 'closed']]);
+    $bugs = array_slice($rng->shuffle(BV_BOARD_STATUS_BUGS), 0, 4);
+    $others = array_slice($rng->shuffle($keys), 0, 3);
+    $day = $rng->int(3, 12);
+    $hist = static function (string $state, BvRng $rng, int $day, bool $note) use ($keys): array {
+        $ev = ['звіт записано', 'майстер узявся лагодити', 'майстер: «Виправлено»', 'перевірка: поломки більше немає', 'звіт закрито'];
+        $out = [];
+        $upto = (int) array_search($state, $keys, true);
+        for ($k = 0; $k <= $upto; $k++) {
+            $out[] = sprintf('%02d.11', $day) . ' — ' . $ev[$k];
+            $day += $rng->int(1, 2);
+        }
+        if ($note && $state === 'new') {
+            $out[] = sprintf('%02d.11', $day) . ' — майстер: «Ще не брався, руки не дійшли»';
+        }
+
+        return $out;
+    };
+    $rows = [[bv_board_card($bugs[0], [], $hist($true, $rng, $day, true)), $true, 'moved', $shown]];
+    foreach ($others as $k => $st) {
+        $rows[] = [bv_board_card($bugs[$k + 1], [], $hist($st, $rng, $rng->int(3, 12), false)), $st, 'ok', $st];
+    }
+    $rows = $rng->shuffle($rows);
+    $places = [];
+    $rulesText = [];
+    foreach (BV_BOARD_STATUS as $key => [$label, $mean]) {
+        $places[] = bv_bp($key, $label, 0, $mean);
+        $rulesText[] = "{$label} — {$mean}";
+    }
+    $def = ['id' => 'status',
+        'show' => ['title' => 'Звіт там, де каже історія', 'inp' => '«' . $bugs[0] . '» у стовпці «' . BV_BOARD_STATUS[$shown][0] . '»',
+            'got' => 'Перенесено в «' . BV_BOARD_STATUS[$true][0] . '»', 'exp' => 'Останній запис в історії картки: ' . BV_BOARD_STATUS[$true][1] . '.',
+            'labels' => ['Було', 'Стало', 'Чому так'],
+            'say' => 'Звіт не стрибає через перевірку. Де звіт зараз на своєму шляху — це status.']];
+
+    return bv_board_rules('status', 'status', 'Диспетчерська', $places, array_column($rows, 0), array_column($rows, 1), $def,
+        ['Для кожної картки подивіться на останній запис у її історії.', 'Закрити чи позначити «Перевірено» можна лише після перевірки.'],
+        'На дошці Диспетчерської звіти стоять у стовпцях свого шляху. Одна картка стоїть <b>не там</b>, де каже її історія. Знайдіть її й перенесіть.',
+        ['start' => array_column($rows, 3), 'kinds' => array_column($rows, 2), 'rules_text' => $rulesText]);
+}
+
+// ---------- Публічний вигляд, ввід, дія ------------------------------------------------------------------------
+
+/** Що бачить браузер: картки, місця, правила, початкова розкладка — без правильної розкладки й видів карток. */
+function bv_board_public(array $r): array
+{
+    return ['type' => 'board_scene', 'kind' => $r['kind'], 'mode' => $r['mode'], 'place_title' => $r['place_title'], 'places' => $r['places'],
+        'cards' => $r['cards'], 'start' => $r['start'], 'story' => $r['story'], 'facts' => $r['facts'], 'rules_text' => $r['rules_text'],
+        'total' => count($r['bugs']), 'min_found' => (int) $r['min_found'], 'intro' => $r['intro'], 'hints' => count($r['hints']),
+        'max_actions' => bv_scene_max_actions(), 'max_wrong' => bv_board_max_wrong()];
+}
+
+function bv_board_bug_card(array $r, string $bug): array
+{
+    foreach ($r['bug_defs'] as $b) {
+        if ($b['id'] === $bug) {
+            return $b['show'];
+        }
+    }
+
+    return ['title' => 'Поломка', 'inp' => '', 'got' => '', 'exp' => '', 'say' => ''];
+}
+
+/**
+ * Очищення вводу: {at: [ключ місця або null, …]} — по одному на картку; місця з дошки, не більше cap карток у місці.
+ * null — сміття; [] — чужа дія (реакція «info»).
+ */
+function bv_board_clean(array $r, string $op, mixed $input): ?array
+{
+    if ($op !== 'board') {
+        return [];
+    }
+    if (!is_array($input) || array_keys($input) !== ['at'] || !is_array($input['at']) || !array_is_list($input['at'])
+        || count($input['at']) !== count($r['cards'])) {
+        return null;
+    }
+    $caps = array_column($r['places'], 'cap', 'key');
+    $used = [];
+    foreach ($input['at'] as $v) {
+        if ($v === null) {
+            continue;
+        }
+        if (!is_string($v) || !array_key_exists($v, $caps)) {
+            return null;
+        }
+        $used[$v] = ($used[$v] ?? 0) + 1;
+        if ($caps[$v] > 0 && $used[$v] > $caps[$v]) {
+            return null;
+        }
+    }
+
+    return $input['at'];
+}
+
+/**
+ * Дія на дошці («Віддати дошку майстру»). Реакція: tone, text, result (bug|useless|info), wrong_left, locked,
+ * cards_wrong (індекси карток не на місці — для 6.1 і 6.3, без правильного місця).
+ * @return array{0: array, 1: array}
+ */
+function bv_scene_board_act(array $r, array $state, string $op, array $at): array
+{
+    $info = static fn(string $t, array $more = []) => [['tone' => 'info', 'text' => $t, 'result' => 'info', 'wallet' => null] + $more, $state];
+    if ($op !== 'board' || $at === []) {
+        return $info('Розкладіть картки на дошці й натисніть «Віддати дошку майстру».');
+    }
+    $wrongMax = bv_board_max_wrong();
+    if ((int) ($state['wr'] ?? 0) >= $wrongMax) {
+        return $info('Забагато хибних спроб. Майстер просить почати з новою дошкою.', ['locked' => true]);
+    }
+    $def = $r['bug_defs'][0];
+    if (in_array($def['id'], (array) $state['f'], true)) {
+        return $info('Дошку вже розкладено. Здайте роботу майстру.');
+    }
+    $n = count($r['cards']);
+    $answer = $r['answer'];
+    $title = static fn(int $k): string => '«' . $r['cards'][$k]['text'] . '»';
+    if ($r['mode'] === 'pick') {
+        $chosen = array_keys($at, 'first', true);
+        if ($chosen === []) {
+            return $info('Покладіть одну картку в «Першим у роботу».');
+        }
+        $wrong = $at !== array_map(static fn($a) => $a === 'first' ? 'first' : null, $answer) ? $chosen : [];
+        $text = $wrong === [] ? '' : (BV_BOARD_PRIORITY_WHY[$r['kinds'][$chosen[0]] ?? 'few'] ?? '');
+    } else {
+        $empty = count(array_filter($at, static fn($v) => $v === null));
+        if ($empty > 0) {
+            return $info('На дошці ще не всі картки: у лотку ' . bv_pl($empty, 'картка', 'картки', 'карток') . '.');
+        }
+        $wrong = [];
+        for ($k = 0; $k < $n; $k++) {
+            if ($at[$k] !== $answer[$k]) {
+                $wrong[] = $k;
+            }
+        }
+        $text = '';
+        if ($wrong !== [] && $r['mode'] === 'order') {
+            $steps = count(array_filter($answer, static fn($a) => $a !== 'aside'));
+            $okSteps = count(array_filter(array_keys($answer), static fn($k) => $answer[$k] !== 'aside' && $at[$k] === $answer[$k]));
+            $parts = ["Майстер спробував повторити: на своїх місцях {$okSteps} з {$steps} кроків."];
+            foreach ($wrong as $k) {
+                if ($answer[$k] === 'aside') {
+                    $parts[] = 'Серед кроків є дія, яка до поломки не веде.';
+                } elseif ($at[$k] === 'aside') {
+                    $parts[] = 'Ви відклали крок, без якого поломку не повторити.';
+                }
+            }
+            $text = implode(' ', array_unique($parts));
+        } elseif ($wrong !== [] && $r['mode'] === 'columns') {
+            $text = 'Не в тому стовпці: ' . implode(', ', array_map($title, $wrong)) . '. Перечитайте правила серйозності.';
+        } elseif ($wrong !== []) {   // status
+            $moved = array_keys($r['kinds'], 'moved', true)[0] ?? -1;
+            $ok = array_values(array_filter($wrong, static fn($k) => $k !== $moved));
+            if ($ok !== []) {
+                $text = 'Картка ' . $title($ok[0]) . ' стояла правильно: її історія збігається зі стовпцем.';
+            } elseif ($at[$moved] !== $r['start'][$moved]) {
+                $text = 'Картку ' . $title($moved) . ' ви знайшли, але стовпець не той. Подивіться на останній запис у її історії.';
+            } else {
+                $text = 'Одна картка досі не на своєму місці. Порівняйте останній запис в історії кожної картки з назвою стовпця.';
+            }
+        }
+    }
+    if ($wrong === []) {
+        $state['f'][] = $def['id'];
+        $card = bv_board_bug_card($r, $def['id']);
+        $react = ['tone' => 'bad', 'result' => 'bug', 'bug' => $card, 'bugs' => [$card], 'repeat_bug' => false, 'wallet' => null,
+            'text' => 'Майстер подивився на дошку: усе на своїх місцях!'];
+    } else {
+        $state['wr'] = (int) ($state['wr'] ?? 0) + 1;
+        $state['u'] = (int) $state['u'] + 1;
+        $react = ['tone' => 'ok', 'result' => 'useless', 'text' => $text, 'wallet' => null, 'wrong_left' => max(0, $wrongMax - (int) $state['wr']),
+            'locked' => (int) $state['wr'] >= $wrongMax];
+        if ($r['mode'] === 'columns') {
+            $react['cards_wrong'] = $wrong;
+        }
+    }
+    $state['a'][] = ['o' => $op, 'i' => mb_substr(json_encode($at, JSON_UNESCAPED_UNICODE), 0, 200), 'r' => $react['result'],
+        'b' => $react['result'] === 'bug' ? $def['id'] : null];
+
+    return [$react, $state];
+}

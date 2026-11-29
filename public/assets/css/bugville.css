@@ -545,6 +545,45 @@ a.bv-mission__link:hover { border-color: var(--bv-brand); background: var(--bv-b
 .bvs-note .bvs-msg { background: #e3f7ee; }
 .bvs-note .bvs-msg.is-bad { background: #ffd9d4; color: #7a1308; }
 
+/* ---------- Сцена «Дошка майстрів» (board_scene, Глава 2): лоток, місця, картки без перетягування ---------- */
+.bvs-desk--wide { max-width: 720px; }
+.bvs-case__rules { font-weight: 600; }
+.bvs-board { background: #c99a5b; border: 4px solid #7a4a1e; border-radius: 12px; padding: 10px; display: grid; gap: 10px; box-shadow: 0 18px 30px rgba(0, 0, 0, .35); }
+.bvs-board .bvs-paper__org { color: #3a2a00; }
+.bvs-board.is-shake { animation: bvs-shake .5s; }
+.bvs-board.is-done { border-color: #1d7a4b; }
+.bvs-bplaces { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.bvs-bplaces--order, .bvs-bplaces--pick { grid-template-columns: 1fr; }
+.bvs-bplace { background: #fffbe0; border-radius: 10px; padding: 6px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.bvs-bplace--tray { background: #f4ecc4; border: 2px dashed #7a4a1e; }
+.bvs-bplace--tray.is-empty .bvs-bplace__cards::before { content: "Порожньо: усі картки на дошці"; font-size: .85rem; color: #6b5a2a; }
+.bvs-bplace--aside { background: #ece6d6; }
+.bvs-bplace__btn { display: grid; gap: 2px; width: 100%; min-height: 44px; padding: 6px 8px; text-align: left; border-radius: 8px; border: 2px solid #e3dcb8;
+    background: #fff; color: #1b2559; font: 800 .9rem/1.25 var(--f-body); cursor: pointer; overflow-wrap: anywhere; }
+.bvs-bplace__btn small { font-weight: 600; font-size: .78rem; color: #5a5f78; }
+.bvs-bplace__btn.is-target { border-color: #2116ad; background: #eceafd; }
+.bvs-bplace__btn.is-target b::after { content: " ← сюди"; color: #2116ad; }
+.bvs-bplace__btn:focus-visible, .bvs-bcard:focus-visible { outline: 3px solid #2116ad; outline-offset: 1px; }
+.bvs-bplace__btn:disabled { cursor: default; }
+.bvs-bplace__cards { display: grid; gap: 6px; min-height: 8px; }
+.bvs-bcard { display: grid; gap: 4px; width: 100%; min-height: 44px; padding: 8px; text-align: left; border-radius: 8px; border: 2px solid #c9c2a0;
+    background: #fff; color: #222; font: 700 .9rem/1.3 var(--f-body); cursor: pointer; overflow-wrap: anywhere; box-shadow: 0 2px 0 #c9c2a0; }
+.bvs-bcard:hover { background: #fdf8e2; }
+.bvs-bcard[aria-pressed="true"] { border-color: #2116ad; background: #eceafd; box-shadow: 0 0 0 2px #2116ad; }
+.bvs-bcard[aria-pressed="true"] .bvs-bcard__t::before { content: "◎ "; color: #2116ad; }
+.bvs-bcard.is-wrong { border-color: #b3261e; background: #fff4f2; }
+.bvs-bcard:disabled { cursor: default; opacity: 1; }
+.bvs-bcard__tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.bvs-bcard__tags span { font-size: .76rem; font-weight: 700; color: #3c4060; background: #e7e9f3; border-radius: 999px; padding: 1px 8px; }
+.bvs-bcard__notes { display: grid; gap: 1px; font-size: .76rem; font-weight: 600; color: #4a4f68; }
+.bvs-bcard__nh { font-weight: 800; color: #8a5a00; }
+.bvs-board .bvs-msg { background: #e3f7ee; }
+.bvs-board .bvs-msg.is-bad { background: #ffd9d4; color: #7a1308; }
+@media (max-width: 420px) {
+    .bvs-board { padding: 6px; }
+    .bvs-bplaces { grid-template-columns: 1fr; }
+}
+
 /* Перемикач глав на першій сторінці */
 .bvh-chapters { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 4px 0 10px; }
 .bvh-chapters a, .bvh-chapters span.is-locked { display: grid; min-height: 44px; padding: 6px 14px; border-radius: 12px; background: rgba(255, 255, 255, .1);

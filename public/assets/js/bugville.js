@@ -1234,7 +1234,242 @@
         if (first) { first.focus({ preventScroll: true }); }
     }
 
-    window.BVScene = { machine: machine, form: form, table: table, report: report, Mentor: Mentor, Collection: Collection, Log: Log, finale: finale, stamp: stamp, pop: pop, Sound: Sound };
+    // ---------- Сцена «Дошка майстрів» (board_scene, Глава 2) ----------
+    // Без перетягування: дотик до картки, потім до місця. Правильну розкладку знає лише сервер (scene_act, op 'board').
+    var BOARD_SVG = '<svg class="bvs-hall__svg" viewBox="0 0 120 70" aria-hidden="true" focusable="false">'
+        + '<rect x="8" y="6" width="104" height="58" rx="6" fill="#7a4a1e" stroke="#3a2a00" stroke-width="3"/><rect x="14" y="12" width="92" height="46" rx="3" fill="#c99a5b"/>'
+        + '<rect x="20" y="17" width="22" height="16" rx="2" fill="#fffbe0"/><rect x="49" y="17" width="22" height="16" rx="2" fill="#ffd23f"/><rect x="78" y="17" width="22" height="16" rx="2" fill="#fffbe0"/>'
+        + '<rect x="34" y="38" width="22" height="16" rx="2" fill="#ffd23f"/><rect x="64" y="38" width="22" height="16" rx="2" fill="#fffbe0"/>'
+        + '<g fill="#e4572e"><circle cx="31" cy="18" r="2"/><circle cx="60" cy="18" r="2"/><circle cx="89" cy="18" r="2"/><circle cx="45" cy="39" r="2"/><circle cx="75" cy="39" r="2"/></g></svg>';
+
+    function board(o) {
+        var sc = o.scene;
+        var busy = false;
+        var locked = false;
+        var finished = false;
+        var host = o.host;
+        while (host.firstChild) { host.removeChild(host.firstChild); }
+        host.setAttribute('aria-busy', 'false');
+        var root = el('div', 'bvs');
+        var top = el('div', 'bvs-top');
+        var stats = el('div', 'bvs-stats');
+        var chipS = el('div', 'bvs-chip');
+        chipS.appendChild(Sound.button());
+        stats.appendChild(chipS);
+        top.appendChild(stats);
+        root.appendChild(top);
+
+        var grid = el('div', 'bvs-grid');
+        var stage = el('section', 'bvs-scene bvs-hall');
+        stage.setAttribute('aria-label', 'Дошка майстрів: ' + sc.place_title);
+        stage.appendChild(svgEl(BACKDROP));
+        var art = el('div', 'bvs-hall__box');
+        art.appendChild(svgEl(BOARD_SVG));
+        stage.appendChild(art);
+
+        var desk = el('div', 'bvs-desk bvs-desk--wide');
+        var cs = el('section', 'bvs-case');
+        cs.appendChild(el('h3', null, sc.story ? 'Історія мешканця' : (sc.rules_text.length ? 'Правила дошки' : 'Що відомо')));
+        cs.appendChild(el('p', 'bvs-case__where', sc.place_title));
+        if (sc.story) { cs.appendChild(el('p', 'bvs-case__story', sc.story)); }
+        if (sc.facts.length) {
+            var fl = el('ul', 'bvs-case__facts');
+            sc.facts.forEach(function (f) { fl.appendChild(el('li', null, f)); });
+            cs.appendChild(fl);
+        }
+        if (sc.rules_text.length) {
+            var rl = el('ul', 'bvs-case__facts bvs-case__rules');
+            sc.rules_text.forEach(function (f) { rl.appendChild(el('li', null, f)); });
+            cs.appendChild(rl);
+        }
+        desk.appendChild(cs);
+
+        var wrap = el('section', 'bvs-board' + (sc.mode === 'status' ? ' bvs-board--status' : ''));
+        wrap.appendChild(el('span', 'bvs-paper__org', 'Дошка майстрів'));
+        var at = (sc.start || []).slice();
+        var sel = -1;
+        var cardBtns = [];
+        var boxes = {};   // ключ місця (або '' — лоток) → список карток
+        var placeBtns = {};
+        function placeBox(key, label, note, cls) {
+            var sec = el('div', 'bvs-bplace' + (cls ? ' ' + cls : ''));
+            var b = el('button', 'bvs-bplace__btn');
+            b.type = 'button';
+            b.appendChild(el('b', null, label));
+            if (note) { b.appendChild(el('small', null, note)); }
+            b.addEventListener('click', function () { drop(key); });
+            sec.appendChild(b);
+            var list = el('div', 'bvs-bplace__cards');
+            sec.appendChild(list);
+            boxes[key] = list;
+            placeBtns[key] = b;
+            return sec;
+        }
+        var tray = null;
+        if (sc.mode !== 'status') {
+            tray = placeBox('', 'Лоток', 'картки, які ще не на дошці', 'bvs-bplace--tray');
+            wrap.appendChild(tray);
+        }
+        var placesBox = el('div', 'bvs-bplaces bvs-bplaces--' + sc.mode);
+        sc.places.forEach(function (p) { placesBox.appendChild(placeBox(p.key, p.label, p.note, p.key === 'aside' ? 'bvs-bplace--aside' : '')); });
+        wrap.appendChild(placesBox);
+        sc.cards.forEach(function (c, i) {
+            var b = el('button', 'bvs-bcard');
+            b.type = 'button';
+            b.setAttribute('aria-pressed', 'false');
+            b.appendChild(el('span', 'bvs-bcard__t', c.text));
+            if (c.tags && c.tags.length) {
+                var tg = el('span', 'bvs-bcard__tags');
+                c.tags.forEach(function (t) { tg.appendChild(el('span', null, t)); });
+                b.appendChild(tg);
+            }
+            if (c.notes && c.notes.length) {
+                var nl = el('span', 'bvs-bcard__notes');
+                nl.appendChild(el('span', 'bvs-bcard__nh', 'Історія:'));
+                c.notes.forEach(function (t) { nl.appendChild(el('span', null, t)); });
+                b.appendChild(nl);
+            }
+            b.addEventListener('click', function () { pick(i); });
+            cardBtns.push(b);
+        });
+        var go = el('button', 'bvs-buy', 'Віддати дошку майстру');
+        go.type = 'button';
+        go.addEventListener('click', function () { send(); });
+        wrap.appendChild(go);
+        var msg = el('div', 'bvs-msg', sc.mode === 'status' ? 'Торкніться картки, яка стоїть не там, а потім стовпця, куди її перенести.'
+            : 'Торкніться картки, а потім місця на дошці.');
+        msg.setAttribute('aria-live', 'polite');
+        msg.setAttribute('role', 'status');
+        wrap.appendChild(msg);
+        desk.appendChild(wrap);
+        stage.appendChild(desk);
+        stage.appendChild(el('div', 'bvs-ground'));
+        grid.appendChild(stage);
+
+        var P = sidePanel(o, sc, { title: 'Дошку розкладено!', again: 'Пройти ще раз (нова дошка)', logTitle: 'Що ви віддавали майстру',
+            busy: function () { return busy; }, say: function (t) { msg.textContent = t; } });
+        grid.appendChild(P.side);
+        root.appendChild(grid);
+        host.appendChild(root);
+
+        function labelOf(key) {
+            if (!key) { return 'Лоток'; }
+            var l = key;
+            sc.places.forEach(function (p) { if (p.key === key) { l = p.label; } });
+            return l;
+        }
+        function render() {
+            cardBtns.forEach(function (b, i) {
+                var box = boxes[at[i] || ''] || boxes[''];
+                if (b.parentNode !== box) { box.appendChild(b); }
+                b.setAttribute('aria-pressed', i === sel ? 'true' : 'false');
+                b.setAttribute('aria-label', sc.cards[i].text + '. Зараз: ' + labelOf(at[i]) + (i === sel ? '. Вибрано' : ''));
+            });
+            Object.keys(boxes).forEach(function (k) {
+                // порядок карток у місці — за номером картки, щоб дошка не «стрибала»
+                var kids = Array.prototype.slice.call(boxes[k].children);
+                kids.sort(function (a, b) { return cardBtns.indexOf(a) - cardBtns.indexOf(b); }).forEach(function (n) { boxes[k].appendChild(n); });
+                if (placeBtns[k]) { placeBtns[k].classList.toggle('is-target', sel >= 0 && !locked && !finished); }
+            });
+            if (tray) { tray.classList.toggle('is-empty', !boxes[''].children.length); }
+        }
+        function pick(i) {
+            if (busy || locked || finished || P.done()) { return; }
+            sel = sel === i ? -1 : i;
+            cardBtns.forEach(function (b) { b.classList.remove('is-wrong'); });
+            msg.className = 'bvs-msg';
+            msg.textContent = sel >= 0 ? 'Вибрано «' + sc.cards[i].text + '». Тепер торкніться місця на дошці.' : 'Вибір знято.';
+            Sound.tone(440, 0.05, 'square');
+            render();
+        }
+        function drop(key) {
+            if (busy || locked || finished || P.done()) { return; }
+            if (sel < 0) { msg.textContent = 'Спершу торкніться картки, яку хочете перекласти.'; return; }
+            var i = sel;
+            var cap = 0;
+            sc.places.forEach(function (p) { if (p.key === key) { cap = p.cap; } });
+            if (key && cap > 0) {
+                var inside = [];
+                at.forEach(function (v, j) { if (v === key && j !== i) { inside.push(j); } });
+                if (inside.length >= cap) {   // місце зайняте — попередня картка міняється місцями з вибраною
+                    at[inside[0]] = at[i] === undefined ? null : at[i];
+                }
+            }
+            at[i] = key || null;
+            sel = -1;
+            msg.className = 'bvs-msg';
+            msg.textContent = '«' + sc.cards[i].text + '» → ' + labelOf(key) + '.';
+            Sound.tone(520, 0.06, 'sine');
+            render();
+            cardBtns[i].focus({ preventScroll: true });
+        }
+        function describe() {
+            if (sc.mode === 'pick') {
+                var f = at.indexOf('first');
+                return f >= 0 ? 'Першим: «' + sc.cards[f].text + '»' : '—';
+            }
+            if (sc.mode === 'status') {
+                var moved = [];
+                at.forEach(function (v, i) { if (v !== sc.start[i]) { moved.push('«' + sc.cards[i].text + '» → ' + labelOf(v)); } });
+                return moved.length ? moved.join('; ') : 'без змін';
+            }
+            if (sc.mode === 'order') {
+                var steps = [];
+                sc.places.forEach(function (p) { at.forEach(function (v, i) { if (v === p.key && p.key !== 'aside') { steps.push(sc.cards[i].text); } }); });
+                return steps.join(' → ') || '—';
+            }
+            return 'дошка з ' + sc.cards.length + ' карток';
+        }
+        function send(retry) {
+            if (busy || locked || finished || P.done()) { return; }
+            busy = true;
+            go.disabled = true;
+            var input = { at: at.map(function (v) { return v || null; }) };
+            var shown = describe();
+            o.api('scene_act', { token: o.token, op: 'board', input: input }).then(function (r) {
+                busy = false;
+                go.disabled = locked;
+                if (!r.ok) {
+                    if (r.error === 'conflict' && !retry) { send(true); return; }
+                    if (r.error === 'expired') { o.err('expired'); return; }
+                    var t = { too_long: 'Майстер не зміг прочитати дошку. Спробуйте ще раз.', too_many_actions: 'Дій у цій спробі вже ' + sc.max_actions + '. Здайте роботу або почніть заново.',
+                        already_checked: 'Роботу вже здано.', rate_limited: 'Забагато натискань за хвилину. Зачекайте трохи.' }[r.error];
+                    msg.textContent = t || 'Диспетчерська не відповідає. Спробуйте ще раз.';
+                    msg.className = 'bvs-msg is-bad';
+                    return;
+                }
+                var x = r.reaction;
+                msg.textContent = x.text + (x.wrong_left !== undefined && x.result !== 'bug' ? ' Хибних спроб ще можна: ' + x.wrong_left + '.' : '');
+                msg.className = 'bvs-msg' + (x.result === 'useless' ? ' is-bad' : '');
+                if (x.locked) {
+                    locked = true;
+                    go.disabled = true;
+                    P.mentor.say('Забагато хибних спроб. Почніть з <b>новою дошкою</b> — на ній будуть інші картки.', 'neutral');
+                }
+                if (x.result === 'info') { P.update(r.found, r.can_submit); render(); return; }
+                if (x.result === 'bug') {
+                    finished = true;
+                    sel = -1;
+                    wrap.classList.add('is-done');
+                    cardBtns.forEach(function (b) { b.disabled = true; });
+                    Object.keys(placeBtns).forEach(function (k) { placeBtns[k].disabled = true; });
+                    go.disabled = true;
+                    if (!reduced) { wrap.classList.remove('is-shake'); void wrap.offsetWidth; wrap.classList.add('is-shake'); }
+                    showBugs(P, stage, go, x, shown);
+                } else {
+                    (x.cards_wrong || []).forEach(function (i) { if (cardBtns[i]) { cardBtns[i].classList.add('is-wrong'); } });
+                    P.log.add(shown, 'майстер не прийняв', null);
+                    if (!x.locked) { P.mentor.say(x.text, 'neutral'); }
+                }
+                render();
+                P.update(r.found, r.can_submit);
+            });
+        }
+        render();
+        if (cardBtns[0]) { cardBtns[0].focus({ preventScroll: true }); }
+    }
+
+    window.BVScene = { machine: machine, form: form, table: table, report: report, board: board, Mentor: Mentor, Collection: Collection, Log: Log, finale: finale, stamp: stamp, pop: pop, Sound: Sound };
 })();
 
 (function () {
@@ -2099,7 +2334,7 @@
             ageBox();
             token = r.token;
             scene = r.scene;
-            var sceneFn = scene && window.BVScene ? { input_machine: 'machine', form_scene: 'form', table_scene: 'table', report_scene: 'report' }[scene.type] : null;
+            var sceneFn = scene && window.BVScene ? { input_machine: 'machine', form_scene: 'form', table_scene: 'table', report_scene: 'report', board_scene: 'board' }[scene.type] : null;
             if (sceneFn) {
                 game.classList.add('bv-game--scene');
                 window.BVScene[sceneFn]({ host: box, scene: scene, token: token, api: api, word: word, nextUrl: nextUrl,

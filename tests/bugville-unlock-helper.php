@@ -29,6 +29,15 @@ function bvt_http(string $jar, string $url, ?string $json = null, array $headers
     $body = (string) curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     curl_close($ch);
+    unset($ch);   // PHP 8: кука записується в $jar лише тоді, коли дескриптор знищено
+    // Ліміт частоти гравця (bugville_checks_per_min_player) — захист гри; довгі тести чекають нової хвилини й повторюють.
+    static $waits = 0;
+    if ($code === 429 && str_contains($body, 'rate_limited') && $waits < 20) {
+        $waits++;
+        sleep(62 - (int) date('s'));
+
+        return bvt_http($jar, $url, $json, $headers);
+    }
 
     return ['code' => $code, 'body' => $body, 'json' => json_decode($body, true)];
 }
@@ -40,8 +49,12 @@ function bvt_unlock(string $base, string $jar, PDO $pdo, int $target): int
     $call = static fn(array $d) => bvt_http($jar, $base . '/bv-api.php', json_encode($d + ['lang' => 'uk'], JSON_UNESCAPED_UNICODE),
         ['Content-Type: application/json', 'X-CSRF-Token: ' . $csrf, 'Origin: ' . $base]);
     // Уже пройдені (кнопка «Ще раз» на сторінці міста) не переграємо — менше запитів, без упору в ліміт частоти.
-    preg_match_all('~class="bvh-again" href="bugville-mission\.php\?m=(\d+)"~', $page['body'], $dm);
-    $done = array_flip(array_map('intval', $dm[1]));
+    // Сторінка міста показує одну главу (?ch=N) — збираємо пройдені з усіх відкритих.
+    $done = [];
+    foreach ([$page['body'], bvt_http($jar, $base . '/bugville.php?ch=1')['body'], bvt_http($jar, $base . '/bugville.php?ch=2')['body']] as $html) {
+        preg_match_all('~class="bvh-again" href="bugville-mission\.php\?m=(\d+)"~', $html, $dm);
+        $done += array_flip(array_map('intval', $dm[1]));
+    }
     $played = 0;
     foreach (bv_world_missions() as $id => $ms) {
         if ($id === $target) {
@@ -148,6 +161,9 @@ function bvt_moves(array $r): array
         }
 
         return $mv;
+    }
+    if ($r['type'] === 'board_scene') {   // «Дошка майстрів» (Глава 2): правильна розкладка з правил варіанта
+        return [['board', ['at' => array_values($r['answer'])]]];
     }
     if ($r['type'] === 'report_scene') {   // «Скринька звітів» (Глава 2): правильний рядок / картки з правил варіанта
         $d = $r['bug_defs'][0];

@@ -169,7 +169,7 @@ foreach ($gens as $mid => $gen) {
 bv_register_world_missions();
 $all = bv_world_missions();
 check(isset($all[401], $all[405], $all[605]) && $all[401]['chapter'] === 2 && $all[401]['level'] === 4, 'місії 401…605 у Главі 2, Рівні 4–6');
-check($all[401]['scene'] === 'report_scene' && $all[402]['scene'] === null, '401 — «Скринька», 402 — поки без сцени');
+check($all[401]['scene'] === 'report_scene' && $all[402]['scene'] === 'board_scene', '401 — «Скринька», 402 — «Дошка майстрів» (Етап E)');
 check(array_diff(array_column($all, 'word'), array_keys(BV_WORDS)) === [] && count(array_unique(array_column($all, 'word'))) === 30, '30 різних чарівних слів, у кожного вимова');
 $ch1 = array_filter($all, static fn($m) => $m['chapter'] === 1);
 $wp = bv_world_progress([]);
@@ -177,10 +177,10 @@ check(($wp['levels'][4]['open'] ?? true) === false && $wp['next'] === 101, 'но
 $wp = bv_world_progress(array_fill_keys(array_keys(array_filter($ch1, static fn($m) => $m['id'] !== 305)), 3));
 check(($wp['levels'][4]['open'] ?? true) === false && $wp['next'] === 305, 'без 3.5 Глава 2 закрита');
 $wp = bv_world_progress(array_fill_keys(array_keys($ch1), 3));
-check($wp['levels'][4]['open'] === true && $wp['next'] === 401 && $wp['missions'][402] === 'soon', 'після 3.5 відкрито Рівень 4, наступна 401, 402 — «скоро»');
+check($wp['levels'][4]['open'] === true && $wp['next'] === 401 && $wp['missions'][402] === 'locked', 'після 3.5 відкрито Рівень 4, наступна 401, 402 — закрита');
 $wp = bv_world_progress(array_fill_keys(array_keys($ch1), 3) + [401 => 2]);
-check($wp['next'] === 403 && $wp['levels'][5]['open'] === false, 'після 401 наступна 403 (402 пропущено), Рівень 5 закрито');
-check(bv_world_next_playable(305) === 401 && bv_world_next_playable(401) === 403, '«Наступна місія» з 3.5 веде в 4.1, з 4.1 — у 4.3');
+check($wp['next'] === 402 && $wp['levels'][5]['open'] === false, 'після 401 наступна 402, Рівень 5 закрито');
+check(bv_world_next_playable(305) === 401 && bv_world_next_playable(401) === 402, '«Наступна місія» з 3.5 веде в 4.1, з 4.1 — у 4.2');
 
 echo "\nПеревірок: {$total}, збоїв: {$fails}\n";
 exit($fails === 0 ? 0 : 1);

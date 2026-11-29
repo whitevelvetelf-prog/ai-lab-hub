@@ -70,10 +70,11 @@ function bv_world(bool $reset = false): array
     $scene = [101 => 'machine_change', 102 => 'machine_zero', 103 => 'machine_limit', 104 => 'machine_minus', 105 => 'machine_boundary',
         201 => 'form_required', 202 => 'form_email', 203 => 'form_phone', 204 => 'form_length', 205 => 'form_duplicate',
         301 => 'table_date', 302 => 'table_twin', 303 => 'table_empty', 304 => 'table_swap', 305 => 'table_report',
-        // Глава 2 (Етап D): «Скринька звітів». 402 («Дошка майстрів») і Рівні 5–6 — наступні етапи, поки «скоро».
-        401 => 'report_title', 403 => 'report_result', 404 => 'report_issue', 405 => 'report_build'];
+        // Глава 2: «Скринька звітів» (Етап D) і «Дошка майстрів» (Етап E). Рівень 5, 6.4 і 6.5 — наступний етап, поки «скоро».
+        401 => 'report_title', 402 => 'board_steps', 403 => 'report_result', 404 => 'report_issue', 405 => 'report_build',
+        601 => 'board_severity', 602 => 'board_priority', 603 => 'board_status'];
     $sceneType = static fn(string $g): string => match (explode('_', $g, 2)[0]) {
-        'machine' => 'input_machine', 'form' => 'form_scene', 'table' => 'table_scene', default => 'report_scene'};
+        'machine' => 'input_machine', 'form' => 'form_scene', 'table' => 'table_scene', 'board' => 'board_scene', default => 'report_scene'};
     $m = static fn(int $id, string $n, string $title, string $word, string $mode) =>
         ['id' => $id, 'n' => $n, 'title' => $title, 'word' => $word, 'mode' => $mode, 'generator' => $gen[$id] ?? null, 'generator_json' => [],
             'scene' => isset($scene[$id]) ? $sceneType($scene[$id]) : null, 'scene_gen' => $scene[$id] ?? null];

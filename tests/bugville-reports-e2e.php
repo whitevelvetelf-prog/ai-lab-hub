@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * AI LAB HUB — наскрізний тест Глави 2, Етап D («Скринька звітів», місії 4.1, 4.3–4.5) через HTTP (public/bv-api.php).
  *   php tests/bugville-reports-e2e.php [http://ai-lab-hub.test]
- * Гість чесно проходить Главу 1 (bugville-unlock-helper), далі: Глава 2 на карті, 402 і Рівень 5 закриті, сцени без
+ * Гість чесно проходить Главу 1 (bugville-unlock-helper), далі: Глава 2 на карті, 402 закрита до 4.1, Рівень 5 «скоро», сцени без
  * відповідей у JSON і HTML, хибні дії, «здати» до знахідки, правильна дія, зірки й наступна місія, підроблений клієнт.
  * Тестові спроби видаляються. Лише CLI.
  */
@@ -52,7 +52,7 @@ try {
     $home = bvt_http($jar, $base . '/bugville.php')['body'];
     check(str_contains($home, 'bugville.php?ch=2') && str_contains($home, 'Ратуша') && str_contains($home, 'розповідати про них'),
         'карта відкриває Главу 2: будинок «Ратуша», привітання майстра');
-    check(str_contains($home, 'bugville-mission.php?m=401') && !str_contains($home, 'bugville-mission.php?m=402'), '4.1 — «Грати», 4.2 — без посилання (скоро)');
+    check(str_contains($home, 'bugville-mission.php?m=401') && !str_contains($home, 'bugville-mission.php?m=402'), '4.1 — «Грати», 4.2 — без посилання (закрита до 4.1)');
     $ch1 = bvt_http($jar, $base . '/bugville.php?ch=1')['body'];
     check(str_contains($ch1, 'це називається тестування') && str_contains($ch1, 'Автомат'), '?ch=1: Глава 1 і екран «тестування»');
 
@@ -106,14 +106,13 @@ try {
         $again = $act($okMove[0], $okMove[1]);
         check(($again['ok'] ?? true) === false, 'після здачі токен закрито');
         if ($mid === 401) {
-            $s402 = $call(['action' => 'start', 'mission' => 402])['json'];
-            check(($s402['ok'] ?? true) === false, '402 («Дошка майстрів», Етап E) поки не стартує: ' . ($s402['error'] ?? ''));
             $mp = bvt_http($jar, $base . '/bugville-mission.php?m=401')['body'];
-            check(str_contains($mp, 'bugville-mission.php?m=403') || str_contains($mp, 'm=403'), 'з 4.1 «Наступна місія» веде в 4.3');
+            check(str_contains($mp, 'm=402'), 'з 4.1 «Наступна місія» веде в 4.2 («Дошка майстрів»)');
+            check(bvt_unlock($base, $jar, $pdo, 403) === 1, '4.2 пройдено помічником — відкрито 4.3');
         }
     }
     $home = bvt_http($jar, $base . '/bugville.php')['body'];
-    check(str_contains($home, 'Усі відкриті місії пройдено'), 'після 4.5 майстер каже, що відкриті місії пройдено');
+    check(str_contains($home, 'bugville-mission.php?m=601'), 'після 4.5 відкрито 6.1 (Рівень 5 ще «скоро»)');
     $s501 = $call(['action' => 'start', 'mission' => 501])['json'];
     check(($s501['ok'] ?? true) === false, 'Рівень 5 ще не грається');
 } finally {

@@ -16,7 +16,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/bv-player.php';
 require_once __DIR__ . '/bv-daily.php';
 
-const BV_SCENE_OPS = ['buy', 'claim', 'refill', 'submit', 'check', 'report', 'fix', 'split', 'build'];
+const BV_SCENE_OPS = ['buy', 'claim', 'refill', 'submit', 'check', 'report', 'fix', 'split', 'build', 'board'];
 
 /** Ліміт дій у сцені: гравець / сесія і IP (окремо від лімітів перевірок — дій у сцені набагато більше). */
 function bv_scene_rate_ok(PDO $pdo, array $ctx): bool
@@ -132,6 +132,12 @@ function bv_scene_act(PDO $pdo, string $token, string $op, mixed $input, array $
             return ['ok' => false, 'error' => 'too_long'];
         }
         [$react, $state] = bv_scene_report_act($rules, $state, $op, $in);
+    } elseif ($rules['type'] === 'board_scene') {
+        $in = bv_board_clean($rules, $op, is_array($input) ? $input : null);
+        if ($in === null) {
+            return ['ok' => false, 'error' => 'too_long'];
+        }
+        [$react, $state] = bv_scene_board_act($rules, $state, $op, $in);
     } elseif ($clean === null) {
         return ['ok' => false, 'error' => 'too_long'];
     } else {
@@ -156,6 +162,11 @@ function bv_scene_explain(array $sum, string $type = 'input_machine'): string
         return ($sum['missing'] > 0 ? 'Записку ще не виправлено.' : 'Записку виправлено!')
             . ($sum['useless'] > 0 ? " Спроб, які майстер не прийняв: {$sum['useless']}." : ' З першого разу!')
             . ' Хороший звіт — це чіткий заголовок, кроки, очікувано і фактично, без здогадок і з однією поломкою.';
+    }
+    if ($type === 'board_scene') {
+        return ($sum['missing'] > 0 ? 'Дошку ще не розкладено.' : 'Дошку розкладено!')
+            . ($sum['useless'] > 0 ? " Спроб, які майстер не прийняв: {$sum['useless']}." : ' З першого разу!')
+            . ' Дошка майстрів тримає порядок: кроки один за одним, серйозність за правилами, першим — те, що заважає зараз, і кожен звіт на своєму місці.';
     }
     $where = ['form_scene' => 'у бланку пошти', 'table_scene' => 'у таблиці бібліотеки'][$type] ?? 'в автоматі';
     $t = "Знайдено поломок: {$sum['found']} з {$sum['total']}.";
