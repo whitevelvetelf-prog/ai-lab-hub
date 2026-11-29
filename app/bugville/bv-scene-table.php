@@ -23,7 +23,8 @@ const BV_MONTH_GEN = [1 => 'січні', 2 => 'лютому', 3 => 'березн
 function bv_table_generators(): array
 {
     return ['table_date' => 'bv_table_gen_date', 'table_twin' => 'bv_table_gen_twin', 'table_empty' => 'bv_table_gen_empty',
-        'table_swap' => 'bv_table_gen_swap', 'table_report' => 'bv_table_gen_report'];
+        'table_swap' => 'bv_table_gen_swap', 'table_report' => 'bv_table_gen_report',
+        'table_env' => 'bv_table_gen_env', 'table_log' => 'bv_table_gen_log'];
 }
 
 function bv_table_max_marks(): int
@@ -277,6 +278,127 @@ function bv_table_gen_report(BvRng $rng, int $missionId): array
             . 'що мало бути (<b>очікувано</b>) і що є насправді (<b>фактично</b>). Знайдіть <b>поломку</b>.'];
 }
 
+// ---------- Глава 2, Рівень 5 «Вокзал» (Етап F): журнали каси в оформленні вокзалу -------------------------------
+
+/** Час «гг:хв» для журналу: $n різних моментів одного дня, за зростанням. */
+function bv_table_times(BvRng $rng, int $n, int $fromHour = 7, int $toHour = 21): array
+{
+    $mins = bv_distinct($rng, $fromHour * 60, $toHour * 60, $n);
+    sort($mins);
+
+    return array_map(static fn(int $m) => sprintf('%02d:%02d', intdiv($m, 60), $m % 60), $mins);
+}
+
+/**
+ * 5.2 «Де саме?» (environment): журнал спостережень «Каса · Час · Екран · Результат», 6 рядків. Поломка буває не скрізь:
+ * у рядках із поломкою одна умова спільна (каса № k або маленький екран), решта різна. Позначити клітинку цієї умови.
+ */
+function bv_table_gen_env(BvRng $rng, int $missionId): array
+{
+    $times = $rng->shuffle(bv_table_times($rng, 6));
+    $rows = [];
+    $cells = [];
+    if ($rng->int(0, 1) === 0) {   // А: усі поломки на одній касі; час і екран різні
+        $k = $rng->int(1, 4);
+        $others = array_values(array_diff([1, 2, 3, 4], [$k]));
+        $badScreens = $rng->shuffle(['великий', 'маленький', $rng->pick(['великий', 'маленький'])]);
+        $fail = $rng->pick(['Квиток не надруковано, гроші списано', 'Каса зависла після оплати', 'Надруковано порожній квиток']);
+        for ($i = 0; $i < 6; $i++) {
+            $bad = $i < 3;
+            $rows[] = [$bad ? "№ {$k}" : '№ ' . $others[$i % 3], $times[$i], $bad ? $badScreens[$i] : $rng->pick(['великий', 'маленький']),
+                $bad ? $fail : 'Квиток надруковано'];
+        }
+        $cond = "каса № {$k}";
+        $cond2 = "Поломка лише на касі № {$k}: час і екран бувають різні.";
+        $col = 0;
+    } else {   // Б: поломка лише на маленькому екрані; каси й час різні
+        $kas = $rng->shuffle([1, 2, 3, 4]);
+        $fail = $rng->pick(['Кнопка «Оплатити» за краєм екрана', 'Ціну не видно — обрізана', 'Кнопка «Купити» сховалася під рамкою']);
+        for ($i = 0; $i < 6; $i++) {
+            $bad = $i < 3;
+            // каси рядків без поломки повторюють каси з поломкою — отже, справа не в касі
+            $rows[] = ['№ ' . $kas[$i % 3], $times[$i], $bad ? 'маленький' : 'великий', $bad ? $fail : 'Оплачено, квиток видано'];
+        }
+        $cond = 'маленький екран';
+        $cond2 = 'Поломка лише на маленькому екрані: каса й час бувають різні.';
+        $col = 2;
+    }
+    for ($i = 0; $i < 3; $i++) {
+        $cells[] = [$i, $col];
+    }
+    $bugs = [['id' => 'env', 'cells' => $cells, 'card' => ['title' => 'Умова поломки: ' . $cond, 'inp' => 'Три рядки з поломкою',
+        'got' => $cond2, 'exp' => 'У звіті пишемо, де саме сталася поломка: каса, екран, час.',
+        'say' => 'Де і на чому сталася поломка — це environment, середовище. Без нього майстер шукатиме не там.']]];
+    [$rows, $bugs] = bv_table_shuffle($rng, $rows, $bugs);
+
+    return bv_table_rules($rng, 'env', 'Журнал спостережень вокзалу. Поломка трапляється не на кожній покупці.', ['Каса', 'Час', 'Екран', 'Результат'],
+        $rows, $bugs, ['Спершу знайдіть рядки з поломкою (стовпець «Результат»). Що в них однакове?',
+            'Порівняйте рядки з поломкою і без: умова, що є лише в рядках з поломкою, — це і є «де саме».'],
+        'Привіт! Я майстер Гайка. На вокзалі каси ламаються <b>не завжди</b>. Знайдіть рядки з поломкою й позначте клітинку '
+        . '<b>умови, спільної для них усіх</b>: каси, часу чи екрана. Потім натисніть <b>«Перевірити позначене»</b>.',
+        ['org' => 'Вокзал Багвіля']);
+}
+
+/**
+ * 5.4 «Журнал каси» (log): «Час · Подія», 8–10 рядків по порядку (рядки не перемішуються — у журналі важливий порядок).
+ * А: після однієї оплати два «Видано квиток» поспіль. Б: серед звичайних цін — «Ціна квитка: −5 грн».
+ */
+function bv_table_gen_log(BvRng $rng, int $missionId): array
+{
+    $price = 5 * $rng->int(3, 8);
+    $no = $rng->int(1200, 8800);
+    $events = ['Каса увімкнулася'];
+    $badRow = 0;
+    if ($rng->int(0, 1) === 0) {
+        $dup = $rng->int(0, 3);
+        for ($p = 0; $p < 4; $p++) {
+            $events[] = "Оплата {$price} грн";
+            $events[] = 'Видано квиток № ' . ($no++);
+            if ($p === $dup) {
+                $badRow = count($events);
+                $events[] = 'Видано квиток № ' . ($no++);
+            }
+        }
+        $card = ['title' => 'Два квитки за одну оплату', 'inp' => 'Журнал каси', 'got' => 'Після однієї оплати каса двічі поспіль видала квиток.',
+            'exp' => 'Одна оплата — один квиток.', 'say' => 'Журнал подій показує, що сталося і в якому порядку. Це log — у ньому видно поломку, яку легко пропустити.'];
+        $hint = 'Після кожної оплати має бути рівно один квиток. Шукайте два «Видано квиток» підряд.';
+    } else {
+        $neg = $rng->int(0, 2);
+        for ($p = 0; $p < 3; $p++) {
+            if ($p === $neg) {
+                $badRow = count($events);
+                $events[] = 'Ціна квитка: −' . $rng->pick([5, 10]) . ' грн';
+            } else {
+                $events[] = "Ціна квитка: {$price} грн";
+            }
+            $events[] = 'Видано квиток № ' . ($no++);
+        }
+        $events[] = 'Видано решту ' . $rng->pick([5, 10]) . ' грн';
+        $card = ['title' => 'Відʼємна ціна', 'inp' => 'Журнал каси', 'got' => 'У журналі є ціна квитка з мінусом.',
+            'exp' => "Ціна квитка — {$price} грн, мінуса бути не може.", 'say' => 'Журнал подій показує, що сталося і в якому порядку. Це log — у ньому видно поломку, яку легко пропустити.'];
+        $hint = 'Ціна квитка завжди однакова. Яка ціна в журналі не така, як інші?';
+    }
+    $times = bv_table_times($rng, count($events), 8, 11);
+    $rows = [];
+    foreach ($events as $i => $e) {
+        $rows[] = [$times[$i], $e];
+    }
+    // А: зараховується будь-який із двох квитків поспіль; Б — рядок із мінусовою ціною.
+    $okRows = str_starts_with($rows[$badRow][1], 'Видано') ? [$badRow - 1, $badRow] : [$badRow];
+    $cells = [];
+    foreach ($okRows as $rr) {
+        $cells[] = [$rr, 0];
+        $cells[] = [$rr, 1];
+    }
+    $bugs = [['id' => 'log', 'cells' => $cells, 'card' => $card]];
+
+    return bv_table_rules($rng, 'log', 'Журнал каси № ' . $rng->int(1, 4) . ". Квиток коштує {$price} грн.", ['Час', 'Подія'], $rows, $bugs,
+        [$hint, 'Читайте журнал по порядку, рядок за рядком.'],
+        'Каса поводилася дивно, і майстер приніс її <b>журнал подій</b>. Знайдіть рядок, якого не мало бути, позначте його '
+        . 'й натисніть <b>«Перевірити позначене»</b>.',
+        ['org' => 'Вокзал Багвіля']);
+}
+
 // ---------- Що бачить браузер -----------------------------------------------------------------------------------
 
 function bv_table_public(array $r): array
@@ -284,7 +406,7 @@ function bv_table_public(array $r): array
     return ['type' => 'table_scene', 'kind' => $r['kind'], 'mode' => $r['mode'], 'caption' => $r['caption'], 'cols' => $r['cols'],
         'rows' => $r['rows'], 'total' => count($r['bugs']), 'min_found' => (int) $r['min_found'], 'intro' => $r['intro'],
         'hints' => count($r['hints']), 'max_actions' => bv_scene_max_actions(), 'max_input' => bv_scene_max_input(),
-        'max_marks' => bv_table_max_marks(), 'max_wrong' => bv_table_max_wrong()];
+        'max_marks' => bv_table_max_marks(), 'max_wrong' => bv_table_max_wrong(), 'org' => $r['org'] ?? 'Бібліотека Багвіля'];
 }
 
 function bv_table_bug_card(array $r, string $bug): array

@@ -16,7 +16,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/bv-player.php';
 require_once __DIR__ . '/bv-daily.php';
 
-const BV_SCENE_OPS = ['buy', 'claim', 'refill', 'submit', 'check', 'report', 'fix', 'split', 'build', 'board'];
+const BV_SCENE_OPS = ['buy', 'claim', 'refill', 'submit', 'check', 'report', 'fix', 'split', 'build', 'board', 'shot', 'kiosk', 'verdict'];
 
 /** Ліміт дій у сцені: гравець / сесія і IP (окремо від лімітів перевірок — дій у сцені набагато більше). */
 function bv_scene_rate_ok(PDO $pdo, array $ctx): bool
@@ -138,6 +138,12 @@ function bv_scene_act(PDO $pdo, string $token, string $op, mixed $input, array $
             return ['ok' => false, 'error' => 'too_long'];
         }
         [$react, $state] = bv_scene_board_act($rules, $state, $op, $in);
+    } elseif ($rules['type'] === 'kiosk_scene') {
+        $in = bv_kiosk_clean($rules, $op, is_array($input) ? $input : null);
+        if ($in === null) {
+            return ['ok' => false, 'error' => 'too_long'];
+        }
+        [$react, $state] = bv_scene_kiosk_act($rules, $state, $op, $in);
     } elseif ($clean === null) {
         return ['ok' => false, 'error' => 'too_long'];
     } else {
@@ -156,8 +162,28 @@ function bv_scene_act(PDO $pdo, string $token, string $op, mixed $input, array $
 }
 
 /** Розбір після здачі: що знайдено і скільки лишилося (самі незнайдені поломки не розкриваються — для повтору). */
-function bv_scene_explain(array $sum, string $type = 'input_machine'): string
+function bv_scene_explain(array $sum, string $type = 'input_machine', array $rules = []): string
 {
+    $kind = (string) ($rules['kind'] ?? '');
+    if ($type === 'kiosk_scene') {
+        return ($sum['missing'] > 0 ? 'Висновок ще не прийнято.' : 'Майстер прийняв висновок!')
+            . ($sum['useless'] > 0 ? " Висновків, з якими майстер не погодився: {$sum['useless']}." : ' З першого разу!')
+            . ($kind === 'repro' ? ' Поломку, яка буває не завжди, спершу відтворюють самі й записують умову: коли саме вона трапляється.'
+                : ' Після виправлення перевіряють і те, що лагодили, і сусідні шляхи: інші числа, інші кнопки.');
+    }
+    if ($type === 'table_scene' && in_array($kind, ['env', 'log'], true)) {
+        return ($sum['missing'] > 0 ? 'Поломку в журналі ще не знайдено.' : 'Журнал прочитано, поломку знайдено!')
+            . ($sum['useless'] > 0 ? " Хибних позначок: {$sum['useless']}." : ' Без жодної хибної позначки!')
+            . ($kind === 'env' ? ' У звіті пишемо, де саме буває поломка: каса, екран, час — те, що спільне для всіх випадків.'
+                : ' Журнал подій зберігає порядок: у ньому видно те, що сталося за мить і чого ніхто не помітив.');
+    }
+    if ($type === 'report_scene' && in_array($kind, ['shot', 'version', 'feature'], true)) {
+        return ($sum['missing'] > 0 ? 'Звіт ще не прийнято.' : 'Майстер прийняв звіт!')
+            . ($sum['useless'] > 0 ? " Спроб, які майстер не прийняв: {$sum['useless']}." : ' З першого разу!')
+            . ['shot' => ' Доказ має бути чітким і показувати саму поломку.',
+                'version' => ' Версія, після якої зламалося, допомагає майстрові знайти, що саме змінили.',
+                'feature' => ' Не кожна скарга — поломка: спершу звіряємо з правилами.'][$kind];
+    }
     if ($type === 'report_scene') {
         return ($sum['missing'] > 0 ? 'Записку ще не виправлено.' : 'Записку виправлено!')
             . ($sum['useless'] > 0 ? " Спроб, які майстер не прийняв: {$sum['useless']}." : ' З першого разу!')
@@ -208,7 +234,7 @@ function bv_scene_finish(PDO $pdo, string $token, array $ctx): array
     $daily = bv_daily_attempt_day($a);
     if ((int) $a['used'] === 1) {
         return ['ok' => true, 'repeat' => true, 'awarded' => false, 'correct' => true, 'score' => (int) $a['score'], 'stars' => (int) $a['stars'],
-            'summary' => $sum, 'explain' => bv_scene_explain($sum, (string) $rules['type']), 'saved' => $a['user_id'] !== null]
+            'summary' => $sum, 'explain' => bv_scene_explain($sum, (string) $rules['type'], $rules), 'saved' => $a['user_id'] !== null]
             + ($daily !== null ? ['daily' => ['day' => $daily, 'tomorrow' => true]] : []);
     }
     if (bv_scene_expired($a)) {
@@ -223,10 +249,10 @@ function bv_scene_finish(PDO $pdo, string $token, array $ctx): array
     $upd->execute([':f' => bv_now(), ':sc' => $score, ':stars' => $stars, ':id' => (int) $a['id']]);
     if ($upd->rowCount() !== 1) {   // паралельне «Здати» встигло першим
         return ['ok' => true, 'repeat' => true, 'awarded' => false, 'correct' => true, 'score' => $score, 'stars' => $stars,
-            'summary' => $sum, 'explain' => bv_scene_explain($sum, (string) $rules['type']), 'saved' => $a['user_id'] !== null];
+            'summary' => $sum, 'explain' => bv_scene_explain($sum, (string) $rules['type'], $rules), 'saved' => $a['user_id'] !== null];
     }
     $r = ['ok' => true, 'repeat' => false, 'correct' => true, 'score' => $score, 'stars' => $stars, 'summary' => $sum,
-        'found_titles' => $found, 'hint_used' => (int) $a['hint_used'] === 1, 'explain' => bv_scene_explain($sum, (string) $rules['type'])];
+        'found_titles' => $found, 'hint_used' => (int) $a['hint_used'] === 1, 'explain' => bv_scene_explain($sum, (string) $rules['type'], $rules)];
 
     if ($daily !== null) {   // «Поломка дня»: своя нагорода (раз на день), гостьова спроба не зараховується
         return bv_daily_reward($pdo, $a, $r);

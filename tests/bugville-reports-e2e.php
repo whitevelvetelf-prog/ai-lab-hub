@@ -112,9 +112,9 @@ try {
         }
     }
     $home = bvt_http($jar, $base . '/bugville.php')['body'];
-    check(str_contains($home, 'bugville-mission.php?m=601'), 'після 4.5 відкрито 6.1 (Рівень 5 ще «скоро»)');
-    $s501 = $call(['action' => 'start', 'mission' => 501])['json'];
-    check(($s501['ok'] ?? true) === false, 'Рівень 5 ще не грається');
+    check(str_contains($home, 'bugville-mission.php?m=501'), 'після 4.5 відкрито 5.1 (Вокзал)');
+    $s601 = $call(['action' => 'start', 'mission' => 601])['json'];
+    check(($s601['ok'] ?? true) === false, '6.1 закрита, поки не пройдено Рівень 5');
 } finally {
     bvt_cleanup($pdo);
     @unlink($jar);

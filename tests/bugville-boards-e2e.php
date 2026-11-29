@@ -52,7 +52,7 @@ try {
         echo "{$n}. Місія {$mid}\n";
         $n++;
         if ($mid === 601) {
-            check(bvt_unlock($base, $jar, $pdo, 601) === 3, 'помічник пройшов 4.3–4.5');
+            check(bvt_unlock($base, $jar, $pdo, 601) === 8, 'помічник пройшов 4.3–4.5 і Рівень 5');
         }
         $page = bvt_http($jar, $base . '/bugville-mission.php?m=' . $mid);
         $csrf = $csrfOf($page['body']);
@@ -106,14 +106,12 @@ try {
     }
     echo "{$n}. Що далі\n";
     $home = bvt_http($jar, $base . '/bugville.php?ch=2')['body'];
-    check(str_contains($home, 'Усі відкриті місії пройдено'), 'після 6.3 майстер каже, що відкриті місії пройдено');
+    check(str_contains($home, 'bugville-mission.php?m=604'), 'після 6.3 відкрито 6.4');
     $page = bvt_http($jar, $base . '/bugville.php');
     $csrf = $csrfOf($page['body']);
-    foreach ([501, 604] as $mid) {
-        $s = bvt_http($jar, $base . '/bv-api.php', json_encode(['action' => 'start', 'mission' => $mid]),
-            ['Content-Type: application/json', 'X-CSRF-Token: ' . $csrf, 'Origin: ' . $base])['json'];
-        check(($s['ok'] ?? true) === false, "{$mid} ще не грається: " . ($s['error'] ?? ''));
-    }
+    $s = bvt_http($jar, $base . '/bv-api.php', json_encode(['action' => 'start', 'mission' => 605]),
+        ['Content-Type: application/json', 'X-CSRF-Token: ' . $csrf, 'Origin: ' . $base])['json'];
+    check(($s['ok'] ?? true) === false, '6.5 закрита, поки не пройдено 6.4: ' . ($s['error'] ?? ''));
 } catch (Throwable $e) {
     check(false, 'виняток: ' . $e->getMessage());
 } finally {

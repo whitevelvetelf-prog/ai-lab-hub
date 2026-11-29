@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * AI LAB HUB — тест сцени «Дошка майстрів» (board_scene, Глава 2, Етап E): правила варіантів 4.2, 6.1, 6.2, 6.3
  * (app/bugville/bv-scene-board.php) без БД — генератори, публічний вигляд без відповідей, правильна розкладка, хибні
- * розкладки й пояснення, сміттєвий ввід, блокування після max_wrong; плюс світ (402 і 601–603 грабельні, Рівень 5 — ні).
+ * розкладки й пояснення, сміттєвий ввід, блокування після max_wrong; плюс світ (402 і 601–603 грабельні).
  *   php tests/bugville-boards-tests.php
  * Лише CLI.
  */
@@ -202,14 +202,13 @@ $all = bv_world_missions();
 foreach ($gens as $mid => $gen) {
     check($all[$mid]['scene'] === 'board_scene' && $all[$mid]['scene_gen'] === $gen && bv_world_playable($mid), "{$mid} — «Дошка майстрів», грабельна");
 }
-check(!bv_world_playable(501) && !bv_world_playable(604) && !bv_world_playable(605), 'Рівень 5, 6.4 і 6.5 — поки «скоро»');
 $ch1 = array_keys(array_filter($all, static fn($m) => $m['chapter'] === 1));
 $wp = bv_world_progress(array_fill_keys($ch1, 3) + [401 => 3]);
 check($wp['next'] === 402 && $wp['missions'][403] === 'locked', 'після 4.1 наступна 4.2, 4.3 закрита');
 $wp = bv_world_progress(array_fill_keys(array_merge($ch1, [401, 402, 403, 404, 405]), 3));
-check($wp['next'] === 601 && $wp['levels'][6]['open'] === true && $wp['levels'][5]['open'] === false && $wp['missions'][501] === 'soon',
-    'після 4.5 наступна 6.1: Рівень 6 відкрито, Рівень 5 — «скоро»');
-check(bv_world_next_playable(401) === 402 && bv_world_next_playable(405) === 601 && bv_world_next_playable(603) === null, '«Наступна місія»: 4.1 → 4.2, 4.5 → 6.1, після 6.3 — немає');
+$wp = bv_world_progress(array_fill_keys(array_merge($ch1, [401, 402, 403, 404, 405, 501, 502, 503, 504, 505]), 3));
+check($wp['next'] === 601 && $wp['levels'][6]['open'] === true, 'після 5.5 наступна 6.1: Рівень 6 відкрито');
+check(bv_world_next_playable(401) === 402 && bv_world_next_playable(505) === 601 && bv_world_next_playable(603) === 604, '«Наступна місія»: 4.1 → 4.2, 5.5 → 6.1, 6.3 → 6.4');
 
 echo "\nПеревірок: {$total}, збоїв: {$fails}\n";
 exit($fails === 0 ? 0 : 1);

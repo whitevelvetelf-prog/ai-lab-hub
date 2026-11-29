@@ -162,6 +162,19 @@ function bvt_moves(array $r): array
 
         return $mv;
     }
+    if ($r['type'] === 'kiosk_scene') {   // «Квиткова каса» (Глава 2): відтворити / перевірити, тоді висновок
+        $vals = array_column($r['fields'], 'value', 'key');
+        $mv = match ($r['variant']) {
+            'extra' => [['kiosk', ['do' => 'buy', 'values' => ['a' => (string) $r['max']]]]],
+            'child' => [['kiosk', ['do' => 'buy', 'values' => ['a' => '1', 'c' => '2']]]],
+            'zero' => [['kiosk', ['do' => 'buy', 'values' => ['a' => '0']]], ['kiosk', ['do' => 'buy', 'values' => ['a' => '-1']]]],
+            default => [['kiosk', ['do' => 'buy', 'values' => ['a' => (string) ($r['max'] + 1)]]],
+                ['kiosk', ['do' => 'plus', 'f' => 'a', 'values' => ['a' => (string) $r['max']]]]],
+        };
+        $mv[] = ['verdict', ['card' => $r['ok_card']]];
+
+        return $mv;
+    }
     if ($r['type'] === 'board_scene') {   // «Дошка майстрів» (Глава 2): правильна розкладка з правил варіанта
         return [['board', ['at' => array_values($r['answer'])]]];
     }
@@ -169,6 +182,7 @@ function bvt_moves(array $r): array
         $d = $r['bug_defs'][0];
 
         return [match ($r['mode']) {
+            'shot' => ['shot', ['card' => $d['card']]],
             'fix' => ['fix', ['line' => $d['line'], 'card' => $d['card']]],
             'split' => ['split', $d['lines']],
             default => ['build', array_combine(array_column($r['slots'], 'key'), array_column($r['slots'], 'ok'))],

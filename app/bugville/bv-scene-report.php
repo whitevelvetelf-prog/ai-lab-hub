@@ -22,7 +22,8 @@ require_once __DIR__ . '/bv-content.php';
 require_once __DIR__ . '/bv-scene-form.php';
 
 const BV_REPORT_GOODS_ACC = ['лимонад' => 'лимонад', 'сік' => 'сік', 'вода' => 'воду', 'какао' => 'какао', 'компот' => 'компот', 'кефір' => 'кефір'];
-const BV_REPORT_PLACES = ['automat' => 'Автомат біля парку', 'post' => 'Пошта', 'library' => 'Бібліотека'];
+const BV_REPORT_PLACES = ['automat' => 'Автомат біля парку', 'post' => 'Пошта', 'library' => 'Бібліотека', 'station' => 'Вокзал'];
+const BV_REPORT_ORGS = ['automat' => 'Автомат біля парку', 'post' => 'Пошта Багвіля', 'library' => 'Бібліотека Багвіля', 'station' => 'Вокзал Багвіля'];
 const BV_REPORT_KINDS = ['automat' => ['change', 'zero', 'over', 'price'], 'post' => ['phone', 'empty', 'email', 'long'], 'library' => ['dup', 'date']];
 
 /** Чому картка-пастка не підходить (вид пастки → пояснення майстра). */
@@ -35,12 +36,20 @@ const BV_REPORT_WHY = [
     'wrong'   => 'Це не збігається з тим, що сталося насправді. Подивіться ще раз на картку ситуації.',
     'missing' => 'Тут пропущено крок — майстер не зможе повторити поломку.',
     'extra'   => 'Тут є зайвий крок, який не стосується поломки.',
+    'oldver'  => 'Це стара версія, у якій усе працювало. Майстрові потрібна та, після якої зламалося.',
+    'verdict_bug' => 'За правилом так бути не повинно, отже, це поломка.',
+    'verdict_feature' => 'Подивіться на правила: саме так і має бути, це не поломка.',
+    'rule_other' => 'Таке правило є, але воно про інше.',
+    'blur'    => 'Цей знімок розмитий: майстер не прочитає, що на ньому.',
+    'crop'    => 'На цьому знімку обрізано головне.',
+    'other'   => 'Цей знімок чіткий, але на ньому все правильно: поломки не видно.',
 ];
 
 function bv_report_generators(): array
 {
     return ['report_title' => 'bv_report_gen_title', 'report_result' => 'bv_report_gen_result', 'report_issue' => 'bv_report_gen_issue',
-        'report_build' => 'bv_report_gen_build'];
+        'report_build' => 'bv_report_gen_build', 'report_shot' => 'bv_report_gen_shot', 'report_version' => 'bv_report_gen_version',
+        'report_feature' => 'bv_report_gen_feature'];
 }
 
 function bv_report_max_wrong(): int
@@ -350,6 +359,203 @@ function bv_report_gen_build(BvRng $rng, int $missionId): array
         ['story' => $inc['story'], 'slots' => $slots]);
 }
 
+// ---------- Глава 2, Етап F: 5.3 «Доказ», 5.5 «Після оновлення», 6.5 «Так задумано?» ----------------------------
+
+/**
+ * 5.3 «Доказ» (screenshot): до звіту треба додати один знімок екрана з чотирьох: чіткий і з усім головним. Пастки:
+ * розмитий, обрізаний (без головного), чіткий, але не про поломку. Знімки — рядки тексту з ефектом (fx: none / blur / crop).
+ */
+function bv_report_gen_shot(BvRng $rng, int $missionId): array
+{
+    $name = $rng->pick(BV_NAMES);
+    $city = $rng->pick(['Липове', 'Сонячне', 'Озерне', 'Зелений Гай', 'Вишневе']);
+    $city2 = $rng->pick(array_values(array_diff(['Липове', 'Сонячне', 'Озерне', 'Зелений Гай', 'Вишневе'], [$city])));
+    $t = sprintf('%02d:%02d', $rng->int(7, 20), 5 * $rng->int(0, 11));
+    $t2 = sprintf('%02d:%02d', $rng->int(7, 20), 5 * $rng->int(0, 11));
+    if ($rng->int(0, 1) === 0) {   // А: табло вокзалу показує платформу 0
+        $n = $rng->int(10, 99);
+        $m = $n < 50 ? $n + $rng->int(5, 40) : $n - $rng->int(5, 40);
+        $plat = $rng->pick(['0', '−1', '99']);
+        $place = 'station';
+        $facts = ["Табло: потяг {$n} → платформа {$plat}", 'На вокзалі платформи 1–5'];
+        $title = "Табло показує для потяга {$n} платформу {$plat}";
+        $rows = [
+            [['lines' => ["Потяг {$n} → {$city}", "Платформа {$plat}", "Відправлення {$t}"], 'fx' => 'none'], 'ok'],
+            [['lines' => ["Потяг {$n} → {$city}", "Платформа {$plat}", "Відправлення {$t}"], 'fx' => 'blur'], 'blur'],
+            [['lines' => ["Платформа {$plat}", "Відправлення {$t}"], 'fx' => 'crop'], 'crop'],
+            [['lines' => ["Потяг {$m} → {$city2}", 'Платформа ' . $rng->int(1, 5), "Відправлення {$t2}"], 'fx' => 'none'], 'other'],
+        ];
+        $what = 'номер потяга і неможливу платформу';
+    } else {   // Б: бланк пошти приймає порожню «Адресу»
+        $place = 'post';
+        $facts = ['Поле «Адреса» лишили порожнім', 'Бланк відповів: «Дякуємо, бланк прийнято!»'];
+        $title = 'Бланк приймає посилку з порожньою «Адресою»';
+        $rows = [
+            [['lines' => ["Імʼя: {$name}", 'Адреса: (порожньо)', 'Дякуємо, бланк прийнято!'], 'fx' => 'none'], 'ok'],
+            [['lines' => ["Імʼя: {$name}", 'Адреса: (порожньо)'], 'fx' => 'crop'], 'crop'],
+            [['lines' => ['Дякуємо, бланк прийнято!'], 'fx' => 'crop'], 'crop'],
+            [['lines' => ["Імʼя: {$name}", 'Адреса: (порожньо)', 'Дякуємо, бланк прийнято!'], 'fx' => 'blur'], 'blur'],
+        ];
+        $what = 'і порожнє поле, і напис «прийнято»';
+    }
+    $rows = $rng->shuffle($rows);
+    $shots = [];
+    $kinds = [];
+    $ok = 0;
+    foreach ($rows as $k => [$shot, $kind]) {
+        $shots[] = $shot + ['title' => 'Знімок ' . ($k + 1)];
+        $kinds[] = $kind;
+        if ($kind === 'ok') {
+            $ok = $k;
+        }
+    }
+    $def = ['id' => 'shot', 'card' => $ok, 'kinds' => $kinds,
+        'show' => ['title' => 'Доказ до звіту', 'inp' => 'Чотири знімки', 'got' => 'Знімок ' . ($ok + 1) . ': ' . implode(' · ', $shots[$ok]['lines']),
+            'exp' => "На знімку чітко видно {$what}.", 'labels' => ['Було', 'Додано', 'Чому цей'],
+            'say' => 'Знімок екрана, на якому видно поломку, — це screenshot. Майстер повірить очам, а не переказу.']];
+
+    return ['type' => 'report_scene', 'kind' => 'shot', 'mode' => 'shot', 'place' => $place, 'place_title' => BV_REPORT_PLACES[$place],
+        'from' => $name, 'facts' => $facts, 'story' => null, 'lines' => [bv_rl('Заголовок', $title), bv_rl('Доказ', '(ще не додано)')],
+        'shots' => $shots, 'bugs' => ['shot'], 'bug_defs' => [$def], 'org' => BV_REPORT_ORGS[$place],
+        'hints' => ['Чи можна прочитати знімок? Чи видно на ньому саму поломку?', "Потрібен знімок, на якому видно {$what}."],
+        'intro' => 'Звіт майже готовий, бракує <b>доказу</b>. Виберіть знімок екрана, який додати до звіту: чіткий і такий, де видно саму поломку.'];
+}
+
+/** Сюжети 5.5 «Після оновлення»: [місце, історія, заголовок, розмите, очікувано, фактично, хибне фактично, здогадка, нова версія, стара версія]. */
+function bv_report_version_story(BvRng $rng): array
+{
+    $name = $rng->pick(BV_NAMES);
+    $v = $rng->int(2, 5);
+    $minor = $rng->int(0, 8);
+    $new = "{$v}." . ($minor + 1);
+    $old = "{$v}.{$minor}";
+    switch ($rng->int(0, 5)) {
+        case 0:
+            $h = $rng->int(1, 3);
+            $min = 5 * $rng->int(1, 11);
+            $bad = sprintf('%d:%02d', 24 + $h, $min);
+            $good = sprintf('%02d:%02d', $h, $min);
+            return ['station', "Після оновлення табло вокзалу до версії {$new} {$name} бачить час відправлення {$bad}. У версії {$old} табло показувало {$good}.",
+                "Табло у версії {$new} показує неможливий час {$bad}", 'Табло глючить', "Табло показує час відправлення {$good}", "Табло показує {$bad}",
+                'Табло показує 12:00', 'Мабуть, годинник на вокзалі поспішає', $new, $old];
+        case 1:
+            $note = $rng->pick([20, 50]);
+            $p = 5 * $rng->int(1, 3);
+            return ['station', "Після оновлення каси до версії {$new} {$name} платить купюрою {$note} грн за квиток по {$p} грн і не отримує решти. У версії {$old} решту давало.",
+                "Каса у версії {$new} не дає решту з {$note} грн", 'Каса жадібна', 'Каса видає решту ' . ($note - $p) . ' грн', 'Каса видала квиток без решти',
+                'Каса видала решту 1 грн', 'Мабуть, у касі скінчилися монети', $new, $old];
+        case 2:
+            $s = $rng->int(10, 15);
+            return ['automat', "Після оновлення автомата до версії {$new} на екрані ціна соку " . (2 * $s) . " монет, а на наліпці {$s}. У версії {$old} ціна збігалася.",
+                "Автомат у версії {$new} показує подвійну ціну: " . (2 * $s) . " замість {$s}", 'Ціни дивні', "Екран показує ціну {$s} монет, як на наліпці",
+                'Екран показує ціну ' . (2 * $s) . ' монет', 'Екран показує ціну 0 монет', 'Мабуть, ціни вже підняли', $new, $old];
+        case 3:
+            $idx = (string) $rng->int(10000, 99999);
+            return ['post', "Після оновлення бланка пошти до версії {$new} {$name} вписує індекс {$idx}, а бланк каже: «Індекс неправильний». У версії {$old} такий індекс приймався.",
+                "Бланк у версії {$new} не приймає правильний індекс {$idx}", 'Індекс не працює', "Бланк приймає індекс {$idx}", 'Бланк пише «Індекс неправильний»',
+                'Бланк приймає індекс із літерами', 'Мабуть, пошта змінила індекси', $new, $old];
+        case 4:
+            $d = sprintf('%02d.%02d', $rng->int(1, 28), $rng->int(1, 12));
+            return ['library', "Після оновлення таблиці бібліотеки до версії {$new} дата повернення {$d} зберігається як {$d}.1926. У версії {$old} рік був правильний — 2026.",
+                "Таблиця у версії {$new} зберігає рік 1926 замість 2026", 'Дати зламалися', "Таблиця зберігає дату {$d}.2026", "Таблиця зберегла дату {$d}.1926",
+                "Таблиця зберегла дату {$d}.2027", 'Мабуть, хтось помилився при введенні', $new, $old];
+        default:
+            $n = $rng->int(2, 4);
+            return ['station', "Після оновлення каси до версії {$new} {$name} купує {$n} квитки, а каса друкує лише 1. У версії {$old} друкувала всі.",
+                "Каса у версії {$new} друкує 1 квиток замість {$n}", 'Квитків мало', "Каса друкує {$n} квитки", 'Каса надрукувала 1 квиток',
+                'Каса надрукувала ' . ($n + 1) . ' квитки', 'Мабуть, закінчився папір', $new, $old];
+    }
+}
+
+/** 5.5 «Після оновлення» (version): скласти звіт із карток — заголовок, версія, очікувано, фактично. */
+function bv_report_gen_version(BvRng $rng, int $missionId): array
+{
+    [$place, $story, $title, $vague, $exp, $act, $wrong, $guess, $new, $old] = bv_report_version_story($rng);
+    $slots = [];
+    foreach ([
+        'title'    => ['Заголовок', [[$title, 'ok'], [$vague, 'vague'], ['Після оновлення все погано!!!', 'emotion']]],
+        'version'  => ['Версія', [["Версія {$new}", 'ok'], ["Версія {$old}", 'oldver'], ['Остання версія', 'vague']]],
+        'expected' => ['Очікувано', [[$exp, 'ok'], [$guess, 'guess'], [$act, 'swap']]],
+        'actual'   => ['Фактично', [[$act, 'ok'], ['Щось пішло не так', 'vague'], [$wrong, 'wrong']]],
+    ] as $key => [$label, $cards]) {
+        $c = bv_report_cards($rng, $cards);
+        $slots[] = ['key' => $key, 'label' => $label, 'options' => $c['texts'], 'ok' => $c['ok'], 'kinds' => $c['kinds']];
+    }
+    $def = ['id' => 'report',
+        'show' => ['title' => 'Звіт із версією', 'inp' => $title, 'got' => "Версія {$new} (у {$old} працювало)",
+            'exp' => "Очікувано: {$exp}. Фактично: {$act}.", 'labels' => ['Заголовок', 'Версія', 'Результат'],
+            'say' => 'Майстер одразу знає, після якого оновлення зламалося. Номер випуску програми — це version.']];
+
+    return ['type' => 'report_scene', 'kind' => 'version', 'mode' => 'build', 'place' => $place, 'place_title' => BV_REPORT_PLACES[$place],
+        'from' => '', 'facts' => [], 'story' => $story, 'lines' => [], 'slots' => $slots, 'bugs' => ['report'], 'bug_defs' => [$def],
+        'org' => BV_REPORT_ORGS[$place],
+        'hints' => ['Версія — та, після якої зламалося, а не та, де все працювало.', 'Для кожного поля є одна картка без здогадок, емоцій і плутанини.'],
+        'intro' => 'Після оновлення щось зламалося. Складіть <b>звіт із версією</b>: заголовок, номер версії, очікувано й фактично.'];
+}
+
+/** «3-тю», «5-ту», «7-му» книжку — порядковий числівник (жіночий рід, знахідний відмінок). */
+function bv_ord_acc(int $n): string
+{
+    return $n . '-' . ([2 => 'гу', 3 => 'тю', 7 => 'му', 8 => 'му'][$n] ?? 'ту');
+}
+
+/** Сюжети 6.5: [скарга, ситуація, правила (перше — те, що вирішує), поломка?]. Порівну обох видів. */
+function bv_report_feature_story(BvRng $rng): array
+{
+    $name = $rng->pick(BV_NAMES);
+    $good = $rng->pick(BV_SCENE_BOTTLE_GOODS);
+    $acc = BV_REPORT_GOODS_ACC[$good] ?? $good;
+    $m = $rng->int(3, 6);
+    $books = $rng->int(4, 6);
+    $kg = 5 * $rng->int(4, 8);
+    $close = $rng->pick([5, 10]);
+    $other = ['automat' => ['Оплата лише монетами', 'Автомат працює з 7:00 до 23:00', 'Решту видає монетами'],
+        'library' => ['Книжки видають на 14 днів', 'Штраф — 2 грн за день запізнення', 'Читальна зала працює до 18:00'],
+        'station' => ['Дитячий квиток — до 14 років', 'Каса приймає купюри й картки', 'Квиток діє один день'],
+        'post' => ['Посилку видають за паспортом', 'Доставка — 1–3 дні', 'Обовʼязкові поля: імʼя й адреса']];
+    $stories = [
+        ['automat', "{$name}: «Автомат не продає більше {$m} пляшок!»", "{$name} вводить кількість " . ($m + 1) . ', а автомат пише: «Не більше ' . $m . ' в одні руки».',
+            "Не більше {$m} пляшок в одні руки", false],
+        ['library', "{$name}: «Бібліотека не видає мені " . bv_ord_acc($books + 1) . ' книжку!»', "На руках у читача вже {$books} книжок. Бібліотека не видає ще одну.",
+            "Не більше {$books} книжок на одного читача", false],
+        ['station', "{$name}: «Каса не продала квиток!»", "До відправлення потяга лишилося " . ($close - 2) . ' хв. Каса пише: «Продаж закрито».',
+            "Продаж квитків закривається за {$close} хв до відправлення", false],
+        ['post', "{$name}: «Пошта не приймає посилку!»", "Посилка важить " . ($kg + 5) . ' кг. Бланк пише: «Завелика вага».', "Посилки до {$kg} кг", false],
+        ['library', "{$name}: «Бібліотека не видає мені " . bv_ord_acc($books - 1) . ' книжку!»', 'На руках у читача лише ' . bv_pl($books - 2, 'книжка', 'книжки', 'книжок')
+            . '. Бібліотека не видає ще одну.', "Не більше {$books} книжок на одного читача", true],
+        ['automat', "{$name}: «Автомат не продає мені 2 пляшки!»", "{$name} вводить кількість 2, а автомат пише: «Не більше {$m} в одні руки».",
+            "Не більше {$m} пляшок в одні руки", true],
+        ['station', "{$name}: «Каса не продала квиток!»", 'До відправлення потяга ще ' . ($close + 20) . ' хв. Каса пише: «Продаж закрито».',
+            "Продаж квитків закривається за {$close} хв до відправлення", true],
+        ['post', "{$name}: «Пошта не приймає посилку!»", 'Посилка важить ' . ($kg - 10) . ' кг. Бланк пише: «Завелика вага».', "Посилки до {$kg} кг", true],
+    ];
+    [$place, $complaint, $situation, $rule, $isBug] = $rng->pick($stories);
+
+    return [$place, $complaint, $situation, $rule, $isBug, $other[$place]];
+}
+
+/** 6.5 «Так задумано?» (feature): висновок (поломка чи так задумано) і рядок правил, на якому він стоїть. */
+function bv_report_gen_feature(BvRng $rng, int $missionId): array
+{
+    [$place, $complaint, $situation, $rule, $isBug, $others] = bv_report_feature_story($rng);
+    $rules = $rng->shuffle(array_merge([$rule], $others));
+    $v = bv_report_cards($rng, [['Не поломка: так задумано', $isBug ? 'verdict_bug' : 'ok'], ['Це поломка', $isBug ? 'ok' : 'verdict_feature']]);
+    $b = bv_report_cards($rng, array_merge([[$rule, 'ok']], array_map(static fn(string $o) => [$o, 'rule_other'], $others)));
+    $slots = [['key' => 'verdict', 'label' => 'Висновок', 'options' => $v['texts'], 'ok' => $v['ok'], 'kinds' => $v['kinds']],
+        ['key' => 'basis', 'label' => 'Підстава: рядок правил', 'options' => $b['texts'], 'ok' => $b['ok'], 'kinds' => $b['kinds']]];
+    $def = ['id' => 'report',
+        'show' => ['title' => $isBug ? 'Це поломка' : 'Так задумано', 'inp' => $complaint, 'got' => $isBug ? 'Звіт передано майстрові' : 'Скаргу закрито: не поломка',
+            'exp' => 'Підстава: «' . $rule . '».', 'labels' => ['Скарга', 'Висновок', 'Чому'],
+            'say' => 'Те, що програма робить за правилом, — не поломка, а її можливість. Це feature. Поломка — коли правило порушено.']];
+
+    return ['type' => 'report_scene', 'kind' => 'feature', 'mode' => 'build', 'place' => $place, 'place_title' => BV_REPORT_PLACES[$place],
+        'from' => '', 'facts' => array_map(static fn(string $r) => 'Правило: ' . $r, $rules), 'story' => $complaint . ' ' . $situation, 'lines' => [],
+        'slots' => $slots, 'bugs' => ['report'], 'bug_defs' => [$def], 'org' => 'Диспетчерська', 'note_title' => 'Висновок диспетчера',
+        'hints' => ['Знайдіть у правилах рядок, який стосується саме цієї скарги.', 'Якщо все сталося за правилом — це не поломка. Якщо правило порушено — поломка.'],
+        'intro' => 'До Диспетчерської прийшла скарга. Чи це справді поломка, чи <b>так задумано</b>? Прочитайте правила, '
+            . 'виберіть висновок і рядок правил, на якому він стоїть.'];
+}
+
 // ---------- Публічний вигляд, ввід, дія ------------------------------------------------------------------------
 
 /** Що бачить браузер: тексти записки, картки й поля без позначок «правильно» (ok, kinds, line, lines — лише на сервері). */
@@ -358,7 +564,10 @@ function bv_report_public(array $r): array
     $pub = ['type' => 'report_scene', 'kind' => $r['kind'], 'mode' => $r['mode'], 'place' => $r['place'], 'place_title' => $r['place_title'],
         'from' => $r['from'], 'facts' => $r['facts'], 'story' => $r['story'], 'lines' => $r['lines'], 'total' => count($r['bugs']),
         'min_found' => (int) $r['min_found'], 'intro' => $r['intro'], 'hints' => count($r['hints']), 'max_actions' => bv_scene_max_actions(),
-        'max_wrong' => bv_report_max_wrong()];
+        'max_wrong' => bv_report_max_wrong(), 'org' => $r['org'] ?? 'Ратуша Багвіля', 'note_title' => $r['note_title'] ?? null];
+    if ($r['mode'] === 'shot') {
+        $pub['shots'] = $r['shots'];
+    }
     if ($r['mode'] === 'fix') {
         $pub['cards'] = $r['cards'];
     }
@@ -394,6 +603,13 @@ function bv_report_clean(array $r, string $op, mixed $input): ?array
         }
 
         return ['line' => $input['line'], 'card' => $input['card']];
+    }
+    if ($op === 'shot' && $r['mode'] === 'shot') {
+        if (array_keys($input) !== ['card'] || !$isIdx($input['card'], count($r['shots']))) {
+            return null;
+        }
+
+        return ['card' => $input['card']];
     }
     if ($op === 'split' && $r['mode'] === 'split') {
         if (!array_is_list($input) || count($input) > count($r['lines'])) {
@@ -440,11 +656,12 @@ function bv_scene_report_act(array $r, array $state, string $op, array $in): arr
     $def = $r['bug_defs'][0];
     $hit = false;
     $wrong = false;
-    $expectOp = ['fix' => 'fix', 'split' => 'split', 'build' => 'build'][$r['mode']];
+    $expectOp = ['fix' => 'fix', 'split' => 'split', 'build' => 'build', 'shot' => 'shot'][$r['mode']];
     if ($op !== $expectOp || $in === []) {
         $txt = ['fix' => 'Позначте рядок записки, виберіть картку й натисніть «Замінити рядок».',
             'split' => 'Позначте рядки другої поломки й натисніть «Перенести в новий звіт».',
-            'build' => 'Виберіть картку для кожного поля й натисніть «Віддати звіт майстру».'][$r['mode']];
+            'build' => 'Виберіть картку для кожного поля й натисніть «Віддати звіт майстру».',
+            'shot' => 'Виберіть знімок і натисніть «Додати до звіту».'][$r['mode']];
 
         return [['tone' => 'info', 'text' => $txt, 'result' => 'info', 'wallet' => null], $state];
     }
@@ -468,6 +685,15 @@ function bv_scene_report_act(array $r, array $state, string $op, array $in): arr
             $react['text'] = 'Так краще! Майстер прочитав рядок і все зрозумів.';
             $react['line'] = $in['line'];
             $react['new_text'] = $r['cards'][$in['card']];
+        }
+    } elseif ($r['mode'] === 'shot') {
+        if ($in['card'] === $def['card']) {
+            $hit = true;
+            $react['text'] = 'Чудовий доказ: на знімку видно все, що треба.';
+            $react['card'] = $in['card'];
+        } else {
+            $wrong = true;
+            $react['text'] = BV_REPORT_WHY[$def['kinds'][$in['card']] ?? 'other'] ?? '';
         }
     } elseif ($r['mode'] === 'split') {
         $need = $def['lines'];
