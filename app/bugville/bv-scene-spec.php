@@ -9,7 +9,8 @@ declare(strict_types=1);
  * Режими (поле mode):
  *   violated — 7.1 requirement: пекарня прийняла замовлення; одне правило з книги порушено — торкнутися його;
  *   case     — 7.2 case: зібрати тест-кейс до виділеного правила: передумова, кроки, очікуваний результат (по 3 варіанти);
- *   classes  — 7.4 class: вибрати найменше значень, щоб перевірити кожну сімʼю значень (по одному з кожної).
+ *   classes  — 7.4 class: вибрати найменше значень, щоб перевірити кожну сімʼю значень (по одному з кожної);
+ *   unclear  — 9.1 criteria: застосунок «Свято Багвіля»; одна вимога розмита — торкнутися її й вибрати уточнювальне питання.
  * Ввід (op 'spec'): {pick: індекс правила | null, picks: [індекси значень], slots: {ключ: індекс варіанта}}.
  * Оцінювання лише на сервері: правильне правило, правильні варіанти й сімʼї значень є тільки в правилах від seed спроби;
  * браузер отримує bv_spec_public() без них. Після bugville_table_max_wrong хибних спроб книга блокується (як дошка).
@@ -25,7 +26,8 @@ const BV_SPEC_CAKES = ['Медовик', 'Наполеон', 'Празький',
 
 function bv_spec_generators(): array
 {
-    return ['spec_violated' => 'bv_spec_gen_violated', 'spec_case' => 'bv_spec_gen_case', 'spec_classes' => 'bv_spec_gen_classes'];
+    return ['spec_violated' => 'bv_spec_gen_violated', 'spec_case' => 'bv_spec_gen_case', 'spec_classes' => 'bv_spec_gen_classes',
+        'spec_unclear' => 'bv_spec_gen_unclear'];
 }
 
 function bv_spec_max_wrong(): int
@@ -67,7 +69,7 @@ function bv_spec_rules(string $kind, string $mode, array $book, array $def, arra
         'book_title' => $extra['book_title'] ?? 'Книга вимог пекарні', 'reqs' => $book, 'focus' => $extra['focus'] ?? null,
         'facts_title' => $extra['facts_title'] ?? '', 'facts' => $extra['facts'] ?? [], 'values' => $extra['values'] ?? [],
         'slots' => $extra['slots'] ?? [], 'case_title' => $extra['case_title'] ?? '', 'answer' => $extra['answer'] ?? [],
-        'why' => $extra['why'] ?? [], 'bugs' => [$def['id']], 'bug_defs' => [$def], 'hints' => $hints, 'intro' => $intro];
+        'why' => $extra['why'] ?? [], 'qkinds' => $extra['qkinds'] ?? [], 'bugs' => [$def['id']], 'bug_defs' => [$def], 'hints' => $hints, 'intro' => $intro];
 }
 
 // ---------- 7.1 «Що обіцяли?» (requirement) ----------------------------------------------------------------------
@@ -236,6 +238,72 @@ function bv_spec_gen_classes(BvRng $rng, int $missionId): array
         ['focus' => 0, 'values' => array_column($rows, 0), 'answer' => ['classes' => array_column($rows, 1)], 'facts_title' => 'Значення для перевірки']);
 }
 
+// ---------- 9.1 «Неясна вимога» (criteria) — застосунок «Свято Багвіля» ---------------------------------------------
+
+/** Розмиті вимоги: ключ → [текст, правильне уточнювальне питання, назва для розбору]. */
+const BV_SPEC_VAGUE = [
+    'fast'  => ['Застосунок має відкриватися швидко.', 'За скільки секунд застосунок має відкритися і на якому телефоні це перевіряти?', 'швидко'],
+    'many'  => ['Застосунок витримує багато покупців одночасно.', 'Скільки покупців одночасно — 100, 1000? І що означає «витримує»: кожен купить квиток за хвилину?', 'багато'],
+    'nice'  => ['Розклад має гарний вигляд на будь-якому телефоні.', 'На яких телефонах і розмірах екрана перевіряємо і що означає «гарний вигляд»: усе видно без прокрутки вбік?', 'гарний вигляд'],
+    'easy'  => ['Купити квиток має бути легко.', 'Що означає «легко»: за скільки кроків чи натискань людина має купити квиток?', 'легко'],
+];
+/** Хибні питання: [текст, вид]. vague_noise — не про вимоги; known — відповідь уже є в книзі. */
+const BV_SPEC_VAGUE_NOISE = ['Який колір буде в кнопки «Купити»?', 'Хто з майстрів писав цей застосунок?', 'Чи сподобається застосунок мерові?'];
+
+/** Чіткі правила застосунку «Свято Багвіля» від seed: [ключ => [текст, питання, відповідь на яке вже є в цьому правилі]]. */
+function bv_spec_fest(BvRng $rng): array
+{
+    $p = 10 * $rng->int(10, 25);
+    $c = 10 * intdiv($p, 20);
+    $m = $rng->int(4, 8);
+    $t = $rng->pick([5, 10, 15]);
+
+    return [
+        'price'    => ["Квиток на концерт: дорослий — {$p} грн, дитячий — {$c} грн.", 'Скільки коштує дитячий квиток?'],
+        'limit'    => ["За одне замовлення — від 1 до {$m} квитків.", 'Скільки квитків можна купити за одне замовлення?'],
+        'schedule' => ['Розклад показує дату, час і сцену кожного концерту.', 'Що саме показує розклад про кожен концерт?'],
+        'mail'     => ["Після оплати квиток приходить на пошту протягом {$t} хвилин.", 'За скільки хвилин квиток приходить на пошту?'],
+        'search'   => ['Пошук знаходить концерт за назвою, якщо введено щонайменше 3 літери.', 'Зі скількох літер пошук знаходить концерт?'],
+    ];
+}
+
+function bv_spec_gen_unclear(BvRng $rng, int $missionId): array
+{
+    $fest = bv_spec_fest($rng);
+    $vk = $rng->pick(array_keys(BV_SPEC_VAGUE));
+    [$vText, $vAsk, $vWord] = BV_SPEC_VAGUE[$vk];
+    $clear = array_slice($rng->shuffle(array_keys($fest)), 0, 4);
+    $items = array_map(static fn($k) => [$fest[$k][0], 'clear'], $clear);
+    $items[] = [$vText, 'vague'];
+    $items = $rng->shuffle($items);
+    $book = array_column($items, 0);
+    $ans = (int) array_search('vague', array_column($items, 1), true);
+    $known = $fest[$rng->pick($clear)][1];
+    $opts = $rng->shuffle([[$vAsk, 'ok'], [$known, 'known'], [$rng->pick(BV_SPEC_VAGUE_NOISE), 'noise']]);
+    $slots = [['key' => 'q', 'label' => 'Уточнювальне питання до вибраної вимоги', 'options' => array_column($opts, 0)]];
+    $why = [];
+    foreach ($items as $i => [$t, $kind]) {
+        $why[$i] = $kind === 'clear' ? 'Це правило чітке: у ньому є числа чи точні слова, тож після перевірки можна сказати «так» чи «ні».' : '';
+    }
+    $def = ['id' => 'criteria',
+        'show' => ['title' => 'Розмиту вимогу уточнено', 'inp' => $vText, 'got' => $vAsk,
+            'exp' => "Після відповіді «{$vWord}» стане числом чи списком, і перевірка скаже «так» чи «ні».", 'labels' => ['Вимога', 'Питання', 'Навіщо'],
+            'say' => 'Точні умови, за якими вирішують, що вимогу виконано, — це acceptance criteria, критерії приймання. Без них «швидко» в кожного своє.']];
+
+    return bv_spec_rules('criteria', 'unclear', $book, $def,
+        ['Для кожної вимоги спитайте: чи можна після перевірки чесно сказати «так» чи «ні»?', "Слова на кшталт «швидко», «багато», «гарний», «легко» кожен розуміє по-своєму."],
+        'Місто запускає застосунок <b>«Свято Багвіля»</b>: розклад концертів і квитки. Одна вимога в книзі <b>розмита</b> — її неможливо '
+        . 'перевірити. Торкніться її, виберіть питання, яке поставите майстрам, і натисніть «Віддати майстру».',
+        ['place_title' => 'Застосунок «Свято Багвіля»', 'book_title' => 'Вимоги до застосунку', 'slots' => $slots,
+            'answer' => ['pick' => $ans, 'q' => (int) array_search('ok', array_column($opts, 1), true)], 'why' => $why,
+            'qkinds' => array_column($opts, 1)]);
+}
+
+const BV_SPEC_UNCLEAR_WHY = [
+    'known' => 'Відповідь на це питання вже записана в книзі вимог — його ставити не треба.',
+    'noise' => 'Це питання не робить вимогу перевірюваною. Питайте про те, що зробить розмите слово числом чи списком.',
+];
+
 // ---------- Публічний вигляд, ввід, дія ------------------------------------------------------------------------
 
 function bv_spec_public(array $r): array
@@ -396,6 +464,23 @@ function bv_scene_spec_act(array $r, array $state, string $op, array $in): array
                 $parts[] = 'Не перевірено ' . (count($miss) === 1 ? 'сімʼю' : 'сімʼї') . ': ' . implode(', ', array_map(static fn($c) => '«' . BV_SPEC_CLASS_LABELS[$c] . '»', $miss)) . '.';
             }
             $text = implode(' ', $parts);
+            break;
+        case 'unclear':
+            if ($in['pick'] === null) {
+                return $info('Торкніться в книзі вимоги, яку неможливо перевірити.');
+            }
+            if ($in['pick'] !== $r['answer']['pick']) {
+                $text = (string) ($r['why'][$in['pick']] ?? '') . ' Шукайте вимогу, після перевірки якої «так» чи «ні» не скажеш.';
+                break;
+            }
+            if (!isset($in['slots']['q'])) {
+                return $info('Вимогу вибрано. Тепер виберіть уточнювальне питання.');
+            }
+            $ok = $in['slots']['q'] === $r['answer']['q'];
+            if (!$ok) {
+                $text = 'Вимогу вибрано правильно. ' . (BV_SPEC_UNCLEAR_WHY[$r['qkinds'][$in['slots']['q']] ?? ''] ?? '');
+                $more = ['slots_wrong' => [$r['slots'][0]['label']]];
+            }
             break;
         default:
             return $info('Майстер не знає, що з цим робити.');

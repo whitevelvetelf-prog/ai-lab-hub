@@ -184,6 +184,14 @@ function bvt_moves(array $r): array
 
             return $mv;
         }
+        if ($r['mode'] === 'find') {   // 9.4: покупка зі стоп-поломкою, «Це поломка!», тоді правильний звіт
+            $blk = $r['kiosk']['bug_kinds'][0];
+            $mv[] = ['run', $blk === 'pay_child' ? ['a' => '0', 'c' => '1'] : ['a' => '1', 'c' => '0']];
+            $mv[] = ['flag', []];
+            $mv[] = ['report', ['slots' => $r['answer']]];
+
+            return $mv;
+        }
         $buy = ['child_full' => ['0', '1'], 'zero' => ['0', '0'], 'over' => [(string) ($r['kiosk']['m'] + 1), '0'], 'bulk' => ['3', '0'], 'combo' => ['1', '1']];
         foreach ($r['bugs'] as $b) {
             $mv[] = ['run', ['a' => $buy[$b][0], 'c' => $buy[$b][1]]];
@@ -195,6 +203,7 @@ function bvt_moves(array $r): array
     if ($r['type'] === 'spec_scene') {   // «Книга вимог» (Глава 3): правильне правило / варіанти / по значенню з кожної сімʼї
         $in = match ($r['mode']) {
             'case' => ['slots' => $r['answer']],
+            'unclear' => ['pick' => $r['answer']['pick'], 'slots' => ['q' => $r['answer']['q']]],
             'classes' => ['picks' => array_values(array_map(static fn($c) => (int) array_search($c, $r['answer']['classes'], true), array_keys(BV_SPEC_CLASS_LABELS)))],
             default => ['pick' => $r['answer']['pick']],
         };

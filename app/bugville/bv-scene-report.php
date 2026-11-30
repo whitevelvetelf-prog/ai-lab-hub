@@ -22,7 +22,7 @@ require_once __DIR__ . '/bv-content.php';
 require_once __DIR__ . '/bv-scene-form.php';
 
 const BV_REPORT_GOODS_ACC = ['лимонад' => 'лимонад', 'сік' => 'сік', 'вода' => 'воду', 'какао' => 'какао', 'компот' => 'компот', 'кефір' => 'кефір'];
-const BV_REPORT_PLACES = ['automat' => 'Автомат біля парку', 'post' => 'Пошта', 'library' => 'Бібліотека', 'station' => 'Вокзал', 'fair' => 'Ярмарок'];
+const BV_REPORT_PLACES = ['automat' => 'Автомат біля парку', 'post' => 'Пошта', 'library' => 'Бібліотека', 'station' => 'Вокзал', 'fair' => 'Ярмарок', 'tower' => 'Вежа'];
 const BV_REPORT_ORGS = ['automat' => 'Автомат біля парку', 'post' => 'Пошта Багвіля', 'library' => 'Бібліотека Багвіля', 'station' => 'Вокзал Багвіля'];
 const BV_REPORT_KINDS = ['automat' => ['change', 'zero', 'over', 'price'], 'post' => ['phone', 'empty', 'email', 'long'], 'library' => ['dup', 'date']];
 
@@ -35,6 +35,13 @@ const BV_REPORT_WHY = [
     'overblock' => 'Ця поломка лише у вигляді: люди однаково купують квитки. Через неї відкриття не зупиняють.',
     'fake_pass' => 'Заблоковану перевірку не виконували — позначити її «пройшла» нечесно.',
     'drop'      => 'Якщо викреслити перевірку, ніхто так і не дізнається, чи там усе гаразд.',
+    // Глава 3, 9.5 «Випускати?»
+    'ship_blocker' => 'Стоп-поломка ще відкрита: люди не зможуть зробити головне. З нею не випускають.',
+    'hold_minor'   => 'Відкриті лише дрібні поломки: купувати квитки вони не заважають. Через них випуск не зупиняють.',
+    'why_count'    => 'Рішення залежить не від кількості поломок, а від того, наскільки вони серйозні.',
+    'why_mood'     => 'Рішення про випуск спирається на факти з прогону, а не на настрій чи поспіх.',
+    'next_hide'    => 'Відомі поломки не ховають: команда й місто мають знати, що виправити.',
+    'next_drop'    => 'Без повторної перевірки ніхто не знає, чи виправлення спрацювало.',
     'emotion' => 'Емоції зрозумілі, але з такого рядка майстер не дізнається, що саме зламалося.',
     'urgent'  => '«Терміново» нічого не каже про поломку. Майстер не знає, що саме лагодити.',
     'vague'   => 'Тут немає подробиць: що саме, де і з якими числами?',
@@ -56,7 +63,7 @@ function bv_report_generators(): array
 {
     return ['report_title' => 'bv_report_gen_title', 'report_result' => 'bv_report_gen_result', 'report_issue' => 'bv_report_gen_issue',
         'report_build' => 'bv_report_gen_build', 'report_shot' => 'bv_report_gen_shot', 'report_version' => 'bv_report_gen_version',
-        'report_feature' => 'bv_report_gen_feature', 'report_summary' => 'bv_report_gen_summary'];
+        'report_feature' => 'bv_report_gen_feature', 'report_summary' => 'bv_report_gen_summary', 'report_release' => 'bv_report_gen_release'];
 }
 
 function bv_report_max_wrong(): int
@@ -618,6 +625,64 @@ function bv_report_gen_summary(BvRng $rng, int $missionId): array
         'hints' => ['Порахуйте позначки ✓, ✗ і ⏸ у журналі прогону.', 'Якщо не пройшла перевірка, де люди втрачають гроші, відкривати не можна. Якщо лише вигляд — можна, а поломку виправлять пізніше.'],
         'intro' => 'Прогін каси завершено. Керівник ярмарку питає: «Можна відкривати?» Порахуйте підсумок, виберіть <b>чесний висновок</b> '
             . 'і що робити із заблокованою перевіркою.'];
+}
+
+// ---------- Глава 3: 9.5 «Випускати?» (release) — застосунок «Свято Багвіля» ----------------------------------------
+
+/** Відкриті поломки: [текст, стоп-поломка?]. */
+const BV_REPORT_RELEASE_BUGS = [['Дитячі квитки не купуються: «Помилка оплати»', true], ['Оплата карткою не проходить ні в кого', true],
+    ['Після оплати квиток не приходить на пошту', true], ['У розкладі слово «Сцена» написано з помилкою', false],
+    ['Кнопка «Поділитися» трохи зʼїхала вбік', false], ['Темна тема ще не повна', false]];
+const BV_REPORT_RELEASE_PASS = ['Купівля дорослого квитка', 'Межа квитків за одне замовлення', 'Розклад показує дату й час', 'Пошук концерту за назвою',
+    'Сцена концерту в розкладі', 'Скасування замовлення'];
+
+function bv_report_gen_release(BvRng $rng, int $missionId): array
+{
+    $block = $rng->int(0, 1) === 1;
+    $blockers = array_values(array_filter(BV_REPORT_RELEASE_BUGS, static fn($b) => $b[1]));
+    $minors = array_values(array_filter(BV_REPORT_RELEASE_BUGS, static fn($b) => !$b[1]));
+    $open = array_slice($rng->shuffle($minors), 0, $rng->int(1, 2));
+    if ($block) {
+        $open[] = $rng->pick($blockers);
+    }
+    $nPass = $rng->int(4, 6);
+    $pass = array_slice($rng->shuffle(BV_REPORT_RELEASE_PASS), 0, $nPass);
+    $rows = ["Прогін: пройшло перевірок — {$nPass} з " . ($nPass + count($open))];
+    foreach ($pass as $t) {
+        $rows[] = '✓ ' . $t;
+    }
+    foreach ($rng->shuffle($open) as [$t, $isB]) {
+        $rows[] = '✗ ' . $t . ($isB ? ' — серйозність: блокує' : ' — серйозність: незначна');
+    }
+    $blk = $block ? array_values(array_filter($open, static fn($b) => $b[1]))[0][0] : '';
+    $minorFirst = bv_lcfirst(array_values(array_filter($open, static fn($b) => !$b[1]))[0][0]);
+    $verdict = $block
+        ? [['Не випускаємо, доки не виправлять стоп-поломку', 'ok'], ['Випускаємо: більшість перевірок пройшла', 'ship_blocker']]
+        : [['Випускаємо: головне працює, дрібне виправимо в наступній версії', 'ok'], ['Не випускаємо: є відкриті поломки', 'hold_minor']];
+    $vv = bv_report_cards($rng, $verdict);
+    $why = bv_report_cards($rng, [
+        [$block ? '«' . $blk . '» — люди не зможуть зробити головне' : 'Відкриті поломки не заважають купувати квитки й дивитися розклад', 'ok'],
+        [$block ? 'Поломок лише кілька, а перевірок пройшло більше' : 'Поломок більше ніж одна — це забагато', 'why_count'],
+        ['Свято вже скоро, чекати не можна', 'why_mood']]);
+    $next = bv_report_cards($rng, [
+        [$block ? 'Після виправлення перевірити його ще раз і зробити smoke усього застосунку' : 'Записати «' . $minorFirst . '» у план наступної версії', 'ok'],
+        ['Не згадувати поломки в листі, щоб нікого не засмучувати', 'next_hide'],
+        [$block ? 'Виправлення не перевіряти — майстри знають, що роблять' : 'Закрити звіти без виправлення', 'next_drop']]);
+    $slots = [['key' => 'verdict', 'label' => 'Рішення', 'options' => $vv['texts'], 'ok' => $vv['ok'], 'kinds' => $vv['kinds']],
+        ['key' => 'why', 'label' => 'Чому', 'options' => $why['texts'], 'ok' => $why['ok'], 'kinds' => $why['kinds']],
+        ['key' => 'next', 'label' => 'Що далі', 'options' => $next['texts'], 'ok' => $next['ok'], 'kinds' => $next['kinds']]];
+    $def = ['id' => 'report',
+        'show' => ['title' => $block ? 'Випуск зупинено вчасно' : 'Застосунок випущено', 'inp' => $rows[0], 'got' => $vv['texts'][$vv['ok']],
+            'exp' => 'Рішення спирається на серйозність відкритих поломок.', 'labels' => ['Прогін', 'Рішення', 'Чому так'],
+            'say' => 'Вихід нової версії до людей — це release, випуск. Тестувальник не вирішує сам, але дає команді чесні факти для рішення.']];
+
+    return ['type' => 'report_scene', 'kind' => 'release', 'mode' => 'build', 'place' => 'tower', 'place_title' => 'Застосунок «Свято Багвіля»',
+        'from' => '', 'facts' => $rows, 'story' => null, 'lines' => [], 'slots' => $slots, 'bugs' => ['report'], 'bug_defs' => [$def],
+        'org' => 'Вежа Багвіля', 'note_title' => 'Лист команді: випускати?', 'facts_title' => 'Підсумок перевірок',
+        'hints' => ['Подивіться на серйозність кожної відкритої поломки: чи є серед них «блокує»?',
+            'Стоп-поломка зупиняє випуск. Незначні — ні: їх записують у план наступної версії.'],
+        'intro' => 'Завтра свято. Команда питає: <b>випускати</b> застосунок «Свято Багвіля»? Прочитайте підсумок перевірок і напишіть рішення, '
+            . 'чому так і що робити далі.'];
 }
 
 // ---------- Публічний вигляд, ввід, дія ------------------------------------------------------------------------

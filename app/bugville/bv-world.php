@@ -97,7 +97,9 @@ function bv_world(bool $reset = false): array
         // Глава 3: «Книга вимог» (spec_scene) і «Дошка майстрів» — Етап H (Рівень 7 «Пекарня»).
         701 => 'spec_violated', 702 => 'spec_case', 703 => 'board_negative', 704 => 'spec_classes', 705 => 'board_checklist',
         // Етап I (Рівень 8 «Ярмарок»): «Дошка майстрів», «Прогін» (run_scene), «Скринька звітів».
-        801 => 'board_smoke', 802 => 'board_regression', 803 => 'run_cases', 804 => 'run_explore', 805 => 'report_summary'];
+        801 => 'board_smoke', 802 => 'board_regression', 803 => 'run_cases', 804 => 'run_explore', 805 => 'report_summary',
+        // Етап J (Рівень 9 «Вежа», мініпроєкт «Свято Багвіля»): «Книга вимог», «Дошка майстрів», «Таблиця», «Прогін», «Скринька звітів».
+        901 => 'spec_unclear', 902 => 'board_scope', 903 => 'table_coverage', 904 => 'run_find', 905 => 'report_release'];
     $sceneType = static fn(string $g): string => match (explode('_', $g, 2)[0]) {
         'machine' => 'input_machine', 'form' => 'form_scene', 'table' => 'table_scene', 'board' => 'board_scene', 'kiosk' => 'kiosk_scene', 'spec' => 'spec_scene', 'run' => 'run_scene', default => 'report_scene'};
     $m = static fn(int $id, string $n, string $title, string $word, string $mode) =>

@@ -255,7 +255,7 @@ bv_register_world_missions();
 foreach ([801, 802, 803, 804, 805] as $id) {
     check(bv_world_playable($id), "{$id} грається");
 }
-check(!bv_world_playable(901) && bv_world_next_playable(705) === 801 && bv_world_next_playable(805) === null, '7.5 → 8.1, після 8.5 — поки нічого (Рівень 9 будується)');
+check(bv_world_next_playable(705) === 801 && bv_world_next_playable(805) === 901, '7.5 → 8.1, після 8.5 — 9.1 (Рівень 9 — Етап J)');
 $ms = bv_world_missions();
 check($ms[803]['scene'] === 'run_scene' && $ms[805]['scene'] === 'report_scene' && $ms[801]['scene'] === 'board_scene', 'типи сцен 801 / 803 / 805');
 

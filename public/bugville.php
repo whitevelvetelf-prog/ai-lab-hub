@@ -94,11 +94,13 @@ foreach ($openChapters as $c) {
     }
 }
 $levels = $chapter['levels'];
-// Главу пройдено — показуємо її підсумковий екран (Глава 1: «це називається тестування», Глава 2: «bug report»).
+// Главу пройдено — показуємо її підсумковий екран (Глава 1: «це називається тестування», Глава 2: «bug report»,
+// Глава 3: мініпроєкт «Свято Багвіля» від вимоги до випуску).
 $chDone = static fn(array $c): bool => array_filter(array_merge(...array_map(static fn($l) => array_column($l['missions'], 'id'), $c['levels'])),
     static fn($id) => ($wp['missions'][$id] ?? 'soon') !== 'done' && ($wp['missions'][$id] ?? 'soon') !== 'soon') === [];
 $ch1Done = $openChapters !== [] && $chDone($openChapters[0]);
 $ch2Done = isset($openChapters[1]) && (int) $openChapters[1]['id'] === 2 && $chDone($openChapters[1]);
+$ch3Done = isset($openChapters[2]) && (int) $openChapters[2]['id'] === 3 && $chDone($openChapters[2]);
 // Обраний будинок: той, де наступна місія (інша глава або все пройдено — останній відкритий рівень глави).
 $selLevel = (int) $levels[0]['id'];
 foreach ($levels as $lv) {
@@ -477,6 +479,15 @@ bv_page_start('Місто', ['user' => $account, 'back' => '/', 'next' => 'bugvi
             <p>Чіткий заголовок, кроки по порядку, очікувано й фактично, доказ і версія, а потім серйозність, пріоритет і перевірка
                 після виправлення — так розповідають про поломку, щоб її полагодили. Нове чарівне слово: <strong lang="en">bug report</strong>
                 [баг ріпóрт] — звіт про поломку.</p>
+        </section>
+    <?php endif; ?>
+
+    <?php if ($ch3Done && (int) $chapter['id'] === 3): ?>
+        <section class="bvh-card bvh-reveal" aria-labelledby="bvh-reveal3-h">
+            <h2 id="bvh-reveal3-h">Застосунок «Свято Багвіля» випущено — і ви були в команді</h2>
+            <p>Уточнили розмиту вимогу, визначили межі перевірки, знайшли дірку в покритті, зупинили стоп-поломку й чесно сказали,
+                чи можна випускати. Так тестувальник працює в справжній команді: від першої вимоги до рішення про випуск.
+                Нове чарівне слово: <strong lang="en">QA</strong> [кʼю-éй] — quality assurance, турбота про якість продукту на кожному кроці.</p>
         </section>
     <?php endif; ?>
 

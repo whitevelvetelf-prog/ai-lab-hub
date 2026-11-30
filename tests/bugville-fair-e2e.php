@@ -116,7 +116,7 @@ try {
     $csrf = $csrfOf($page['body']);
     $s = bvt_http($jar, $base . '/bv-api.php', json_encode(['action' => 'start', 'mission' => 901]),
         ['Content-Type: application/json', 'X-CSRF-Token: ' . $csrf, 'Origin: ' . $base])['json'];
-    check(($s['ok'] ?? true) === false, '9.1 не стартує (Рівень 9 будується): ' . ($s['error'] ?? ''));
+    check(($s['ok'] ?? false) === true && ($s['scene']['type'] ?? '') === 'spec_scene', '9.1 відкрилася після 8.5: ' . ($s['error'] ?? ($s['scene']['type'] ?? '')));
 } catch (Throwable $e) {
     check(false, 'виняток: ' . $e->getMessage());
 } finally {

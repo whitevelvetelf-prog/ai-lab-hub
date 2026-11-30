@@ -90,7 +90,7 @@ function bv_board_generators(): array
 {
     return ['board_steps' => 'bv_board_gen_steps', 'board_severity' => 'bv_board_gen_severity', 'board_priority' => 'bv_board_gen_priority',
         'board_status' => 'bv_board_gen_status', 'board_negative' => 'bv_board_gen_negative', 'board_checklist' => 'bv_board_gen_checklist',
-        'board_smoke' => 'bv_board_gen_smoke', 'board_regression' => 'bv_board_gen_regression'];
+        'board_smoke' => 'bv_board_gen_smoke', 'board_regression' => 'bv_board_gen_regression', 'board_scope' => 'bv_board_gen_scope'];
 }
 
 function bv_board_max_wrong(): int
@@ -518,6 +518,56 @@ function bv_board_gen_regression(BvRng $rng, int $missionId): array
         'Учора все працювало. Сьогодні: «' . $change . '». Виберіть, що <b>перевірити ще раз</b>, — усе, чого зміна могла торкнутися.',
         ['kinds' => $kinds, 'facts' => ['Зміна: ' . $change, 'Учора всі перевірки пройшли'],
             'wrong_hint' => 'Ще раз перевіряють усе, чого зміна могла торкнутися, і не витрачають час на інше.']);
+}
+
+// ---------- Глава 3: 9.2 «Що перевіряємо» (scope) — застосунок «Свято Багвіля» -----------------------------------------
+
+/** Частини застосунку: ключ → [назва в листі, перевірки]. Випуск бере 2 частини, решта — «не цього разу». */
+const BV_BOARD_SCOPE = [
+    'tickets'  => ['купівля квитків', ['Купівля дорослого квитка', 'Купівля дитячого квитка', 'Межа квитків за одне замовлення']],
+    'schedule' => ['розклад концертів', ['Розклад показує дату й час', 'Сцена концерту в розкладі', 'Пошук концерту за назвою']],
+    'mail'     => ['квиток на пошту', ['Квиток приходить на пошту', 'У листі правильна дата концерту']],
+    'reviews'  => ['відгуки про концерти', ['Залишити відгук про концерт', 'Зірочки у відгуку']],
+    'gifts'    => ['подарункові сертифікати', ['Купити подарунковий сертифікат', 'Оплатити квиток сертифікатом']],
+    'dark'     => ['темна тема', ['Темна тема в розкладі', 'Темна тема на сторінці оплати']],
+];
+
+function bv_board_gen_scope(BvRng $rng, int $missionId): array
+{
+    $keys = $rng->shuffle(array_keys(BV_BOARD_SCOPE));
+    // У випуск завжди потрапляє одна з «основних» частин, щоб лист звучав правдоподібно.
+    $core = $rng->pick(['tickets', 'schedule']);
+    $in = [$core, $rng->pick(array_values(array_diff(['tickets', 'schedule', 'mail'], [$core])))];
+    $out = array_values(array_diff($keys, $in));
+    $rows = [];
+    foreach ($in as $k) {
+        foreach (array_slice($rng->shuffle(BV_BOARD_SCOPE[$k][1]), 0, 2) as $t) {
+            $rows[] = [bv_board_card($t), 'now', 'in'];
+        }
+    }
+    $outNames = [];
+    foreach (array_slice($out, 0, 3) as $k) {
+        $outNames[] = BV_BOARD_SCOPE[$k][0];
+        $rows[] = [bv_board_card($rng->pick(BV_BOARD_SCOPE[$k][1])), 'later', 'out'];
+    }
+    [$cards, $answer, $kinds] = bv_board_shuffle($rng, $rows);
+    $inNames = array_map(static fn($k) => BV_BOARD_SCOPE[$k][0], $in);
+    $scopeLine = 'У цьому випуску: ' . implode(' і ', $inNames) . '.';
+    $outLine = 'Не цього разу: ' . implode(', ', $outNames) . ' — їх доробляють.';
+    $places = [bv_bp('now', 'Перевіряємо зараз', 0, 'те, що входить у випуск'), bv_bp('later', 'Не цього разу', 0, 'ще не готове або не у випуску')];
+    $def = ['id' => 'scope',
+        'show' => ['title' => 'Межі перевірки визначено', 'inp' => $scopeLine, 'got' => implode('; ', array_map(static fn($i) => $cards[$i]['text'],
+            array_keys($answer, 'now', true))), 'exp' => 'Два дні йдуть на те, що люди отримають у цьому випуску.',
+            'labels' => ['Лист команди', 'Перевіряємо зараз', 'Чому так'],
+            'say' => 'Що входить у перевірку цього разу, а що ні, — це scope, межі роботи. Їх домовляються записати заздалегідь.']];
+
+    return bv_board_rules('scope', 'columns', 'Застосунок «Свято Багвіля»', $places, $cards, $answer, $def,
+        ['Для кожної картки спитайте: про яку частину застосунку вона? Чи є ця частина в рядку «У цьому випуску»?',
+            'Те, що ще доробляють, перевіряти зараз марно: воно однаково зміниться.'],
+        'До випуску застосунку <b>«Свято Багвіля»</b> — два дні. Команда надіслала лист, що входить у випуск. Розкладіть перевірки: '
+        . '<b>«Перевіряємо зараз»</b> чи <b>«Не цього разу»</b>.',
+        ['kinds' => $kinds, 'facts' => ['Лист команди:', $scopeLine, $outLine, 'До випуску: 2 дні'],
+            'wrong_hint' => 'Зараз перевіряють лише те, що є в рядку «У цьому випуску».']);
 }
 
 // ---------- Публічний вигляд, ввід, дія ------------------------------------------------------------------------
