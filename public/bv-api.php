@@ -248,9 +248,8 @@ switch ($action) {
         if ($ctx['user_id'] === null) {
             bv_api_out(['ok' => false, 'error' => 'auth_required'] + $who, 403);
         }
-        $exLv = bv_exam_level((int) $exam);
-        if (!isset($GLOBALS['bv_exam_extra'][(int) $exam]) && !bv_world_level_open($pdo, (int) $ctx['user_id'], (int) $exLv['id'])) {
-            bv_api_out(['ok' => false, 'error' => 'locked'] + $who, 403);   // Етап 0: будинок ще закритий
+        if (!bv_exam_open_for($pdo, (int) $ctx['user_id'], (int) $exam)) {
+            bv_api_out(['ok' => false, 'error' => 'locked'] + $who, 403);   // Етап 0: будинок ще закритий; 9010 — не всі іспити рівнів складено
         }
         $r = bv_exam_start($pdo, (int) $exam, $ctx);
         if (!$r['ok']) {

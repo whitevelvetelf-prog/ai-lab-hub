@@ -85,7 +85,11 @@ function bv_world(bool $reset = false): array
         // Глава 2 (Етап G): питання іспитів з тих самих генераторів сцен (app/bugville/bv-content-ch2.php).
         401 => 'ex_title', 402 => 'ex_steps', 403 => 'ex_result', 404 => 'ex_issue', 405 => 'ex_build',
         501 => 'ex_repro', 502 => 'ex_env', 503 => 'ex_shot', 504 => 'ex_log', 505 => 'ex_version',
-        601 => 'ex_severity', 602 => 'ex_priority', 603 => 'ex_status', 604 => 'ex_retest', 605 => 'ex_feature'];
+        601 => 'ex_severity', 602 => 'ex_priority', 603 => 'ex_status', 604 => 'ex_retest', 605 => 'ex_feature',
+        // Глава 3 (Етап K): питання іспитів 9007–9010 з тих самих генераторів сцен (app/bugville/bv-content-ch3.php).
+        701 => 'ex_requirement', 702 => 'ex_case', 703 => 'ex_negative', 704 => 'ex_class', 705 => 'ex_checklist',
+        801 => 'ex_smoke', 802 => 'ex_regression', 803 => 'ex_run', 804 => 'ex_explore', 805 => 'ex_summary',
+        901 => 'ex_criteria', 902 => 'ex_scope', 903 => 'ex_coverage', 904 => 'ex_blocker', 905 => 'ex_release'];
     // Інтерактивні сцени (app/bugville/bv-scenes.php): тип сцени й генератор правил. Генератор вибору ($gen) лишається для іспитів.
     $scene = [101 => 'machine_change', 102 => 'machine_zero', 103 => 'machine_limit', 104 => 'machine_minus', 105 => 'machine_boundary',
         201 => 'form_required', 202 => 'form_email', 203 => 'form_phone', 204 => 'form_length', 205 => 'form_duplicate',

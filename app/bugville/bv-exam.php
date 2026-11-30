@@ -12,12 +12,19 @@ declare(strict_types=1);
  * (ті самі завдання), тож «перекинути» завдання перезапуском не вийде.
  * Нагорода (bugville_exam_xp / _coins) і грамота — лише за перше складання іспиту (bugville_exam_pass_percent).
  * Відповіді й розбори — лише після завершення; браузер отримує лише сцени з одноразовими id.
+ *
+ * Підсумковий іспит Junior (Глава 3, Етап K) — id 9010 (BV_EXAM_FINAL), «рівень» 10 поза світом. Ті самі таблиці й рушій,
+ * але власні правила з config 'bugville_final_exam' (завдань, прохідний бал, повтор, XP, монети); завдання — порівну з
+ * кожної глави, без повторів місій; відкривається, коли складено всі іспити рівнів 9001–9009 (bv_exam_final_open).
  */
 
 require_once __DIR__ . '/bv-player.php';
 require_once __DIR__ . '/bv-world.php';
 
 const BV_EXAM_BASE = 9000;
+const BV_EXAM_FINAL = 9010;
+/** Іспити рівнів, які треба скласти перед підсумковим. */
+const BV_EXAM_FINAL_NEEDS = [9001, 9002, 9003, 9004, 9005, 9006, 9007, 9008, 9009];
 
 function bv_exam_id(int $level): int
 {
@@ -30,6 +37,9 @@ function bv_exam_level(int $examId): ?array
     if (isset($GLOBALS['bv_exam_extra'][$examId])) {
         return $GLOBALS['bv_exam_extra'][$examId];
     }
+    if ($examId === BV_EXAM_FINAL) {
+        return ['id' => BV_EXAM_FINAL - BV_EXAM_BASE, 'title' => 'Junior Багвіля', 'final' => true, 'missions' => []];
+    }
     foreach (bv_world() as $ch) {
         foreach ($ch['levels'] as $lv) {
             if (bv_exam_id((int) $lv['id']) === $examId) {
@@ -41,9 +51,56 @@ function bv_exam_level(int $examId): ?array
     return null;
 }
 
-function bv_exam_tasks_count(): int
+/** Правило іспиту: tasks | pass_percent | retry_minutes | xp | coins. Підсумковий — з 'bugville_final_exam'. */
+function bv_exam_rule(int $examId, string $key): int
 {
-    return max(1, (int) (bv_cfg('bugville_exam_tasks') ?: 5));
+    $defaults = ['tasks' => 5, 'pass_percent' => 70, 'retry_minutes' => 60, 'xp' => 50, 'coins' => 30];
+    if ($examId === BV_EXAM_FINAL) {
+        $final = (array) (bv_cfg('bugville_final_exam') ?: []) + ['tasks' => 15, 'pass_percent' => 80, 'retry_minutes' => 1440, 'xp' => 150, 'coins' => 100];
+
+        return (int) $final[$key];
+    }
+    $v = bv_cfg('bugville_exam_' . $key);
+
+    return $v === null || $v === '' ? $defaults[$key] : (int) $v;
+}
+
+function bv_exam_tasks_count(int $examId = 0): int
+{
+    return max(1, bv_exam_rule($examId, 'tasks'));
+}
+
+/** Скільки іспитів рівнів 9001–9009 складено (для підсумкового). */
+function bv_exam_final_progress(PDO $pdo, ?int $userId): int
+{
+    if ($userId === null) {
+        return 0;
+    }
+    $in = implode(',', BV_EXAM_FINAL_NEEDS);
+    $st = $pdo->prepare("SELECT COUNT(DISTINCT mission_id) FROM bv_xp_log WHERE user_id = :u AND source = 'exam' AND mission_id IN ({$in})");
+    $st->execute([':u' => $userId]);
+
+    return (int) $st->fetchColumn();
+}
+
+/** Підсумковий іспит відкрито: складено всі іспити рівнів. */
+function bv_exam_final_open(PDO $pdo, ?int $userId): bool
+{
+    return bv_exam_final_progress($pdo, $userId) >= count(BV_EXAM_FINAL_NEEDS);
+}
+
+/** Чи відкритий іспит гравцеві: рівень відкрито (іспити рівнів) або складено всі іспити рівнів (підсумковий). */
+function bv_exam_open_for(PDO $pdo, ?int $userId, int $examId): bool
+{
+    if (isset($GLOBALS['bv_exam_extra'][$examId])) {
+        return true;
+    }
+    if ($examId === BV_EXAM_FINAL) {
+        return bv_exam_final_open($pdo, $userId);
+    }
+    $lv = bv_exam_level($examId);
+
+    return $lv !== null && bv_world_level_open($pdo, $userId, (int) $lv['id']);
 }
 
 /**
@@ -66,9 +123,47 @@ function bv_exam_pool(PDO $pdo, int $examId, string $lang = 'uk'): array
         $items = [];
     }
     $weight = array_sum(array_column($items, 'weight'));
-    $need = 3 * bv_exam_tasks_count();
+    $need = 3 * bv_exam_tasks_count($examId);
 
     return ['items' => $items, 'weight' => $weight, 'need' => $need, 'ok' => $items !== [] && $weight >= $need];
+}
+
+/**
+ * Підсумковий іспит: порівну з кожної глави (за bv_world_missions), без повторів місій, за вагою; остача — з усього пулу.
+ * @return list<int>
+ */
+function bv_exam_pick_final(array $items, int $count): array
+{
+    $world = bv_world_missions();
+    $byCh = [];
+    foreach ($items as $it) {
+        $byCh[(int) ($world[$it['mission_id']]['chapter'] ?? 0)][] = $it;
+    }
+    ksort($byCh);
+    $per = intdiv($count, max(1, count($byCh)));
+    $out = [];
+    $take = static function (array $pool, int $n) use (&$out): void {
+        $pool = array_values(array_filter($pool, static fn($it) => !in_array($it['mission_id'], $out, true)));
+        for ($i = 0; $i < $n && $pool !== []; $i++) {
+            $sum = array_sum(array_column($pool, 'weight'));
+            $r = random_int(1, max(1, $sum));
+            foreach ($pool as $k => $it) {
+                $r -= $it['weight'];
+                if ($r <= 0) {
+                    $out[] = $it['mission_id'];
+                    unset($pool[$k]);
+                    $pool = array_values($pool);
+                    break;
+                }
+            }
+        }
+    };
+    foreach ($byCh as $chItems) {
+        $take($chItems, $per);
+    }
+    $take($items, $count - count($out));
+
+    return $out;
 }
 
 /** Зважений вибір місій для завдань; та сама місія двічі поспіль — лише коли інших немає. @return list<int> */
@@ -187,7 +282,7 @@ function bv_exam_retry_at(PDO $pdo, int $userId, int $examId): ?string
     if ($f === false || $f === null) {
         return null;
     }
-    $at = strtotime($f . ' UTC') + 60 * max(0, (int) bv_cfg('bugville_exam_retry_minutes'));
+    $at = strtotime($f . ' UTC') + 60 * max(0, bv_exam_rule($examId, 'retry_minutes'));
 
     return $at > time() ? gmdate('Y-m-d H:i:s', $at) : null;
 }
@@ -196,9 +291,14 @@ function bv_exam_retry_at(PDO $pdo, int $userId, int $examId): ?string
 function bv_exam_status(PDO $pdo, ?int $userId, int $examId): array
 {
     $pool = bv_exam_pool($pdo, $examId);
-    $s = ['exam' => $examId, 'enabled' => $pool['ok'], 'tasks' => bv_exam_tasks_count(),
-        'pass_percent' => (int) bv_cfg('bugville_exam_pass_percent'), 'passed' => false, 'certificate' => null,
-        'retry_at' => null, 'open' => false];
+    $s = ['exam' => $examId, 'enabled' => $pool['ok'], 'tasks' => bv_exam_tasks_count($examId),
+        'pass_percent' => bv_exam_rule($examId, 'pass_percent'), 'passed' => false, 'certificate' => null,
+        'retry_at' => null, 'open' => false, 'final' => $examId === BV_EXAM_FINAL];
+    if ($examId === BV_EXAM_FINAL) {
+        $s['final_done'] = bv_exam_final_progress($pdo, $userId);
+        $s['final_need'] = count(BV_EXAM_FINAL_NEEDS);
+        $s['unlocked'] = $s['final_done'] >= $s['final_need'];
+    }
     if ($userId !== null) {
         $s['passed'] = bv_exam_passed($pdo, $userId, $examId);
         $s['certificate'] = bv_exam_certificate_code($pdo, $userId, $examId);
@@ -281,7 +381,9 @@ function bv_exam_start(PDO $pdo, int $examId, array $ctx): array
     }
 
     $tasks = [];
-    foreach (bv_exam_pick_missions($pool['items'], bv_exam_tasks_count()) as $i => $mid) {
+    $count = bv_exam_tasks_count($examId);
+    $picks = $examId === BV_EXAM_FINAL ? bv_exam_pick_final($pool['items'], $count) : bv_exam_pick_missions($pool['items'], $count);
+    foreach ($picks as $i => $mid) {
         $mission = bv_mission($mid);
         $picked = $mission === null ? null : bv_pick_variant($pdo, $mission, $uid, (string) $ctx['lang']);
         if ($picked === null) {
@@ -379,7 +481,7 @@ function bv_exam_finish(PDO $pdo, string $token, array $ctx): array
     $total = max(1, count($tasks));
     $right = count(array_filter($tasks, static fn($t) => (int) $t['correct'] === 1));
     $score = (int) round(100 * $right / $total);
-    $passed = $score >= (int) bv_cfg('bugville_exam_pass_percent');
+    $passed = $score >= bv_exam_rule($examId, 'pass_percent');
 
     $first = false;
     if ((int) $a['used'] === 0) {
@@ -388,13 +490,13 @@ function bv_exam_finish(PDO $pdo, string $token, array $ctx): array
         $first = $upd->rowCount() === 1;
     } else {
         $score = (int) $a['score'];
-        $passed = $score >= (int) bv_cfg('bugville_exam_pass_percent');
+        $passed = $score >= bv_exam_rule($examId, 'pass_percent');
     }
 
     $earned = ['xp' => 0, 'stars' => 0, 'coins' => 0];
     if ($first && $passed && !bv_exam_passed($pdo, $uid, $examId)) {
-        $xp = (int) bv_cfg('bugville_exam_xp');
-        $coins = (int) bv_cfg('bugville_exam_coins');
+        $xp = bv_exam_rule($examId, 'xp');
+        $coins = bv_exam_rule($examId, 'coins');
         $ins = $pdo->prepare("INSERT IGNORE INTO bv_xp_log (user_id, attempt_id, mission_id, xp, stars, coins, source, created_at)
                               VALUES (:u, :a, :e, :xp, 0, :c, 'exam', :t)");
         $ins->execute([':u' => $uid, ':a' => (int) $a['id'], ':e' => $examId, ':xp' => $xp, ':c' => $coins, ':t' => bv_now()]);

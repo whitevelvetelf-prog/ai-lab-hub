@@ -36,14 +36,29 @@ try {
 } catch (Throwable) {
     $progressUid = null;
 }
-$locked = !isset($GLOBALS['bv_exam_extra'][$examId]) && !bv_world_level_open($pdo, $progressUid, (int) $lv['id']);
+// Підсумковий іспит Junior (e=10 → 9010): відкривається, коли складено всі 9 іспитів рівнів.
+$final = $examId === BV_EXAM_FINAL;
+$locked = !bv_exam_open_for($pdo, $progressUid, $examId);
+$finalDone = $final ? bv_exam_final_progress($pdo, $progressUid) : 0;
+$heading = $final ? 'Підсумковий іспит «Junior Багвіля»' : 'Іспит рівня «' . $lv['title'] . '»';
 
-bv_page_start('Іспит: ' . $lv['title'], ['user' => $account, 'back' => 'bugville.php', 'next' => $self]);
+bv_page_start($final ? 'Підсумковий іспит Junior' : 'Іспит: ' . $lv['title'], ['user' => $account, 'back' => 'bugville.php', 'next' => $self]);
 ?>
 <main class="bv-main" id="bv-main">
-    <nav class="bv-crumbs" aria-label="Де ви"><a href="bugville.php">Карта</a> › Рівень <?= (int) $level ?>. <?= bv_h($lv['title']) ?></nav>
-    <h1 class="bv-title">Іспит рівня «<?= bv_h($lv['title']) ?>»</h1>
-    <?php if ($locked): ?>
+    <nav class="bv-crumbs" aria-label="Де ви"><a href="bugville.php">Карта</a> › <?= $final ? 'Підсумковий іспит' : 'Рівень ' . (int) $level . '. ' . bv_h($lv['title']) ?></nav>
+    <h1 class="bv-title"><?= bv_h($heading) ?></h1>
+    <?php if ($locked && $final): ?>
+        <section class="bv-card bv-locked" role="status">
+            <p><span aria-hidden="true">🔒</span> Підсумковий іспит відкриється, коли ви складете всі <?= count(BV_EXAM_FINAL_NEEDS) ?> іспитів рівнів.
+                <?= $progressUid !== null ? 'Складено: ' . $finalDone . ' з ' . count(BV_EXAM_FINAL_NEEDS) . '.' : 'Іспити — лише для акаунтів ' . bv_min_age() . '+.' ?></p>
+            <?php if ($progressUid === null): ?>
+                <p><a class="bv-btn" href="<?= bv_h(auth_login_url($self, 'register.php')) ?>">Створити акаунт <?= bv_min_age() ?>+</a>
+                    <a class="bv-btn bv-btn--ghost" href="<?= bv_h(auth_login_url($self)) ?>">Увійти</a></p>
+            <?php else: ?>
+                <p><a class="bv-btn" href="bugville.php">До міста</a></p>
+            <?php endif; ?>
+        </section>
+    <?php elseif ($locked): ?>
         <section class="bv-card bv-locked" role="status">
             <p><span aria-hidden="true">🔒</span> Цей будинок ще закритий. Іспит відкриється разом із ним.</p>
             <p><a class="bv-btn" href="bugville.php">До міста</a></p>
@@ -54,8 +69,8 @@ bv_page_start('Іспит: ' . $lv['title'], ['user' => $account, 'back' => 'bug
             <p><a class="bv-btn" href="bugville.php">До карти</a></p>
         </section>
     <?php else: ?>
-        <p class="bv-lead"><?= bv_exam_tasks_count() ?> завдань у нових варіантах. Щоб скласти, потрібно <?= (int) bv_cfg('bugville_exam_pass_percent') ?>% правильних відповідей.
-            Підказок немає, відповіді й розбір — наприкінці.</p>
+        <p class="bv-lead"><?= bv_exam_tasks_count($examId) ?> завдань у нових варіантах<?= $final ? ' — з усіх трьох глав' : '' ?>. Щоб скласти, потрібно <?= bv_exam_rule($examId, 'pass_percent') ?>% правильних відповідей.
+            Підказок немає, відповіді й розбір — наприкінці.<?= $final ? ' Якщо не вийде, наступна спроба — не раніше ніж через ' . intdiv(bv_exam_rule($examId, 'retry_minutes'), 60) . ' год.' : '' ?></p>
         <div id="bv-exam" class="bv-game"
              data-exam="<?= (int) $examId ?>"
              data-login="<?= bv_h(auth_login_url($self)) ?>"

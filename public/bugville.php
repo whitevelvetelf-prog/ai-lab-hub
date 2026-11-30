@@ -161,6 +161,16 @@ foreach ($levels as $lv) {
     }
 }
 
+// Підсумковий іспит Junior (9010) — картка на сторінці Глави 3.
+$finalExam = null;
+if ((int) $chapter['id'] === 3) {
+    try {
+        $finalExam = bv_exam_status($pdo, $saveId, BV_EXAM_FINAL);
+    } catch (Throwable $e) {
+        error_log('[bugville] final exam status: ' . get_class($e));
+    }
+}
+
 // Привітання майстра: HTML складається з власних рядків, імʼя й назва місії — лише через bv_h().
 $name = $account !== null ? trim((string) ($account['name'] ?? '')) : '';
 $name = mb_substr($name, 0, 40);
@@ -482,12 +492,37 @@ bv_page_start('Місто', ['user' => $account, 'back' => '/', 'next' => 'bugvi
         </section>
     <?php endif; ?>
 
+    <?php if ($finalExam !== null): ?>
+        <section class="bvh-card" aria-labelledby="bvh-final-h">
+            <h2 id="bvh-final-h">Підсумковий іспит «Junior Багвіля»</h2>
+            <p><?= (int) $finalExam['tasks'] ?> завдань з усіх трьох глав, щоб скласти — <?= (int) $finalExam['pass_percent'] ?>%. За перше складання — значок
+                «Junior Багвіля» і грамота Junior.</p>
+            <p class="bvh-exam">
+                <?php if ($saveId === null): ?>
+                    <a class="bvh-ghost" href="bugville-exam.php?e=<?= BV_EXAM_FINAL - BV_EXAM_BASE ?>">Про іспит</a>
+                    <small class="bvh-note">Іспити й грамота — лише для акаунтів <?= bv_min_age() ?>+.</small>
+                <?php elseif ($finalExam['passed']): ?>
+                    <span class="bvh-chip">✓ Іспит складено</span>
+                    <?php if ($finalExam['certificate'] !== null): ?><a href="bugville-certificate.php?c=<?= bv_h($finalExam['certificate']) ?>">Грамота Junior</a><?php endif; ?>
+                <?php elseif (!$finalExam['enabled']): ?>
+                    <span class="bvh-chip is-muted">Іспит готується</span>
+                <?php elseif (!$finalExam['unlocked']): ?>
+                    <span class="bvh-chip is-muted">🔒 Складено іспитів рівнів: <?= (int) $finalExam['final_done'] ?> з <?= (int) $finalExam['final_need'] ?></span>
+                <?php else: ?>
+                    <a class="bvh-ghost" href="bugville-exam.php?e=<?= BV_EXAM_FINAL - BV_EXAM_BASE ?>">Скласти підсумковий іспит</a>
+                <?php endif; ?>
+            </p>
+        </section>
+    <?php endif; ?>
+
     <?php if ($ch3Done && (int) $chapter['id'] === 3): ?>
         <section class="bvh-card bvh-reveal" aria-labelledby="bvh-reveal3-h">
             <h2 id="bvh-reveal3-h">Застосунок «Свято Багвіля» випущено — і ви були в команді</h2>
             <p>Уточнили розмиту вимогу, визначили межі перевірки, знайшли дірку в покритті, зупинили стоп-поломку й чесно сказали,
                 чи можна випускати. Так тестувальник працює в справжній команді: від першої вимоги до рішення про випуск.
                 Нове чарівне слово: <strong lang="en">QA</strong> [кʼю-éй] — quality assurance, турбота про якість продукту на кожному кроці.</p>
+            <p><?= $saveId === null ? 'Підсумковий іспит Junior і грамота — для акаунтів ' . bv_min_age() . '+: створіть акаунт, і прогрес збережеться.'
+                : 'Далі — підсумковий іспит Junior: він відкривається, коли складено всі девʼять іспитів рівнів.' ?></p>
         </section>
     <?php endif; ?>
 

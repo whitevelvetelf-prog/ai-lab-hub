@@ -127,8 +127,8 @@ try {
     $wsv = page($ja, $base . '/crm-bugville.php?view=workshop');
     check($wsv['code'] === 200 && str_contains($wsv['body'], 'Каталог Майстерні: 12 предметів') && substr_count($wsv['body'], '<svg class="bvw-look__svg"') === 8
         && substr_count($wsv['body'], 'bvw-swatch bvw-bg--') === 4 && !str_contains($wsv['body'], '<form' . ' method="post" class="bvc-ws'), 'admin: вкладка «Майстерня» — 12 предметів (8 малюнків, 4 фони), лише перегляд');
-    check(str_contains($home['body'], 'менше 6 активних варіантів (0)') && str_contains($home['body'], 'Місій із попередженнями: 16 з 45') && substr_count($home['body'], 'немає генератора для іспиту') === 15,
-        'попередження: 2.5 «менше 6» (варіанти вимкнено на час тесту) і 7.1–8.5 без питань для іспиту (Етап K)');
+    check(str_contains($home['body'], 'менше 6 активних варіантів (0)') && str_contains($home['body'], 'Місій із попередженнями: 1 з 45') && substr_count($home['body'], 'немає генератора для іспиту') === 0,
+        'попередження: лише 2.5 «менше 6» (варіанти вимкнено на час тесту); у всіх місій Глави 3 є питання іспиту');
     check(str_contains(page($ja, $base . '/account.php')['body'], 'crm-bugville.php'), 'посилання «Багвіль» у CRM кабінету адміна');
 
     echo "Варіанти місії 2.5 (пул)\n";

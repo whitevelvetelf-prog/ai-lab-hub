@@ -153,8 +153,8 @@ $out = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__D
 check(str_contains($out, 'варіантів пулу 0, завдань іспитів 0'), 'сид ідемпотентний: повторний запуск нічого не додає');
 $sql = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/../tools/bugville-seed.php') . ' --sql 2>&1');
 $sql = (string) preg_replace('/^--.*$/m', '', $sql);   // коментарі заголовка не рахуються
-check(substr_count($sql, 'INSERT INTO') === 131 && preg_match('/\b(DELETE|UPDATE|DROP|TRUNCATE|ALTER)\b|^USE /mi', $sql) === 0,
-    'SQL для проду: 131 INSERT … WHERE NOT EXISTS (з 45 словами Глав 1–3, 12 предметами Майстерні, 21 значком і пулами 6 іспитів), без DELETE / UPDATE / DROP / USE');
+check(substr_count($sql, 'INSERT INTO') === 198 && preg_match('/\b(DELETE|UPDATE|DROP|TRUNCATE|ALTER)\b|^USE /mi', $sql) === 0,
+    'SQL для проду: 198 INSERT … WHERE NOT EXISTS (з 45 словами Глав 1–3, 12 предметами Майстерні, 28 значками і пулами 10 іспитів), без DELETE / UPDATE / DROP / USE');
 
 echo "\n" . ($fails === 0 ? "PASS $total/$total" : "FAIL $fails з $total") . "\n";
 exit($fails === 0 ? 0 : 1);

@@ -53,6 +53,14 @@ function bv_badges_content(): array
         ['key' => 'exam_4', 'title' => 'Іспит: Ратуша', 'description' => 'Складено іспит рівня «Ратуша».', 'param' => null],
         ['key' => 'exam_5', 'title' => 'Іспит: Вокзал', 'description' => 'Складено іспит рівня «Вокзал».', 'param' => null],
         ['key' => 'exam_6', 'title' => 'Іспит: Диспетчерська', 'description' => 'Складено іспит рівня «Диспетчерська».', 'param' => null],
+        // Глава 3 (Етап K): назви з документа «Багвіль: Глава 3 — пропозиція». exam_10 — підсумковий іспит 9010.
+        ['key' => 'level_7', 'title' => 'Пекарський контролер', 'description' => 'Пройдено всі місії рівня «Пекарня».', 'param' => null],
+        ['key' => 'level_8', 'title' => 'Ярмарковий перевіряльник', 'description' => 'Пройдено всі місії рівня «Ярмарок».', 'param' => null],
+        ['key' => 'level_9', 'title' => 'Вартовий Вежі', 'description' => 'Пройдено всі місії рівня «Вежа».', 'param' => null],
+        ['key' => 'exam_7', 'title' => 'Іспит: Пекарня', 'description' => 'Складено іспит рівня «Пекарня».', 'param' => null],
+        ['key' => 'exam_8', 'title' => 'Іспит: Ярмарок', 'description' => 'Складено іспит рівня «Ярмарок».', 'param' => null],
+        ['key' => 'exam_9', 'title' => 'Іспит: Вежа', 'description' => 'Складено іспит рівня «Вежа».', 'param' => null],
+        ['key' => 'exam_10', 'title' => 'Junior Багвіля', 'description' => 'Складено підсумковий іспит Junior.', 'param' => null],
     ];
 }
 

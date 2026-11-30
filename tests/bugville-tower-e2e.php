@@ -145,6 +145,8 @@ try {
     echo "{$n}. Глава 3 пройдена\n";
     $home = bvt_http($jar, $base . '/bugville.php?ch=3')['body'];
     check(str_contains($home, 'bvh-reveal3-h') && str_contains($home, 'Свято Багвіля» випущено'), 'підсумковий екран Глави 3');
+    check(str_contains($home, 'bvh-final-h') && str_contains($home, 'bugville-exam.php?e=10') && str_contains($home, 'лише для акаунтів'),
+        'картка підсумкового іспиту Junior: для гостя — «Про іспит» і умова 16+');
     $h1 = bvt_http($jar, $base . '/bugville.php?ch=1')['body'];
     check(!str_contains($h1, 'bvh-reveal3-h'), 'на Главі 1 екрана Глави 3 немає');
 } catch (Throwable $e) {

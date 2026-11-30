@@ -32,6 +32,8 @@ return [
     'bugville_exam_retry_minutes' => 60,
     'bugville_exam_xp' => 50,
     'bugville_exam_coins' => 30,
+    // Підсумковий іспит Junior (9010, Глава 3): відкривається після всіх 9 іспитів рівнів; завдання порівну з кожної глави.
+    'bugville_final_exam' => ['tasks' => 15, 'pass_percent' => 80, 'retry_minutes' => 1440, 'xp' => 150, 'coins' => 100],
     // Сторінки гри (bugville*.php) для всіх; false — лише для admin (на хостингу, доки місії не наповнені кроком «Контент»).
     'bugville_public' => false,
     // Демо-місія 900001 (зразковий генератор) для локальної перевірки API; на хостингу — false.    'bugville_demo' => false,

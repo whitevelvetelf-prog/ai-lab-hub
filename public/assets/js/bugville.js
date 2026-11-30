@@ -2413,7 +2413,10 @@
             }
             function localTime(utc) {
                 var d = new Date(String(utc).replace(' ', 'T') + 'Z');
-                return isNaN(d) ? utc : d.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+                if (isNaN(d)) { return utc; }
+                var t = d.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+                // Підсумковий іспит — повтор через 24 год: тоді потрібна й дата.
+                return d.toDateString() === new Date().toDateString() ? t : d.toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' }) + ', ' + t;
             }
 
             function intro(s) {

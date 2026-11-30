@@ -294,11 +294,21 @@ $lbBtn = static function (string $act, int $user, string $label, int $report = 0
     </form>
 
 <?php elseif ($view === 'exams'): ?>
-    <?php foreach (bv_world() as $ch): foreach ($ch['levels'] as $lv):
+    <?php
+    // Іспити рівнів відкритих глав і підсумковий іспит Junior (9010: усі місії світу, завдання порівну з кожної глави).
+    $examLevels = [];
+    foreach (bv_world() as $ch) {
+        foreach ($ch['levels'] as $lv) {
+            $examLevels[] = $lv;
+        }
+    }
+    $examLevels[] = bv_exam_level(BV_EXAM_FINAL) + ['missions' => array_values($all)];
+    foreach ($examLevels as $lv):
         $exId = bv_exam_id((int) $lv['id']);
         $data = bv_crm_exam_items($pdo, $exId);
         $pool = $data['pool']; ?>
-        <h2 class="rep__h2">Іспит рівня «<?= $e($lv['title']) ?>» <code>#<?= $exId ?></code></h2>
+        <h2 class="rep__h2"><?= !empty($lv['final']) ? 'Підсумковий іспит «' . $e($lv['title']) . '» (' . bv_exam_tasks_count($exId) . ' завдань, ' . bv_exam_rule($exId, 'pass_percent') . '%, після всіх іспитів рівнів)'
+            : 'Іспит рівня «' . $e($lv['title']) . '»' ?> <code>#<?= $exId ?></code></h2>
         <p class="<?= $pool['ok'] ? 'bvc-ok' : 'bvc-warn' ?>">Пул: <?= (int) $pool['weight'] ?> / потрібно <?= (int) $pool['need'] ?> —
             <?= $pool['ok'] ? 'іспит увімкнено' : 'іспит вимкнено, доки пул замалий (рахуються лише активні завдання з місіями, в які можна грати)' ?>.</p>
         <?php if ($data['rows'] !== []): ?>
@@ -336,7 +346,7 @@ $lbBtn = static function (string $act, int $user, string $label, int $report = 0
             <input type="hidden" name="status" value="active">
             <button class="rep-btn" type="submit">Додати</button>
         </form>
-    <?php endforeach; endforeach; ?>
+    <?php endforeach; ?>
 
 <?php elseif ($view === 'progress'): $ranks = bv_ranks($pdo); $badgesRaw = bv_crm_badges_raw($pdo); ?>
     <h2 class="rep__h2">Звання за XP</h2>
