@@ -51,7 +51,7 @@ function bvt_unlock(string $base, string $jar, PDO $pdo, int $target): int
     // Уже пройдені (кнопка «Ще раз» на сторінці міста) не переграємо — менше запитів, без упору в ліміт частоти.
     // Сторінка міста показує одну главу (?ch=N) — збираємо пройдені з усіх відкритих.
     $done = [];
-    foreach ([$page['body'], bvt_http($jar, $base . '/bugville.php?ch=1')['body'], bvt_http($jar, $base . '/bugville.php?ch=2')['body']] as $html) {
+    foreach ([$page['body'], bvt_http($jar, $base . '/bugville.php?ch=1')['body'], bvt_http($jar, $base . '/bugville.php?ch=2')['body'], bvt_http($jar, $base . '/bugville.php?ch=3')['body']] as $html) {
         preg_match_all('~class="bvh-again" href="bugville-mission\.php\?m=(\d+)"~', $html, $dm);
         $done += array_flip(array_map('intval', $dm[1]));
     }
@@ -174,6 +174,15 @@ function bvt_moves(array $r): array
         $mv[] = ['verdict', ['card' => $r['ok_card']]];
 
         return $mv;
+    }
+    if ($r['type'] === 'spec_scene') {   // «Книга вимог» (Глава 3): правильне правило / варіанти / по значенню з кожної сімʼї
+        $in = match ($r['mode']) {
+            'case' => ['slots' => $r['answer']],
+            'classes' => ['picks' => array_values(array_map(static fn($c) => (int) array_search($c, $r['answer']['classes'], true), array_keys(BV_SPEC_CLASS_LABELS)))],
+            default => ['pick' => $r['answer']['pick']],
+        };
+
+        return [['spec', $in]];
     }
     if ($r['type'] === 'board_scene') {   // «Дошка майстрів» (Глава 2): правильна розкладка з правил варіанта
         return [['board', ['at' => array_values($r['answer'])]]];

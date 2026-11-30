@@ -47,6 +47,22 @@ const BV_WORDS = [
     'status'      => ['стéйтус', 'стан: де зараз звіт'],
     'retest'      => ['рітéст', 'перевірити ще раз після виправлення'],
     'feature'     => ['фíчер', 'так задумано; можливість програми'],
+    // Глава 3 «Ніби справжня робота»
+    'requirement' => ['рікуáйермент', 'вимога: записане правило, як має працювати'],
+    'case'        => ['кейс', 'тест-кейс: передумова, кроки й очікуваний результат'],
+    'negative'    => ['нéґетів', 'негативна перевірка: дані, яким треба відмовити'],
+    'class'       => ['клас', 'сімʼя значень, з якими програма поводиться однаково'],
+    'checklist'   => ['чéкліст', 'короткий список того, що перевірити'],
+    'smoke'       => ['смоук', 'швидка перша перевірка: чи працює головне'],
+    'regression'  => ['ріґрéшн', 'перевірка, чи не зламалося старе після змін'],
+    'run'         => ['ран', 'прогін: виконання перевірок одна за одною'],
+    'explore'     => ['іксплóр', 'вільний пошук поломок без сценарію'],
+    'summary'     => ['сáмері', 'підсумок: що перевірено і що знайдено'],
+    'criteria'    => ['крайтíріа', 'критерії: за чим вирішують, що готово'],
+    'scope'       => ['скоуп', 'межі роботи: що перевіряємо, а що ні'],
+    'coverage'    => ['кáверидж', 'покриття: яку частину вимог перевірено'],
+    'blocker'     => ['блóкер', 'поломка, яка зупиняє роботу чи випуск'],
+    'release'     => ['рілíз', 'випуск нової версії для людей'],
 ];
 
 /**
@@ -77,9 +93,11 @@ function bv_world(bool $reset = false): array
         // Глава 2: «Скринька звітів» (Етап D), «Дошка майстрів» (Етап E), Вокзал — каса, журнали, знімки (Етап F).
         401 => 'report_title', 402 => 'board_steps', 403 => 'report_result', 404 => 'report_issue', 405 => 'report_build',
         501 => 'kiosk_repro', 502 => 'table_env', 503 => 'report_shot', 504 => 'table_log', 505 => 'report_version',
-        601 => 'board_severity', 602 => 'board_priority', 603 => 'board_status', 604 => 'kiosk_retest', 605 => 'report_feature'];
+        601 => 'board_severity', 602 => 'board_priority', 603 => 'board_status', 604 => 'kiosk_retest', 605 => 'report_feature',
+        // Глава 3: «Книга вимог» (spec_scene) і «Дошка майстрів» — Етап H (Рівень 7 «Пекарня»).
+        701 => 'spec_violated', 702 => 'spec_case', 703 => 'board_negative', 704 => 'spec_classes', 705 => 'board_checklist'];
     $sceneType = static fn(string $g): string => match (explode('_', $g, 2)[0]) {
-        'machine' => 'input_machine', 'form' => 'form_scene', 'table' => 'table_scene', 'board' => 'board_scene', 'kiosk' => 'kiosk_scene', default => 'report_scene'};
+        'machine' => 'input_machine', 'form' => 'form_scene', 'table' => 'table_scene', 'board' => 'board_scene', 'kiosk' => 'kiosk_scene', 'spec' => 'spec_scene', default => 'report_scene'};
     $m = static fn(int $id, string $n, string $title, string $word, string $mode) =>
         ['id' => $id, 'n' => $n, 'title' => $title, 'word' => $word, 'mode' => $mode, 'generator' => $gen[$id] ?? null, 'generator_json' => [],
             'scene' => isset($scene[$id]) ? $sceneType($scene[$id]) : null, 'scene_gen' => $scene[$id] ?? null];
@@ -137,7 +155,33 @@ function bv_world(bool $reset = false): array
                     $m(605, '6.5', 'Так задумано?', 'feature', 'generator'),
                 ]],
         ]],
-        ['id' => 3, 'path' => 'Junior', 'title' => 'Ніби справжня робота', 'access' => 'free', 'status' => 'soon', 'levels' => []],
+        // Глава 3 — документ «Багвіль: Глава 3 — пропозиція», затверджено власницею 2026-11-30.
+        ['id' => 3, 'path' => 'Junior', 'title' => 'Ніби справжня робота', 'access' => 'free', 'status' => 'open', 'levels' => [
+            ['id' => 7, 'icon' => 'bakery', 'title' => 'Пекарня', 'intro' => 'Пекарня приймає замовлення тортів за записаними правилами. Перевірте, чи вона їх дотримується, і складіть перевірки, які повторить будь-хто.',
+                'missions' => [
+                    $m(701, '7.1', 'Що обіцяли?', 'requirement', 'generator'),
+                    $m(702, '7.2', 'Тест-кейс', 'case', 'generator'),
+                    $m(703, '7.3', 'Хороші й погані дані', 'negative', 'generator'),
+                    $m(704, '7.4', 'Сімʼї значень', 'class', 'generator'),
+                    $m(705, '7.5', 'Чекліст пекаря', 'checklist', 'generator'),
+                ]],
+            ['id' => 8, 'icon' => 'fair', 'title' => 'Ярмарок', 'intro' => 'День відкриття ярмарку: у приладів нові версії, а часу мало. Вирішіть, що перевірити першим, проженіть перевірки й чесно розкажіть, що вийшло.',
+                'missions' => [
+                    $m(801, '8.1', 'Перший погляд', 'smoke', 'generator'),
+                    $m(802, '8.2', 'Не зламали старе?', 'regression', 'generator'),
+                    $m(803, '8.3', 'Прогін', 'run', 'generator'),
+                    $m(804, '8.4', 'Вільний пошук', 'explore', 'generator'),
+                    $m(805, '8.5', 'Звіт про прогін', 'summary', 'generator'),
+                ]],
+            ['id' => 9, 'icon' => 'tower', 'title' => 'Вежа', 'intro' => 'Місто запускає застосунок «Свято Багвіля»: розклад і квитки. Ви — тестувальник у команді від першої вимоги до рішення про випуск.',
+                'missions' => [
+                    $m(901, '9.1', 'Неясна вимога', 'criteria', 'generator'),
+                    $m(902, '9.2', 'Що перевіряємо', 'scope', 'generator'),
+                    $m(903, '9.3', 'Нічого не забули?', 'coverage', 'generator'),
+                    $m(904, '9.4', 'Стоп-поломка', 'blocker', 'generator'),
+                    $m(905, '9.5', 'Випускати?', 'release', 'generator'),
+                ]],
+        ]],
         ['id' => 4, 'path' => 'Middle', 'title' => 'Планування перевірок', 'access' => 'paid', 'status' => 'soon', 'levels' => []],
         ['id' => 5, 'path' => 'Middle', 'title' => 'Помічники й інструменти', 'access' => 'paid', 'status' => 'soon', 'levels' => []],
         ['id' => 6, 'path' => 'Senior', 'title' => 'Команда й ризики', 'access' => 'paid', 'status' => 'soon', 'levels' => []],
@@ -146,7 +190,7 @@ function bv_world(bool $reset = false): array
     // Назви й описи з бази (міграція № 41, bv_world_texts); без таблиці чи рядка — тексти вище.
     $txt = bv_world_texts();
     $sub = [1 => 'числа й межі', 2 => 'форми й поля', 3 => 'таблиці й дані', 4 => 'з чого складається звіт', 5 => 'повторити й довести',
-        6 => 'що далі зі звітом'];
+        6 => 'що далі зі звітом', 7 => 'вимоги й перевірки', 8 => 'прогін перевірок', 9 => 'мініпроєкт'];
     foreach ($world as &$ch) {
         foreach ($ch['levels'] as &$lv) {
             $t = $txt['level'][$lv['id']] ?? null;

@@ -154,7 +154,7 @@ try {
     $g = $newJar();
     $gp = page($g, $base . '/bugville-exam.php?e=1');
     check($gp['code'] === 200 && str_contains($gp['body'], 'data-exam="9001"'), 'сторінка іспиту 200 (гість)');
-    check(page($g, $base . '/bugville-exam.php?e=9')['code'] === 404, 'невідомий іспит — 404');
+    check(page($g, $base . '/bugville-exam.php?e=99')['code'] === 404, 'невідомий іспит — 404');
     $gc = csrf_of($gp['body']);
     $st = api($base, $g, $gc, ['action' => 'exam_state', 'exam' => EXAM]);
     check($st['code'] === 200 && ($st['json']['enabled'] ?? false) === true && ($st['json']['guest'] ?? false) === true, 'exam_state для гостя');

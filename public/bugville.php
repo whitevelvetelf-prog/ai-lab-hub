@@ -171,7 +171,10 @@ if ($nextMs === null) {
         . 'Допоможи мені <em>знайти поломки</em>, і я розповім, як вони називаються.';
     $go = ['text' => 'Почати: ' . $nextMs['level_title'], 'href' => 'bugville-mission.php?m=' . (int) $nextId];
 } elseif ((int) $nextMs['chapter'] > 1 && ($wp['levels'][(int) $nextMs['level']]['done'] ?? 0) === 0 && (int) $nextMs['level'] === (int) $chapter['levels'][0]['id']) {
-    $sayHtml = 'Чудово' . $hi . '! Поломки ви вже знаходите. Тепер навчимося <em>розповідати про них</em> так, щоб майстри одразу все зрозуміли. '
+    $sayHtml = ((int) $nextMs['chapter'] === 3
+        ? 'Чудово' . $hi . '! Ви вже знаходите поломки й пишете звіти. Тепер <em>ніби справжня робота</em>: перевіряти за вимогами, '
+            . 'складати перевірки й вирішувати, чи можна випускати. '
+        : 'Чудово' . $hi . '! Поломки ви вже знаходите. Тепер навчимося <em>розповідати про них</em> так, щоб майстри одразу все зрозуміли. ')
         . 'Глава ' . (int) $nextMs['chapter'] . ' починається в будинку «' . bv_h($nextMs['level_title']) . '».';
     $go = ['text' => 'Почати: ' . $nextMs['level_title'], 'href' => 'bugville-mission.php?m=' . (int) $nextId];
 } else {
@@ -213,6 +216,33 @@ function bvh_building_svg(string $icon): string
             . '<g><rect x="46" y="96" width="18" height="12" fill="#ff9f43"/><rect x="68" y="96" width="18" height="12" fill="#9be15d"/><rect x="90" y="96" width="18" height="12" fill="#7fb3ff"/>'
             . '<rect x="46" y="114" width="18" height="12" fill="#ffd23f"/><rect x="90" y="114" width="18" height="12" fill="#ff6b5b"/></g>'
             . '<rect x="132" y="116" width="34" height="60" rx="4" fill="#2c3a85"/><rect x="132" y="88" width="34" height="20" rx="3" fill="#b4bdf0" stroke="#2c3a85" stroke-width="2"/>'
+            . '<path d="M16 176h178" stroke="#1b2a6e" stroke-width="4"/></svg>',
+        // Глава 3: Пекарня (вітрина з тортом і кренделем), Ярмарок (смугастий намет із прапорцями), Вежа (годинник і табло застосунку).
+        'bakery' => '<svg viewBox="0 0 210 190" aria-hidden="true" focusable="false"><rect x="26" y="64" width="158" height="112" fill="#fff1dc" stroke="#7a4a1e" stroke-width="4"/>'
+            . '<path d="M18 66h174l-12-28H30z" fill="#e4572e" stroke="#7a4a1e" stroke-width="4" stroke-linejoin="round"/>'
+            . '<g fill="#fff1dc"><rect x="44" y="40" width="16" height="22"/><rect x="80" y="40" width="16" height="22"/><rect x="116" y="40" width="16" height="22"/><rect x="152" y="40" width="16" height="22"/></g>'
+            . '<rect x="38" y="82" width="86" height="58" rx="4" fill="#bfe3ff" stroke="#7a4a1e" stroke-width="3"/>'
+            . '<rect x="56" y="112" width="50" height="20" rx="4" fill="#ff9fb2" stroke="#7a4a1e" stroke-width="2"/><rect x="62" y="98" width="38" height="16" rx="4" fill="#ffd8e0" stroke="#7a4a1e" stroke-width="2"/>'
+            . '<circle cx="81" cy="94" r="4" fill="#e4572e"/><rect x="138" y="104" width="32" height="72" rx="4" fill="#7a4a1e"/>'
+            . '<path d="M140 92c-8-14 10-20 14-8 4-12 22-6 14 8-4 6-24 6-28 0z" fill="#d9a44c" stroke="#7a4a1e" stroke-width="3"/>'
+            . '<path d="M20 176h170" stroke="#1b2a6e" stroke-width="4"/></svg>',
+        'fair' => '<svg viewBox="0 0 210 190" aria-hidden="true" focusable="false"><path d="M105 10L22 78h166z" fill="#ffd23f" stroke="#8a3524" stroke-width="4" stroke-linejoin="round"/>'
+            . '<path d="M105 10L50 78h22zM105 10l11 68h22z" fill="#e4572e"/><path d="M105 10L22 78h166z" fill="none" stroke="#8a3524" stroke-width="4" stroke-linejoin="round"/>'
+            . '<path d="M105 10V0" stroke="#8a3524" stroke-width="4"/><path d="M105 0l18 6-18 6z" fill="#2dd4a7"/>'
+            . '<rect x="34" y="78" width="142" height="98" fill="#fff8e6" stroke="#8a3524" stroke-width="4"/>'
+            . '<path d="M34 78q18 20 36 0q18 20 35 0q18 20 36 0q17 20 35 0" fill="#e4572e" stroke="#8a3524" stroke-width="3"/>'
+            . '<rect x="52" y="116" width="106" height="26" rx="4" fill="#9be15d" stroke="#3d6b1f" stroke-width="3"/>'
+            . '<g fill="#ff9f43"><circle cx="70" cy="112" r="7"/><circle cx="92" cy="112" r="7"/></g><g fill="#7fb3ff"><circle cx="120" cy="112" r="7"/><circle cx="142" cy="112" r="7"/></g>'
+            . '<path d="M8 92l26-8M176 84l26 8" stroke="#8a3524" stroke-width="2"/><g fill="#2dd4a7"><path d="M12 92l6 10 6-12z"/><path d="M186 88l6 12 6-10z"/></g>'
+            . '<path d="M20 176h170" stroke="#1b2a6e" stroke-width="4"/></svg>',
+        'tower' => '<svg viewBox="0 0 210 190" aria-hidden="true" focusable="false"><path d="M105 4L68 46h74z" fill="#5b6fd6" stroke="#2c3a85" stroke-width="4" stroke-linejoin="round"/>'
+            . '<rect x="72" y="46" width="66" height="130" fill="#e8ecff" stroke="#2c3a85" stroke-width="4"/>'
+            . '<circle cx="105" cy="76" r="20" fill="#fffbe0" stroke="#2c3a85" stroke-width="4"/><path d="M105 76V62M105 76l10 6" stroke="#3a2a00" stroke-width="4" stroke-linecap="round"/>'
+            . '<rect x="82" y="108" width="46" height="30" rx="5" fill="#0f1a3d" stroke="#2c3a85" stroke-width="3"/>'
+            . '<g fill="#ffd23f"><rect x="88" y="114" width="20" height="4"/><rect x="88" y="122" width="30" height="4"/><rect x="88" y="130" width="14" height="4"/></g>'
+            . '<rect x="94" y="146" width="22" height="30" rx="11" fill="#2c3a85"/><rect x="26" y="120" width="46" height="56" fill="#f3e6c8" stroke="#6b4a12" stroke-width="4"/>'
+            . '<rect x="138" y="120" width="46" height="56" fill="#f3e6c8" stroke="#6b4a12" stroke-width="4"/>'
+            . '<g fill="#7fb3ff" stroke="#6b4a12" stroke-width="2"><rect x="38" y="134" width="20" height="18"/><rect x="152" y="134" width="20" height="18"/></g>'
             . '<path d="M16 176h178" stroke="#1b2a6e" stroke-width="4"/></svg>',
         default => '<svg viewBox="0 0 210 190" aria-hidden="true" focusable="false"><path d="M12 60L105 12l93 48z" fill="#5b6fd6" stroke="#2c3a85" stroke-width="4" stroke-linejoin="round"/>'
             . '<rect x="24" y="60" width="162" height="116" fill="#e8ecff" stroke="#2c3a85" stroke-width="4"/>'

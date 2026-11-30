@@ -1009,3 +1009,23 @@ body.bv-home .bv-foot a { color: var(--lemon); }
 @media (prefers-reduced-motion: reduce) {
     .bvl-table tbody tr.is-top { animation: none !important; }
 }
+
+/* ---------- Сцена «Книга вимог» (spec_scene, Глава 3): книга правил і робота поруч; кнопки від 44 px, 390 px без прокрутки ---------- */
+.bvs-book__rules { margin: 6px 0 0; padding-left: 22px; display: grid; gap: 6px; font-size: .9rem; font-weight: 700; overflow-wrap: anywhere; }
+.bvs-book__rules li.is-focus > span { background: #ffd23f; color: #0d1a38; border-radius: 6px; padding: 2px 6px; }
+.bvs-book__rules .bvs-line { background: #fffbe0; color: #2a2300; }
+.bvs-book__rules .bvs-line:hover { background: #f4ecc4; }
+.bvs-book__rules .bvs-line.is-wrong[aria-pressed="true"] { border-color: #b3261e; background: #fff4f2; }
+.bvs-book__tag { display: block; margin-top: 2px; color: #ffd23f; font-size: .75rem; letter-spacing: .04em; }
+.bvs-spec__title { margin: 4px 0 8px; font-weight: 700; overflow-wrap: anywhere; }
+.bvs-spec__result { color: #1d7a4b; font-weight: 800; }
+.bvs-spec .bvs-cards { margin-bottom: 8px; }
+.bvs-vals { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.bvs-val { min-width: 56px; min-height: 44px; padding: 6px 12px; border-radius: 10px; border: 2px solid #c9c2a0; background: #fffbe0; color: #2a2300;
+    font: inherit; font-weight: 800; font-size: 1rem; cursor: pointer; }
+.bvs-val:hover { background: #f4ecc4; }
+.bvs-val[aria-pressed="true"] { border-color: #2116ad; background: #eceafd; box-shadow: 0 0 0 2px #2116ad; }
+.bvs-val.is-wrong { border-color: #b3261e; background: #fff4f2; }
+.bvs-val:focus-visible, .bvs-book__rules .bvs-line:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+.bvs-spec__count { margin: 0 0 6px; font-size: .85rem; font-weight: 700; color: #5a5230; }
+.bvs-spec.is-done { border-top-color: #1d7a4b; }

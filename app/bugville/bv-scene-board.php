@@ -20,6 +20,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/bv-config.php';
 require_once __DIR__ . '/bv-content.php';
 require_once __DIR__ . '/bv-scene-report.php';
+require_once __DIR__ . '/bv-scene-spec.php';
 
 const BV_BOARD_EXTRA = [
     ['Полити квіти', 'поливає квіти біля входу'],
@@ -88,7 +89,7 @@ const BV_BOARD_PRIORITY_WHY = [
 function bv_board_generators(): array
 {
     return ['board_steps' => 'bv_board_gen_steps', 'board_severity' => 'bv_board_gen_severity', 'board_priority' => 'bv_board_gen_priority',
-        'board_status' => 'bv_board_gen_status'];
+        'board_status' => 'bv_board_gen_status', 'board_negative' => 'bv_board_gen_negative', 'board_checklist' => 'bv_board_gen_checklist'];
 }
 
 function bv_board_max_wrong(): int
@@ -109,6 +110,7 @@ function bv_board_rules(string $kind, string $mode, string $placeTitle, array $p
     return ['type' => 'board_scene', 'kind' => $kind, 'mode' => $mode, 'place_title' => $placeTitle, 'places' => $places, 'cards' => $cards,
         'answer' => $answer, 'start' => $extra['start'] ?? array_fill(0, count($cards), null), 'story' => $extra['story'] ?? null,
         'facts' => $extra['facts'] ?? [], 'rules_text' => $extra['rules_text'] ?? [], 'kinds' => $extra['kinds'] ?? [],
+        'wrong_hint' => $extra['wrong_hint'] ?? 'Перечитайте правила серйозності.', 'swap_pairs' => $extra['swap_pairs'] ?? [],
         'bugs' => [$def['id']], 'bug_defs' => [$def], 'hints' => $hints, 'intro' => $intro];
 }
 
@@ -357,6 +359,86 @@ function bv_board_gen_status(BvRng $rng, int $missionId): array
         ['start' => array_column($rows, 3), 'kinds' => array_column($rows, 2), 'rules_text' => $rulesText]);
 }
 
+// ---------- Глава 3: 7.3 «Хороші й погані дані» (negative) і 7.5 «Чекліст пекаря» (checklist) ---------------------
+
+/** 7.3: картки-перевірки бланка пекарні — у «Має прийняти» чи «Має відмовити» за правилами з книги вимог. */
+function bv_board_gen_negative(BvRng $rng, int $missionId): array
+{
+    $p = bv_spec_bakery($rng);
+    $dw = static fn(int $d) => bv_pl($d, 'день', 'дні', 'днів');
+    $yes = [['Торт на ' . $p['max'] . ' кг', 'weight'], ['Торт на ' . $p['min'] . ' кг', 'weight'], ['Торт на ' . intdiv($p['min'] + $p['max'], 2) . ' кг', 'weight'],
+        ['Напис із ' . $p['len'] . ' знаків', 'text'], ['Напис із ' . ($p['len'] - 5) . ' знаків', 'text'],
+        ['Замовлення за ' . $dw($p['days']) . ' до свята', 'days'], ['Замовлення за ' . $dw($p['days'] + 4) . ' до свята', 'days'],
+        ['Начинка «' . $p['fill'][0] . '»', 'filling']];
+    $no = [['Торт на ' . ($p['max'] + 1) . ' кг', 'weight'], ['Торт на 0 кг', 'weight'], ['Торт на −2 кг', 'weight'],
+        ['Напис із ' . ($p['len'] + 1) . ' знаків', 'text'], ['Напис із ' . ($p['len'] + 9) . ' знаків', 'text'],
+        ['Замовлення за ' . $dw($p['days'] - 1) . ' до свята', 'days'], ['Замовлення сьогодні на сьогодні', 'days'],
+        ['Начинка «' . $p['other_fill'] . '»', 'filling']];
+    $nYes = $rng->int(2, 4);
+    $rows = [];
+    foreach (array_slice($rng->shuffle($yes), 0, $nYes) as [$t]) {
+        $rows[] = [bv_board_card($t), 'yes', 'positive'];
+    }
+    foreach (array_slice($rng->shuffle($no), 0, 6 - $nYes) as [$t]) {
+        $rows[] = [bv_board_card($t), 'no', 'negative'];
+    }
+    [$cards, $answer, $kinds] = bv_board_shuffle($rng, $rows);
+    $rulesText = [$p['rules']['weight'], $p['rules']['text'], $p['rules']['days'], $p['rules']['filling']];
+    $places = [bv_bp('yes', 'Має прийняти', 0, 'позитивна перевірка: дані за правилами'),
+        bv_bp('no', 'Має відмовити', 0, 'негативна перевірка: дані порушують правило')];
+    $def = ['id' => 'negative',
+        'show' => ['title' => 'Перевірки розкладено', 'inp' => '6 карток із даними', 'got' => bv_pl($nYes, 'картка', 'картки', 'карток') . ' — «прийняти», '
+            . bv_pl(6 - $nYes, 'картка', 'картки', 'карток') . ' — «відмовити»',
+            'exp' => 'Бланк перевірено і з правильними, і з неправильними даними.', 'labels' => ['Було', 'Стало', 'Чому так краще'],
+            'say' => 'Бланк має не лише приймати правильне, а й відмовляти неправильному. Перевірка з поганими даними — це negative test.']];
+
+    return bv_board_rules('negative', 'columns', 'Пекарня «Рум\'яна скоринка»', $places, $cards, $answer, $def,
+        ['Для кожної картки знайдіть її правило на синій картці: вага, напис, дні чи начинка.', 'Межа входить у дозволене: «до 5 кг» означає, що 5 кг — можна.'],
+        'Майстер склав перевірки для бланка замовлень. Розкладіть картки: що бланк <b>має прийняти</b>, а чому — <b>відмовити</b>. Правила — на синій картці.',
+        ['rules_text' => $rulesText, 'kinds' => $kinds, 'wrong_hint' => 'Звірте кожну з правилами на синій картці: межа входить у дозволене.']);
+}
+
+/** 7.5: чекліст для бланка замовлення — конкретні перевірки по одному разу; повтор, «смак» і «усе працює» — убік. */
+function bv_board_gen_checklist(BvRng $rng, int $missionId): array
+{
+    $p = bv_spec_bakery($rng);
+    $late = bv_pl($p['days'] - 1, 'день', 'дні', 'днів');
+    $good = [
+        'over' => ['Торт на ' . ($p['max'] + 1) . ' кг не приймається', 'Ще раз: замовити ' . ($p['max'] + 1) . ' кг не вдається'],
+        'min'  => ['Торт на ' . $p['min'] . ' кг приймається', 'Перевірити, що ' . $p['min'] . ' кг теж можна замовити'],
+        'text' => ['Напис із ' . ($p['len'] + 1) . ' знаків не приймається', 'Задовгий напис (' . ($p['len'] + 1) . ' знаків) бланк зупиняє'],
+        'days' => ["Замовлення за {$late} до свята не приймається", "Запізніле замовлення (за {$late}) бланк зупиняє"],
+        'free' => ["Від {$p['free']} грн доставка — 0 грн", "Рівно {$p['free']} грн — і доставка безкоштовна"],
+        'tel'  => ['Порожнє поле «Телефон» не приймається', 'Бланк без телефону не надсилається'],
+    ];
+    $pick = array_slice($rng->shuffle(array_keys($good)), 0, 4);
+    $rows = [];
+    foreach ($pick as $k) {
+        $rows[] = [bv_board_card($good[$k][0]), 'in', 'ok'];
+    }
+    $dupOf = $rng->pick($pick);
+    $rows[] = [bv_board_card($good[$dupOf][1]), 'aside', 'dup'];
+    $noise = $rng->shuffle([['Торт смачний', 'taste'], ['Вітрина пекарні чиста', 'noise'], ['Перевірити, що все працює', 'vague'], ['Пекар усміхається', 'noise']]);
+    foreach (array_slice($noise, 0, 2) as [$t, $kind]) {
+        $rows[] = [bv_board_card($t), 'aside', $kind];
+    }
+    [$cards, $answer, $kinds] = bv_board_shuffle($rng, $rows);
+    $texts = array_column($cards, 'text');
+    // Повтор і його «оригінал» кажуть те саме: у чеклісті може лишитися будь-який із двох.
+    $pair = [(int) array_search($good[$dupOf][0], $texts, true), (int) array_search($good[$dupOf][1], $texts, true)];
+    $places = [bv_bp('in', 'Чекліст бланка', 0, 'конкретні перевірки, кожна один раз'), bv_bp('aside', 'Не потрібно', 0, 'повтори й те, що бланк не перевіряє')];
+    $def = ['id' => 'checklist',
+        'show' => ['title' => 'Чекліст готовий', 'inp' => '7 карток', 'got' => implode('; ', array_map(static fn($k) => $good[$k][0], $pick)),
+            'exp' => 'Кожен пункт можна позначити «так» чи «ні», і нічого не повторюється.', 'labels' => ['Було', 'У чеклісті', 'Чому так краще'],
+            'say' => 'Короткий список того, що перевірити, без повторів і загальних слів, — це checklist.']];
+
+    return bv_board_rules('checklist', 'columns', 'Пекарня «Рум\'яна скоринка»', $places, $cards, $answer, $def,
+        ['Пункт чекліста — одна конкретна перевірка бланка. «Усе працює» — не перевірка.', 'Дві картки кажуть те саме іншими словами — одну з них відкладіть.'],
+        'Пекар просить чекліст для бланка замовлення торта. Покладіть у <b>чекліст</b> лише конкретні перевірки бланка, кожну один раз. Решту — у «Не потрібно».',
+        ['rules_text' => array_values($p['rules']), 'kinds' => $kinds, 'wrong_hint' => 'У чеклісті — лише конкретні перевірки бланка, без повторів.',
+            'swap_pairs' => [$pair]]);
+}
+
 // ---------- Публічний вигляд, ввід, дія ------------------------------------------------------------------------
 
 /** Що бачить браузер: картки, місця, правила, початкова розкладка — без правильної розкладки й видів карток. */
@@ -431,6 +513,11 @@ function bv_scene_board_act(array $r, array $state, string $op, array $at): arra
     }
     $n = count($r['cards']);
     $answer = $r['answer'];
+    foreach ((array) ($r['swap_pairs'] ?? []) as [$i, $j]) {   // дві картки про те саме — рівноцінні місцями
+        if (($at[$i] ?? null) === $answer[$j] && ($at[$j] ?? null) === $answer[$i]) {
+            [$answer[$i], $answer[$j]] = [$answer[$j], $answer[$i]];
+        }
+    }
     $title = static fn(int $k): string => '«' . $r['cards'][$k]['text'] . '»';
     if ($r['mode'] === 'pick') {
         $chosen = array_keys($at, 'first', true);
@@ -464,7 +551,7 @@ function bv_scene_board_act(array $r, array $state, string $op, array $at): arra
             }
             $text = implode(' ', array_unique($parts));
         } elseif ($wrong !== [] && $r['mode'] === 'columns') {
-            $text = 'Не в тому стовпці: ' . implode(', ', array_map($title, $wrong)) . '. Перечитайте правила серйозності.';
+            $text = 'Не в тому стовпці: ' . implode(', ', array_map($title, $wrong)) . '. ' . ($r['wrong_hint'] ?? 'Перечитайте правила серйозності.');
         } elseif ($wrong !== []) {   // status
             $moved = array_keys($r['kinds'], 'moved', true)[0] ?? -1;
             $ok = array_values(array_filter($wrong, static fn($k) => $k !== $moved));

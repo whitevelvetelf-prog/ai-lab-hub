@@ -46,6 +46,22 @@ const BV_WORD_EXAMPLES = [
     'status'      => ['The status is «Fixed».', 'Стан — «Виправлено».'],
     'retest'      => ['Please retest the fix.', 'Будь ласка, перевір виправлення ще раз.'],
     'feature'     => ['It is not a bug, it is a feature.', 'Це не поломка, так задумано.'],
+    // Глава 3 «Ніби справжня робота»
+    'requirement' => ['Check the order against the requirement.', 'Перевір замовлення за вимогою.'],
+    'case'        => ['Anyone can repeat this test case.', 'Цей тест-кейс повторить будь-хто.'],
+    'negative'    => ['A negative test uses bad data.', 'Негативна перевірка бере погані дані.'],
+    'class'       => ['One value from each class is enough.', 'Досить одного значення з кожної сімʼї.'],
+    'checklist'   => ['Tick every item on the checklist.', 'Познач кожен пункт чекліста.'],
+    'smoke'       => ['Start with a quick smoke test.', 'Почни зі швидкої першої перевірки.'],
+    'regression'  => ['Run a regression test after the change.', 'Після зміни перевір, чи не зламалося старе.'],
+    'run'         => ['The test run took ten minutes.', 'Прогін тривав десять хвилин.'],
+    'explore'     => ['Explore the app and look for bugs.', 'Досліди застосунок і пошукай поломки.'],
+    'summary'     => ['The summary says three tests failed.', 'Підсумок каже: три перевірки не пройшли.'],
+    'criteria'    => ['The criteria tell us when it is done.', 'Критерії кажуть, коли готово.'],
+    'scope'       => ['Payments are out of scope today.', 'Оплата сьогодні поза межами перевірки.'],
+    'coverage'    => ['Every requirement has coverage.', 'Кожну вимогу перевірено.'],
+    'blocker'     => ['This bug is a blocker.', 'Ця поломка зупиняє випуск.'],
+    'release'     => ['The release is on Friday.', 'Випуск — у пʼятницю.'],
 ];
 
 /** Слова Етапу 1 для сиду й запасного показу. @return list<array> */

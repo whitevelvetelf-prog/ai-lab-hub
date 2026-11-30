@@ -101,7 +101,7 @@ try {
     }
     echo "{$n}. Що далі\n";
     $home = bvt_http($jar, $base . '/bugville.php?ch=2')['body'];
-    check(str_contains($home, 'Усі відкриті місії пройдено'), 'Главу 2 пройдено: майстер каже, що відкриті місії пройдено');
+    check(str_contains(bvt_http($jar, $base . '/bugville.php')['body'], 'bugville-mission.php?m=701'), 'Главу 2 пройдено: далі — 7.1 у Главі 3');
 } catch (Throwable $e) {
     check(false, 'виняток: ' . $e->getMessage());
 } finally {

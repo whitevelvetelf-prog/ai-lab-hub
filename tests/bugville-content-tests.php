@@ -146,14 +146,15 @@ foreach ([9001, 9002, 9003] as $ex) {
 $warn = array_filter(bv_crm_missions($pdo), static fn($r) => $r['warnings'] !== [] && $r['mission']['chapter'] === 1);
 check($warn === [], 'CRM: жодного попередження в Главі 1' . ($warn ? ' (' . implode(', ', array_map(static fn($r) => $r['mission']['n'], $warn)) . ')' : ''));
 $bld = array_filter(bv_crm_missions($pdo), static fn($r) => !empty($r['building']));
-check(array_map(static fn($r) => $r['mission']['id'], array_values($bld)) === array_keys(array_filter($ch2, static fn($m) => $m['scene_gen'] === null)),
-    'CRM: місії Глави 2 без сцени — «будується», а не попередження (' . count($bld) . ')');
+$later = array_filter($worldAll, static fn($m) => $m['chapter'] > 1);
+check(array_map(static fn($r) => $r['mission']['id'], array_values($bld)) === array_keys(array_filter($later, static fn($m) => $m['scene_gen'] === null)),
+    'CRM: місії Глав 2–3 без сцени — «будується», а не попередження (' . count($bld) . ')');
 $out = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/../tools/bugville-seed.php') . ' 2>&1');
 check(str_contains($out, 'варіантів пулу 0, завдань іспитів 0'), 'сид ідемпотентний: повторний запуск нічого не додає');
 $sql = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/../tools/bugville-seed.php') . ' --sql 2>&1');
 $sql = (string) preg_replace('/^--.*$/m', '', $sql);   // коментарі заголовка не рахуються
-check(substr_count($sql, 'INSERT INTO') === 116 && preg_match('/\b(DELETE|UPDATE|DROP|TRUNCATE|ALTER)\b|^USE /mi', $sql) === 0,
-    'SQL для проду: 116 INSERT … WHERE NOT EXISTS (з 30 словами Глав 1–2, 12 предметами Майстерні, 21 значком і пулами 6 іспитів), без DELETE / UPDATE / DROP / USE');
+check(substr_count($sql, 'INSERT INTO') === 131 && preg_match('/\b(DELETE|UPDATE|DROP|TRUNCATE|ALTER)\b|^USE /mi', $sql) === 0,
+    'SQL для проду: 131 INSERT … WHERE NOT EXISTS (з 45 словами Глав 1–3, 12 предметами Майстерні, 21 значком і пулами 6 іспитів), без DELETE / UPDATE / DROP / USE');
 
 echo "\n" . ($fails === 0 ? "PASS $total/$total" : "FAIL $fails з $total") . "\n";
 exit($fails === 0 ? 0 : 1);

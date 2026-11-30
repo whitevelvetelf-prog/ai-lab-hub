@@ -170,7 +170,7 @@ bv_register_world_missions();
 $all = bv_world_missions();
 check(isset($all[401], $all[405], $all[605]) && $all[401]['chapter'] === 2 && $all[401]['level'] === 4, 'місії 401…605 у Главі 2, Рівні 4–6');
 check($all[401]['scene'] === 'report_scene' && $all[402]['scene'] === 'board_scene', '401 — «Скринька», 402 — «Дошка майстрів» (Етап E)');
-check(array_diff(array_column($all, 'word'), array_keys(BV_WORDS)) === [] && count(array_unique(array_column($all, 'word'))) === 30, '30 різних чарівних слів, у кожного вимова');
+check(array_diff(array_column($all, 'word'), array_keys(BV_WORDS)) === [] && count(array_unique(array_column($all, 'word'))) === 45, '45 різних чарівних слів (Глави 1–3), у кожного вимова');
 $ch1 = array_filter($all, static fn($m) => $m['chapter'] === 1);
 $wp = bv_world_progress([]);
 check(($wp['levels'][4]['open'] ?? true) === false && $wp['next'] === 101, 'новий гравець: Рівень 4 закрито, наступна 101');

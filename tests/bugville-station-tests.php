@@ -207,7 +207,7 @@ $ch1 = array_keys(array_filter($all, static fn($m) => $m['chapter'] === 1));
 $wp = bv_world_progress(array_fill_keys(array_merge($ch1, [401, 402, 403, 404, 405]), 3));
 check($wp['next'] === 501 && $wp['levels'][5]['open'] === true && $wp['levels'][6]['open'] === false, 'після 4.5 наступна 5.1: Рівень 5 відкрито, 6 — ні');
 check(bv_world_next_playable(405) === 501 && bv_world_next_playable(505) === 601 && bv_world_next_playable(603) === 604
-    && bv_world_next_playable(605) === null, '«Наступна місія»: 4.5 → 5.1, 5.5 → 6.1, 6.3 → 6.4, після 6.5 — немає');
+    && bv_world_next_playable(605) === 701, '«Наступна місія»: 4.5 → 5.1, 5.5 → 6.1, 6.3 → 6.4, після 6.5 — 7.1 (Глава 3)');
 
 echo "\nПеревірок: {$total}, збоїв: {$fails}\n";
 exit($fails === 0 ? 0 : 1);

@@ -16,7 +16,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/bv-player.php';
 require_once __DIR__ . '/bv-daily.php';
 
-const BV_SCENE_OPS = ['buy', 'claim', 'refill', 'submit', 'check', 'report', 'fix', 'split', 'build', 'board', 'shot', 'kiosk', 'verdict'];
+const BV_SCENE_OPS = ['buy', 'claim', 'refill', 'submit', 'check', 'report', 'fix', 'split', 'build', 'board', 'shot', 'kiosk', 'verdict', 'spec'];
 
 /** Ліміт дій у сцені: гравець / сесія і IP (окремо від лімітів перевірок — дій у сцені набагато більше). */
 function bv_scene_rate_ok(PDO $pdo, array $ctx): bool
@@ -144,6 +144,12 @@ function bv_scene_act(PDO $pdo, string $token, string $op, mixed $input, array $
             return ['ok' => false, 'error' => 'too_long'];
         }
         [$react, $state] = bv_scene_kiosk_act($rules, $state, $op, $in);
+    } elseif ($rules['type'] === 'spec_scene') {
+        $in = bv_spec_clean($rules, $op, is_array($input) ? $input : null);
+        if ($in === null) {
+            return ['ok' => false, 'error' => 'too_long'];
+        }
+        [$react, $state] = bv_scene_spec_act($rules, $state, $op, $in);
     } elseif ($clean === null) {
         return ['ok' => false, 'error' => 'too_long'];
     } else {
@@ -170,6 +176,19 @@ function bv_scene_explain(array $sum, string $type = 'input_machine', array $rul
             . ($sum['useless'] > 0 ? " Висновків, з якими майстер не погодився: {$sum['useless']}." : ' З першого разу!')
             . ($kind === 'repro' ? ' Поломку, яка буває не завжди, спершу відтворюють самі й записують умову: коли саме вона трапляється.'
                 : ' Після виправлення перевіряють і те, що лагодили, і сусідні шляхи: інші числа, інші кнопки.');
+    }
+    if ($type === 'spec_scene') {
+        return ($sum['missing'] > 0 ? 'Роботу ще не прийнято.' : 'Майстер прийняв роботу!')
+            . ($sum['useless'] > 0 ? " Спроб, які майстер не прийняв: {$sum['useless']}." : ' З першого разу!')
+            . (['requirement' => ' Перевіряємо за записаними правилами: кожне число й слово замовлення — з правилом із книги.',
+                'case' => ' Тест-кейс — це передумова, точні кроки й конкретний очікуваний результат: його повторить будь-хто.',
+                'class' => ' Зі сімʼї значень досить одного; а межі сімей — найменше й найбільше — перевіряють окремо.'][$kind] ?? '');
+    }
+    if ($type === 'board_scene' && in_array($kind, ['negative', 'checklist'], true)) {
+        return ($sum['missing'] > 0 ? 'Дошку ще не розкладено.' : 'Дошку розкладено!')
+            . ($sum['useless'] > 0 ? " Спроб, які майстер не прийняв: {$sum['useless']}." : ' З першого разу!')
+            . ($kind === 'negative' ? ' Перевіряємо і те, що бланк має прийняти, і те, чому має відмовити.'
+                : ' Чекліст — конкретні перевірки, кожна один раз, без загальних слів.');
     }
     if ($type === 'table_scene' && in_array($kind, ['env', 'log'], true)) {
         return ($sum['missing'] > 0 ? 'Поломку в журналі ще не знайдено.' : 'Журнал прочитано, поломку знайдено!')
