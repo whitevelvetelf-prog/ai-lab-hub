@@ -16,7 +16,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/bv-player.php';
 require_once __DIR__ . '/bv-daily.php';
 
-const BV_SCENE_OPS = ['buy', 'claim', 'refill', 'submit', 'check', 'report', 'fix', 'split', 'build', 'board', 'shot', 'kiosk', 'verdict', 'spec'];
+const BV_SCENE_OPS = ['buy', 'claim', 'refill', 'submit', 'check', 'report', 'fix', 'split', 'build', 'board', 'shot', 'kiosk', 'verdict', 'spec', 'run', 'mark', 'flag'];
 
 /** Ліміт дій у сцені: гравець / сесія і IP (окремо від лімітів перевірок — дій у сцені набагато більше). */
 function bv_scene_rate_ok(PDO $pdo, array $ctx): bool
@@ -150,6 +150,12 @@ function bv_scene_act(PDO $pdo, string $token, string $op, mixed $input, array $
             return ['ok' => false, 'error' => 'too_long'];
         }
         [$react, $state] = bv_scene_spec_act($rules, $state, $op, $in);
+    } elseif ($rules['type'] === 'run_scene') {
+        $in = bv_run_clean($rules, $op, is_array($input) ? $input : null);
+        if ($in === null) {
+            return ['ok' => false, 'error' => 'too_long'];
+        }
+        [$react, $state] = bv_scene_run_act($rules, $state, $op, $in);
     } elseif ($clean === null) {
         return ['ok' => false, 'error' => 'too_long'];
     } else {
@@ -184,6 +190,20 @@ function bv_scene_explain(array $sum, string $type = 'input_machine', array $rul
                 'case' => ' Тест-кейс — це передумова, точні кроки й конкретний очікуваний результат: його повторить будь-хто.',
                 'class' => ' Зі сімʼї значень досить одного; а межі сімей — найменше й найбільше — перевіряють окремо.'][$kind] ?? '');
     }
+    if ($type === 'run_scene') {
+        return $kind === 'explore'
+            ? "Знайдено поломок: {$sum['found']} з {$sum['total']}." . ($sum['useless'] > 0 ? " Разів, коли каса працювала правильно, а ви сказали «поломка»: {$sum['useless']}." : '')
+                . ' Без сценарію допомагає план у голові: різні види квитків, нуль, межа і крок за нею, велика покупка.'
+            : ($sum['missing'] > 0 ? 'Прогін ще не прийнято.' : 'Майстер прийняв прогін!')
+                . ($sum['useless'] > 0 ? " Спроб, які майстер не прийняв: {$sum['useless']}." : ' З першого разу!')
+                . ' Позначку ставлять лише після кроків: «пройшла», «не пройшла» або «заблокована», якщо кроки не вдалося виконати.';
+    }
+    if ($type === 'board_scene' && in_array($kind, ['smoke', 'regression'], true)) {
+        return ($sum['missing'] > 0 ? 'Дошку ще не розкладено.' : 'Дошку розкладено!')
+            . ($sum['useless'] > 0 ? " Спроб, які майстер не прийняв: {$sum['useless']}." : ' З першого разу!')
+            . ($kind === 'smoke' ? ' Спершу — головне: якщо воно не працює, решту перевіряти марно.'
+                : ' Після змін ще раз перевіряють усе, чого зміна могла торкнутися.');
+    }
     if ($type === 'board_scene' && in_array($kind, ['negative', 'checklist'], true)) {
         return ($sum['missing'] > 0 ? 'Дошку ще не розкладено.' : 'Дошку розкладено!')
             . ($sum['useless'] > 0 ? " Спроб, які майстер не прийняв: {$sum['useless']}." : ' З першого разу!')
@@ -196,12 +216,13 @@ function bv_scene_explain(array $sum, string $type = 'input_machine', array $rul
             . ($kind === 'env' ? ' У звіті пишемо, де саме буває поломка: каса, екран, час — те, що спільне для всіх випадків.'
                 : ' Журнал подій зберігає порядок: у ньому видно те, що сталося за мить і чого ніхто не помітив.');
     }
-    if ($type === 'report_scene' && in_array($kind, ['shot', 'version', 'feature'], true)) {
+    if ($type === 'report_scene' && in_array($kind, ['shot', 'version', 'feature', 'summary'], true)) {
         return ($sum['missing'] > 0 ? 'Звіт ще не прийнято.' : 'Майстер прийняв звіт!')
             . ($sum['useless'] > 0 ? " Спроб, які майстер не прийняв: {$sum['useless']}." : ' З першого разу!')
             . ['shot' => ' Доказ має бути чітким і показувати саму поломку.',
                 'version' => ' Версія, після якої зламалося, допомагає майстрові знайти, що саме змінили.',
-                'feature' => ' Не кожна скарга — поломка: спершу звіряємо з правилами.'][$kind];
+                'feature' => ' Не кожна скарга — поломка: спершу звіряємо з правилами.',
+                'summary' => ' Звіт про прогін — чесні числа й висновок: що серйозне, а що можна виправити пізніше.'][$kind];
     }
     if ($type === 'report_scene') {
         return ($sum['missing'] > 0 ? 'Записку ще не виправлено.' : 'Записку виправлено!')

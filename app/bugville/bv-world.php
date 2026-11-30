@@ -95,9 +95,11 @@ function bv_world(bool $reset = false): array
         501 => 'kiosk_repro', 502 => 'table_env', 503 => 'report_shot', 504 => 'table_log', 505 => 'report_version',
         601 => 'board_severity', 602 => 'board_priority', 603 => 'board_status', 604 => 'kiosk_retest', 605 => 'report_feature',
         // Глава 3: «Книга вимог» (spec_scene) і «Дошка майстрів» — Етап H (Рівень 7 «Пекарня»).
-        701 => 'spec_violated', 702 => 'spec_case', 703 => 'board_negative', 704 => 'spec_classes', 705 => 'board_checklist'];
+        701 => 'spec_violated', 702 => 'spec_case', 703 => 'board_negative', 704 => 'spec_classes', 705 => 'board_checklist',
+        // Етап I (Рівень 8 «Ярмарок»): «Дошка майстрів», «Прогін» (run_scene), «Скринька звітів».
+        801 => 'board_smoke', 802 => 'board_regression', 803 => 'run_cases', 804 => 'run_explore', 805 => 'report_summary'];
     $sceneType = static fn(string $g): string => match (explode('_', $g, 2)[0]) {
-        'machine' => 'input_machine', 'form' => 'form_scene', 'table' => 'table_scene', 'board' => 'board_scene', 'kiosk' => 'kiosk_scene', 'spec' => 'spec_scene', default => 'report_scene'};
+        'machine' => 'input_machine', 'form' => 'form_scene', 'table' => 'table_scene', 'board' => 'board_scene', 'kiosk' => 'kiosk_scene', 'spec' => 'spec_scene', 'run' => 'run_scene', default => 'report_scene'};
     $m = static fn(int $id, string $n, string $title, string $word, string $mode) =>
         ['id' => $id, 'n' => $n, 'title' => $title, 'word' => $word, 'mode' => $mode, 'generator' => $gen[$id] ?? null, 'generator_json' => [],
             'scene' => isset($scene[$id]) ? $sceneType($scene[$id]) : null, 'scene_gen' => $scene[$id] ?? null];

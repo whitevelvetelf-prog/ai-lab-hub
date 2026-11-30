@@ -22,12 +22,19 @@ require_once __DIR__ . '/bv-content.php';
 require_once __DIR__ . '/bv-scene-form.php';
 
 const BV_REPORT_GOODS_ACC = ['лимонад' => 'лимонад', 'сік' => 'сік', 'вода' => 'воду', 'какао' => 'какао', 'компот' => 'компот', 'кефір' => 'кефір'];
-const BV_REPORT_PLACES = ['automat' => 'Автомат біля парку', 'post' => 'Пошта', 'library' => 'Бібліотека', 'station' => 'Вокзал'];
+const BV_REPORT_PLACES = ['automat' => 'Автомат біля парку', 'post' => 'Пошта', 'library' => 'Бібліотека', 'station' => 'Вокзал', 'fair' => 'Ярмарок'];
 const BV_REPORT_ORGS = ['automat' => 'Автомат біля парку', 'post' => 'Пошта Багвіля', 'library' => 'Бібліотека Багвіля', 'station' => 'Вокзал Багвіля'];
 const BV_REPORT_KINDS = ['automat' => ['change', 'zero', 'over', 'price'], 'post' => ['phone', 'empty', 'email', 'long'], 'library' => ['dup', 'date']];
 
 /** Чому картка-пастка не підходить (вид пастки → пояснення майстра). */
 const BV_REPORT_WHY = [
+    // Глава 3, 8.5 «Звіт про прогін»
+    'count'     => 'Перерахуйте позначки в журналі прогону: числа не збігаються.',
+    'hide'      => 'Перевірки, що не пройшли, не можна сховати: звіт про прогін має бути чесним.',
+    'panic'     => 'Більшість перевірок пройшла, тож «нічого не працює» — неправда.',
+    'overblock' => 'Ця поломка лише у вигляді: люди однаково купують квитки. Через неї відкриття не зупиняють.',
+    'fake_pass' => 'Заблоковану перевірку не виконували — позначити її «пройшла» нечесно.',
+    'drop'      => 'Якщо викреслити перевірку, ніхто так і не дізнається, чи там усе гаразд.',
     'emotion' => 'Емоції зрозумілі, але з такого рядка майстер не дізнається, що саме зламалося.',
     'urgent'  => '«Терміново» нічого не каже про поломку. Майстер не знає, що саме лагодити.',
     'vague'   => 'Тут немає подробиць: що саме, де і з якими числами?',
@@ -49,7 +56,7 @@ function bv_report_generators(): array
 {
     return ['report_title' => 'bv_report_gen_title', 'report_result' => 'bv_report_gen_result', 'report_issue' => 'bv_report_gen_issue',
         'report_build' => 'bv_report_gen_build', 'report_shot' => 'bv_report_gen_shot', 'report_version' => 'bv_report_gen_version',
-        'report_feature' => 'bv_report_gen_feature'];
+        'report_feature' => 'bv_report_gen_feature', 'report_summary' => 'bv_report_gen_summary'];
 }
 
 function bv_report_max_wrong(): int
@@ -556,6 +563,63 @@ function bv_report_gen_feature(BvRng $rng, int $missionId): array
             . 'виберіть висновок і рядок правил, на якому він стоїть.'];
 }
 
+// ---------- Глава 3: 8.5 «Звіт про прогін» (summary) --------------------------------------------------------------
+
+const BV_REPORT_SUMMARY_PASS = ['Два дорослі квитки', 'Один дитячий квиток', 'Межа: {m} квитків за раз', 'Відмова на {m1} квитків', 'Ціни на екрані',
+    'Квиток друкується', 'Кнопка «Скасувати»'];
+/** Перевірки, що не пройшли: [текст, чи заважає купувати / бере зайві гроші]. */
+const BV_REPORT_SUMMARY_FAIL = [['Дитячий квиток — до сплати {p} грн замість {c}', true], ['Три квитки — до сплати на {p} грн більше', true],
+    ['0 квитків — каса взяла {p} грн', true], ['Напис «Дякуємо!» обрізано', false], ['Кнопка «Купити» не того кольору', false],
+    ['На квитку криво надрукована зірочка', false]];
+const BV_REPORT_SUMMARY_BLOCKED = [['Оплата карткою', 'підключать термінал'], ['Друк чека', 'привезуть папір для чеків'],
+    ['Подарунковий квиток', 'майстер увімкне подарункові квитки']];
+
+function bv_report_gen_summary(BvRng $rng, int $missionId): array
+{
+    $p = 5 * $rng->int(4, 8);
+    $vars = ['{p}' => (string) $p, '{c}' => (string) (5 * (int) ceil($p / 10)), '{m}' => (string) ($m = $rng->int(4, 6)), '{m1}' => (string) ($m + 1)];
+    $nPass = $rng->int(4, 5);
+    $nFail = $rng->int(1, 2);
+    $pass = array_slice($rng->shuffle(BV_REPORT_SUMMARY_PASS), 0, $nPass);
+    $fails = array_slice($rng->shuffle(BV_REPORT_SUMMARY_FAIL), 0, $nFail);
+    [$blocked, $when] = $rng->pick(BV_REPORT_SUMMARY_BLOCKED);
+    $rows = [];
+    foreach ($pass as $t) {
+        $rows[] = '✓ пройшла — ' . strtr($t, $vars);
+    }
+    foreach ($fails as [$t]) {
+        $rows[] = '✗ не пройшла — ' . strtr($t, $vars);
+    }
+    $rows[] = '⏸ заблокована — ' . $blocked . ' (' . $when . ')';
+    $rows = $rng->shuffle($rows);
+    $money = array_filter($fails, static fn($f) => $f[1]);
+    $failShort = implode('; ', array_map(static fn($f) => bv_lcfirst(strtr($f[0], $vars)), $fails));
+    $count = static fn(int $a, int $b, int $c) => "Пройшли: {$a}, не пройшли: {$b}, заблоковано: {$c}";
+    $wrongCounts = [[$nPass + 1, $nFail, 0], [$nPass, $nFail + 1, 0], [$nPass + $nFail, 0, 1]];
+    $cnt = bv_report_cards($rng, [[$count($nPass, $nFail, 1), 'ok'], [$count(...$rng->pick($wrongCounts)), 'count']]);
+    $concl = $money !== []
+        ? [['Відкривати касу не можна, доки не виправлять: ' . $failShort, 'ok'], ['Усе добре, можна відкривати', 'hide'], ['Нічого не працює, касу треба замінити', 'panic']]
+        : [['Можна відкривати: головне працює, а «' . bv_lcfirst(strtr($fails[0][0], $vars)) . '» виправлять пізніше', 'ok'],
+            ['Усе ідеально, поломок немає', 'hide'], ['Відкривати не можна: знайдено поломку', 'overblock']];
+    $cc = bv_report_cards($rng, $concl);
+    $bb = bv_report_cards($rng, [["Повторити «{$blocked}», коли {$when}", 'ok'], ["Позначити «{$blocked}» як пройдену", 'fake_pass'],
+        ["Викреслити «{$blocked}» з плану", 'drop']]);
+    $slots = [['key' => 'count', 'label' => 'Підсумок', 'options' => $cnt['texts'], 'ok' => $cnt['ok'], 'kinds' => $cnt['kinds']],
+        ['key' => 'verdict', 'label' => 'Висновок', 'options' => $cc['texts'], 'ok' => $cc['ok'], 'kinds' => $cc['kinds']],
+        ['key' => 'next', 'label' => 'Що із заблокованою', 'options' => $bb['texts'], 'ok' => $bb['ok'], 'kinds' => $bb['kinds']]];
+    $def = ['id' => 'report',
+        'show' => ['title' => 'Чесний звіт про прогін', 'inp' => $count($nPass, $nFail, 1), 'got' => $cc['texts'][$cc['ok']],
+            'exp' => 'Керівник ярмарку знає правду й вирішує спокійно.', 'labels' => ['Підсумок', 'Висновок', 'Чому так'],
+            'say' => 'Скільки перевірок пройшло, що не пройшло і що з цього випливає — це test summary report, коротко summary.']];
+
+    return ['type' => 'report_scene', 'kind' => 'summary', 'mode' => 'build', 'place' => 'fair', 'place_title' => 'Каса каруселі на ярмарку',
+        'from' => '', 'facts' => $rows, 'story' => null, 'lines' => [], 'slots' => $slots, 'bugs' => ['report'], 'bug_defs' => [$def],
+        'org' => 'Ярмарок', 'note_title' => 'Звіт про прогін для керівника ярмарку', 'facts_title' => 'Журнал прогону',
+        'hints' => ['Порахуйте позначки ✓, ✗ і ⏸ у журналі прогону.', 'Якщо не пройшла перевірка, де люди втрачають гроші, відкривати не можна. Якщо лише вигляд — можна, а поломку виправлять пізніше.'],
+        'intro' => 'Прогін каси завершено. Керівник ярмарку питає: «Можна відкривати?» Порахуйте підсумок, виберіть <b>чесний висновок</b> '
+            . 'і що робити із заблокованою перевіркою.'];
+}
+
 // ---------- Публічний вигляд, ввід, дія ------------------------------------------------------------------------
 
 /** Що бачить браузер: тексти записки, картки й поля без позначок «правильно» (ok, kinds, line, lines — лише на сервері). */
@@ -564,7 +628,7 @@ function bv_report_public(array $r): array
     $pub = ['type' => 'report_scene', 'kind' => $r['kind'], 'mode' => $r['mode'], 'place' => $r['place'], 'place_title' => $r['place_title'],
         'from' => $r['from'], 'facts' => $r['facts'], 'story' => $r['story'], 'lines' => $r['lines'], 'total' => count($r['bugs']),
         'min_found' => (int) $r['min_found'], 'intro' => $r['intro'], 'hints' => count($r['hints']), 'max_actions' => bv_scene_max_actions(),
-        'max_wrong' => bv_report_max_wrong(), 'org' => $r['org'] ?? 'Ратуша Багвіля', 'note_title' => $r['note_title'] ?? null];
+        'max_wrong' => bv_report_max_wrong(), 'org' => $r['org'] ?? 'Ратуша Багвіля', 'note_title' => $r['note_title'] ?? null, 'facts_title' => $r['facts_title'] ?? null];
     if ($r['mode'] === 'shot') {
         $pub['shots'] = $r['shots'];
     }

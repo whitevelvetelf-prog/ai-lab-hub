@@ -99,13 +99,13 @@ try {
     }
     echo "{$n}. Що далі\n";
     $mp = bvt_http($jar, $base . '/bugville-mission.php?m=705')['body'];
-    check(!str_contains($mp, 'm=801'), 'після 7.5 «Наступної місії» в Рівень 8 немає (ще будується)');
+    check(str_contains($mp, 'm=801'), 'з 7.5 «Наступна місія» веде в 8.1');
     $page = bvt_http($jar, $base . '/bugville.php?ch=3');
     check(str_contains($page['body'], 'Ярмарок') && str_contains($page['body'], 'Вежа'), 'на карті Глави 3 — будинки Ярмарок і Вежа');
     $csrf = $csrfOf($page['body']);
-    $s = bvt_http($jar, $base . '/bv-api.php', json_encode(['action' => 'start', 'mission' => 801]),
+    $s = bvt_http($jar, $base . '/bv-api.php', json_encode(['action' => 'start', 'mission' => 802]),
         ['Content-Type: application/json', 'X-CSRF-Token: ' . $csrf, 'Origin: ' . $base])['json'];
-    check(($s['ok'] ?? true) === false, '8.1 не стартує: ' . ($s['error'] ?? ''));
+    check(($s['ok'] ?? true) === false, '8.2 закрита, поки не пройдено 8.1: ' . ($s['error'] ?? ''));
 } catch (Throwable $e) {
     check(false, 'виняток: ' . $e->getMessage());
 } finally {

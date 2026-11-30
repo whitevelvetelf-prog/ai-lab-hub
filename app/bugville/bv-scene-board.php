@@ -89,7 +89,8 @@ const BV_BOARD_PRIORITY_WHY = [
 function bv_board_generators(): array
 {
     return ['board_steps' => 'bv_board_gen_steps', 'board_severity' => 'bv_board_gen_severity', 'board_priority' => 'bv_board_gen_priority',
-        'board_status' => 'bv_board_gen_status', 'board_negative' => 'bv_board_gen_negative', 'board_checklist' => 'bv_board_gen_checklist'];
+        'board_status' => 'bv_board_gen_status', 'board_negative' => 'bv_board_gen_negative', 'board_checklist' => 'bv_board_gen_checklist',
+        'board_smoke' => 'bv_board_gen_smoke', 'board_regression' => 'bv_board_gen_regression'];
 }
 
 function bv_board_max_wrong(): int
@@ -437,6 +438,86 @@ function bv_board_gen_checklist(BvRng $rng, int $missionId): array
         'Пекар просить чекліст для бланка замовлення торта. Покладіть у <b>чекліст</b> лише конкретні перевірки бланка, кожну один раз. Решту — у «Не потрібно».',
         ['rules_text' => array_values($p['rules']), 'kinds' => $kinds, 'wrong_hint' => 'У чеклісті — лише конкретні перевірки бланка, без повторів.',
             'swap_pairs' => [$pair]]);
+}
+
+// ---------- Глава 3: 8.1 «Перший погляд» (smoke) і 8.2 «Не зламали старе?» (regression) ---------------------------
+
+/** Прилади ярмарку для 8.1: головне (без чого прилад не працює) і другорядне. */
+const BV_BOARD_SMOKE = [
+    'kiosk' => ['Каса каруселі', ['Каса вмикається й показує ціни', 'Можна купити один дорослий квиток', 'Оплата карткою проходить', 'Квиток друкується'],
+        ['Знижка на кожну 20-ту покупку за день', 'Напис «Дякуємо!» потрібним шрифтом', 'Звіт продажів за минулий місяць', 'Нічна тема екрана']],
+    'lottery' => ['Лотерея ярмарку', ['Барабан лотереї крутиться', 'Можна купити один білет', 'Номер білета видно на екрані', 'Виграш показується після розіграшу'],
+        ['Святкова мелодія після виграшу', 'Історія розіграшів за рік', 'Анімація конфеті', 'Переклад правил іншою мовою']],
+    'map' => ['Табло з мапою ярмарку', ['Табло вмикається й показує мапу', 'На мапі є всі входи', 'Пошук атракціону за назвою знаходить його', 'Стрілка «Ви тут» на своєму місці'],
+        ['Погода на завтра в куточку', 'Фото атракціонів у високій якості', 'Список минулорічних ярмарків', 'Кнопка «Поділитися мапою»']],
+];
+
+function bv_board_gen_smoke(BvRng $rng, int $missionId): array
+{
+    $key = $rng->pick(array_keys(BV_BOARD_SMOKE));
+    [$title, $core, $extra] = BV_BOARD_SMOKE[$key];
+    $rows = [];
+    foreach (array_slice($rng->shuffle($core), 0, 3) as $t) {
+        $rows[] = [bv_board_card($t), 'smoke', 'core'];
+    }
+    foreach (array_slice($rng->shuffle($extra), 0, 3) as $t) {
+        $rows[] = [bv_board_card($t), 'later', 'extra'];
+    }
+    [$cards, $answer, $kinds] = bv_board_shuffle($rng, $rows);
+    $ver = $rng->int(2, 4) . '.' . $rng->int(0, 9);
+    $places = [bv_bp('smoke', 'Перевірити першим', 3, '3 місця: без цього прилад не працює'), bv_bp('later', 'Потім', 0, 'важливе, але не головне')];
+    $def = ['id' => 'smoke',
+        'show' => ['title' => 'Головне перевірено першим', 'inp' => "{$title}, версія {$ver}", 'got' => implode('; ', array_map(static fn($i) => $cards[$i]['text'],
+            array_keys($answer, 'smoke', true))), 'exp' => 'Якщо головне не працює, решту перевіряти марно — версію повертають майстрам.',
+            'labels' => ['Нова версія', 'Першим', 'Чому так'],
+            'say' => 'Швидка перевірка, чи нова версія взагалі працює в головному, — це smoke test. Його роблять першим.']];
+
+    return bv_board_rules('smoke', 'columns', $title, $places, $cards, $answer, $def,
+        ['Для кожної картки спитайте: якщо це зламано, чи зможе хтось узагалі скористатися приладом?', 'Знижки, шрифти, анімації й звіти — важливі, але не головні.'],
+        "Прилад «{$title}» щойно отримав версію {$ver}. До відкриття ярмарку 5 хвилин: встигнете лише <b>3 перевірки</b>. "
+        . 'Покладіть у «Перевірити першим» те, без чого прилад не працює.',
+        ['kinds' => $kinds, 'facts' => ["Нова версія: {$ver}", 'До відкриття: 5 хвилин', 'Часу — на 3 перевірки'],
+            'wrong_hint' => 'Першим — головне: без чого прилад узагалі не працює.']);
+}
+
+/** Зміни для 8.2: що змінили → [перевірки, яких зміна торкається]; решта — з чужих змін і загальних. */
+const BV_BOARD_REGRESSION = [
+    'child' => ['Майстер змінив, як рахується ціна дитячого квитка', ['Ціна одного дитячого квитка', 'Сума за дорослий і дитячий квиток разом', 'Дитячий квиток у чеку']],
+    'limit' => ['Майстер змінив межу: тепер за раз можна до 8 квитків', ['Покупка рівно 8 квитків', 'Покупка 9 квитків — відмова', 'Сума за велику покупку']],
+    'print' => ['Майстер замінив принтер квитків', ['Квиток друкується', 'На квитку видно дату', 'Чек друкується разом із квитком']],
+];
+const BV_BOARD_REGRESSION_OTHER = ['Години роботи на табло', 'Колір кнопок на екрані', 'Мапа ярмарку на табло', 'Мелодія під час розіграшу лотереї'];
+
+function bv_board_gen_regression(BvRng $rng, int $missionId): array
+{
+    $key = $rng->pick(array_keys(BV_BOARD_REGRESSION));
+    [$change, $related] = BV_BOARD_REGRESSION[$key];
+    $others = [];
+    foreach (BV_BOARD_REGRESSION as $k2 => [, $rel]) {
+        if ($k2 !== $key) {
+            $others = array_merge($others, $rel);
+        }
+    }
+    $rows = [];
+    foreach ($related as $t) {
+        $rows[] = [bv_board_card($t), 'again', 'related'];
+    }
+    $unrel = array_merge(array_slice($rng->shuffle(BV_BOARD_REGRESSION_OTHER), 0, 2), array_slice($rng->shuffle($others), 0, 1));
+    foreach ($unrel as $t) {
+        $rows[] = [bv_board_card($t), 'skip', 'unrelated'];
+    }
+    [$cards, $answer, $kinds] = bv_board_shuffle($rng, $rows);
+    $places = [bv_bp('again', 'Перевірити ще раз', 0, 'чого зміна могла торкнутися'), bv_bp('skip', 'Не стосується зміни', 0, 'інша частина, її не чіпали')];
+    $def = ['id' => 'regression',
+        'show' => ['title' => 'Після зміни перевірено сусіднє', 'inp' => $change, 'got' => implode('; ', $related),
+            'exp' => 'Зміна в одному місці може зламати сусіднє, що вже працювало.', 'labels' => ['Зміна', 'Перевірити ще раз', 'Чому так'],
+            'say' => 'Перевірка після змін, чи не зламалося те, що вже працювало, — це regression testing.']];
+
+    return bv_board_rules('regression', 'columns', 'Каса каруселі', $places, $cards, $answer, $def,
+        ['Для кожної картки спитайте: чи бере вона участь у тому, що змінили?', 'Колір, мапа й години роботи не залежать від ціни, межі чи принтера.'],
+        'Учора все працювало. Сьогодні: «' . $change . '». Виберіть, що <b>перевірити ще раз</b>, — усе, чого зміна могла торкнутися.',
+        ['kinds' => $kinds, 'facts' => ['Зміна: ' . $change, 'Учора всі перевірки пройшли'],
+            'wrong_hint' => 'Ще раз перевіряють усе, чого зміна могла торкнутися, і не витрачають час на інше.']);
 }
 
 // ---------- Публічний вигляд, ввід, дія ------------------------------------------------------------------------

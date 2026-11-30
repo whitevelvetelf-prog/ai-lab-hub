@@ -1048,7 +1048,7 @@
 
         var desk = el('div', 'bvs-desk');
         var cs = el('section', 'bvs-case');
-        cs.appendChild(el('h3', null, sc.story ? 'Історія мешканця' : 'Що сталося насправді'));
+        cs.appendChild(el('h3', null, sc.facts_title || (sc.story ? 'Історія мешканця' : 'Що сталося насправді')));
         cs.appendChild(el('p', 'bvs-case__where', sc.place_title));
         if (sc.story) { cs.appendChild(el('p', 'bvs-case__story', sc.story)); }
         var fl = el('ul', 'bvs-case__facts');
@@ -1930,7 +1930,227 @@
         if (first) { first.focus({ preventScroll: true }); }
     }
 
-    window.BVScene = { machine: machine, form: form, table: table, report: report, board: board, kiosk: kiosk, spec: spec, Mentor: Mentor, Collection: Collection, Log: Log, finale: finale, stamp: stamp, pop: pop, Sound: Sound };
+    // ---------- Сцена «Прогін» (run_scene, Глава 3) ----------
+    // Каса каруселі (op 'run' {a, c}) і, у режимі run, тест-кейси з позначками (op 'mark'); у explore — «Це поломка!» (op 'flag').
+    // Як поводиться каса, які кейси ламаються й де поломки — лише на сервері.
+    var RUN_MARKS = [['pass', '✓ Пройшла'], ['fail', '✗ Не пройшла'], ['blocked', '⏸ Заблокована']];
+
+    function run(o) {
+        var sc = o.scene;
+        var busy = false;
+        var locked = false;
+        var finished = false;
+        var explore = sc.mode === 'explore';
+        var host = o.host;
+        while (host.firstChild) { host.removeChild(host.firstChild); }
+        host.setAttribute('aria-busy', 'false');
+        var root = el('div', 'bvs');
+        var top = el('div', 'bvs-top');
+        var stats = el('div', 'bvs-stats');
+        var chipS = el('div', 'bvs-chip');
+        chipS.appendChild(Sound.button());
+        stats.appendChild(chipS);
+        var chipB = null;
+        if (explore) {
+            chipB = el('div', 'bvs-chip', 'Покупок лишилося: ' + sc.max_buys);
+            chipB.setAttribute('aria-live', 'polite');
+            stats.appendChild(chipB);
+        }
+        top.appendChild(stats);
+        root.appendChild(top);
+
+        var grid = el('div', 'bvs-grid');
+        var stage = el('section', 'bvs-scene bvs-hall');
+        stage.setAttribute('aria-label', 'Ярмарок: каса ' + sc.ride);
+        stage.appendChild(svgEl(BACKDROP));
+        var art = el('div', 'bvs-hall__box');
+        art.appendChild(svgEl(KIOSK_SVG));
+        stage.appendChild(art);
+
+        var desk = el('div', 'bvs-desk' + (explore ? '' : ' bvs-desk--wide'));
+        var box = el('section', 'bvs-kiosk');
+        box.appendChild(el('span', 'bvs-paper__org', 'Каса на ярмарку'));
+        var sign = el('ul', 'bvs-kiosk__sign');
+        sign.appendChild(el('li', null, sc.sticker));
+        box.appendChild(sign);
+        var inputs = {};
+        [['a', 'Дорослі'], ['c', 'Дитячі']].forEach(function (f) {
+            var row = el('div', 'bvs-kiosk__row bvs-run__row');
+            var id = 'bvs-r' + f[0];
+            var lab = el('label', null, f[1]);
+            lab.htmlFor = id;
+            row.appendChild(lab);
+            var inp = el('input', 'bvs-field__input bvs-kiosk__inp');
+            inp.id = id;
+            inp.type = 'text';
+            inp.value = f[0] === 'a' ? '1' : '0';
+            inp.inputMode = 'numeric';
+            inp.maxLength = 6;
+            inp.setAttribute('autocomplete', 'off');
+            inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); buyNow(); } });
+            row.appendChild(inp);
+            box.appendChild(row);
+            inputs[f[0]] = inp;
+        });
+        var buy = el('button', 'bvs-buy', 'Купити');
+        buy.type = 'button';
+        buy.addEventListener('click', function () { buyNow(); });
+        box.appendChild(buy);
+        var receipt = el('div', 'bvs-kiosk__receipt');
+        receipt.hidden = true;
+        receipt.setAttribute('aria-live', 'polite');
+        box.appendChild(receipt);
+        var flag = null;
+        if (explore) {
+            flag = el('button', 'bvs-buy bvs-buy--alt', 'Це поломка!');
+            flag.type = 'button';
+            flag.disabled = true;
+            flag.addEventListener('click', function () { send('flag', {}); });
+            box.appendChild(flag);
+        }
+        desk.appendChild(box);
+
+        var marks = sc.cases.map(function () { return null; });
+        var caseRows = [];
+        var go = null;
+        var work = null;
+        if (!explore) {
+            work = el('section', 'bvs-note bvs-run');
+            work.appendChild(el('span', 'bvs-paper__org', 'Тест-кейси прогону'));
+            sc.cases.forEach(function (cs, i) {
+                var item = el('div', 'bvs-run__case');
+                var h = el('p', 'bvs-run__title');
+                h.appendChild(el('b', null, cs.n + '. ' + cs.title));
+                var tag = el('span', 'bvs-run__tag', 'ще не виконано');
+                h.appendChild(tag);
+                item.appendChild(h);
+                var dl = el('dl', 'bvs-run__dl');
+                dl.appendChild(el('dt', null, 'Кроки'));
+                dl.appendChild(el('dd', null, cs.steps));
+                dl.appendChild(el('dt', null, 'Очікувано'));
+                dl.appendChild(el('dd', null, cs.exp));
+                item.appendChild(dl);
+                var grp = el('div', 'bvs-run__marks');
+                grp.setAttribute('role', 'group');
+                grp.setAttribute('aria-label', 'Позначка тест-кейсу ' + cs.n);
+                var btns = [];
+                RUN_MARKS.forEach(function (m) {
+                    var b = el('button', 'bvs-run__mark bvs-run__mark--' + m[0], m[1]);
+                    b.type = 'button';
+                    b.setAttribute('aria-pressed', 'false');
+                    b.addEventListener('click', function () { setMark(i, m[0]); });
+                    grp.appendChild(b);
+                    btns.push(b);
+                });
+                item.appendChild(grp);
+                work.appendChild(item);
+                caseRows.push({ item: item, tag: tag, btns: btns });
+            });
+            go = el('button', 'bvs-buy', 'Віддати результати прогону');
+            go.type = 'button';
+            go.addEventListener('click', function () { send('mark', { marks: marks.slice() }); });
+            work.appendChild(go);
+            desk.appendChild(work);
+        }
+        var msg = el('div', 'bvs-msg', explore ? 'Купуйте різне й порівнюйте з наліпкою. Не так? Натисніть «Це поломка!».'
+            : 'Виконайте кроки кожного тест-кейсу на касі й поставте позначку.');
+        msg.setAttribute('aria-live', 'polite');
+        msg.setAttribute('role', 'status');
+        (work || box).appendChild(msg);
+        stage.appendChild(desk);
+        stage.appendChild(el('div', 'bvs-ground'));
+        grid.appendChild(stage);
+
+        var P = sidePanel(o, sc, { title: explore ? 'Поломки знайдено!' : 'Прогін прийнято!', again: 'Пройти ще раз (нова каса)',
+            logTitle: explore ? 'Що ви купували' : 'Покупки й позначки', busy: function () { return busy; }, say: function (t) { msg.textContent = t; } });
+        grid.appendChild(P.side);
+        root.appendChild(grid);
+        host.appendChild(root);
+
+        function idle() { return !(busy || finished || P.done()); }
+        function setMark(i, v) {
+            if (!idle() || locked) { return; }
+            marks[i] = marks[i] === v ? null : v;
+            caseRows[i].btns.forEach(function (b, k) { b.setAttribute('aria-pressed', RUN_MARKS[k][0] === marks[i] ? 'true' : 'false'); });
+            caseRows[i].item.classList.remove('is-wrong');
+            Sound.tone(480, 0.05, 'sine');
+        }
+        function buyNow() { send('run', { a: inputs.a.value, c: inputs.c.value }); }
+        function send(op, input, retry) {
+            if (!idle()) { return; }
+            if (op !== 'run' && locked) { return; }
+            busy = true;
+            buy.disabled = true;
+            if (go) { go.disabled = true; }
+            if (flag) { flag.disabled = true; }
+            o.api('scene_act', { token: o.token, op: op, input: input }).then(function (r) {
+                busy = false;
+                buy.disabled = false;
+                if (go) { go.disabled = locked; }
+                if (!r.ok) {
+                    if (r.error === 'conflict' && !retry) { send(op, input, true); return; }
+                    if (r.error === 'expired') { o.err('expired'); return; }
+                    var t = { too_long: 'Каса не зрозуміла запит. Спробуйте ще раз.', too_many_actions: 'Дій у цій спробі вже ' + sc.max_actions + '. Здайте роботу або почніть заново.',
+                        already_checked: 'Роботу вже здано.', rate_limited: 'Забагато натискань за хвилину. Зачекайте трохи.' }[r.error];
+                    msg.textContent = t || 'Каса не відповідає. Спробуйте ще раз.';
+                    msg.className = 'bvs-msg is-bad';
+                    return;
+                }
+                var x = r.reaction;
+                if (op === 'run') {
+                    receipt.hidden = false;
+                    receipt.textContent = x.text;
+                    receipt.className = 'bvs-kiosk__receipt' + (x.kiosk_ok ? ' is-ok' : ' is-no');
+                    var shownIn = 'Дорослі ' + input.a + ', дитячі ' + input.c;
+                    P.log.add(shownIn, x.text.replace(/^Каса: /, ''), null);
+                    if (x.ran) {
+                        var row = caseRows[x.ran - 1];
+                        if (row) { row.tag.textContent = 'кроки виконано'; row.item.classList.add('is-ran'); }
+                        msg.className = 'bvs-msg';
+                        msg.textContent = 'Це кроки тест-кейсу ' + x.ran + '. Порівняйте відповідь каси з очікуваним і поставте позначку.';
+                    } else if (x.buys_left === 0) {
+                        msg.className = 'bvs-msg is-bad';
+                        msg.textContent = x.text;
+                    }
+                    if (chipB && x.buys_left !== null && x.buys_left !== undefined) { chipB.textContent = 'Покупок лишилося: ' + x.buys_left; }
+                    if (flag) { flag.disabled = locked; }
+                    Sound.tone(x.kiosk_ok ? 660 : 300, 0.08, 'sine');
+                    P.update(r.found, r.can_submit);
+                    return;
+                }
+                msg.textContent = x.text + (x.wrong_left !== undefined && x.result !== 'bug' ? ' Хибних спроб ще можна: ' + x.wrong_left + '.' : '');
+                msg.className = 'bvs-msg' + (x.result === 'useless' ? ' is-bad' : '');
+                if (x.locked) {
+                    locked = true;
+                    if (go) { go.disabled = true; }
+                    if (flag) { flag.disabled = true; }
+                    P.mentor.say('Забагато хибних спроб. Почніть з <b>новою касою</b> — у ній будуть інші поломки.', 'neutral');
+                }
+                if (x.result === 'info') { P.update(r.found, r.can_submit); return; }
+                var shown = op === 'flag' ? receipt.textContent.replace(/^Каса: /, '') : marks.map(function (m, i) { return (i + 1) + ': ' + (m === 'pass' ? '✓' : m === 'fail' ? '✗' : '⏸'); }).join(' ');
+                if (x.result === 'bug') {
+                    if (op === 'mark') {
+                        finished = true;
+                        work.classList.add('is-done');
+                        caseRows.forEach(function (row) { row.btns.forEach(function (b) { b.disabled = true; }); });
+                        go.disabled = true;
+                    }
+                    var target = op === 'flag' ? flag : go;
+                    if (!reduced) { var shake = work || box; shake.classList.remove('is-shake'); void shake.offsetWidth; shake.classList.add('is-shake'); }
+                    showBugs(P, stage, target, x, shown);
+                } else {
+                    var m = /^Тест-кейс (\d+)/.exec(x.text || '');
+                    if (m && caseRows[m[1] - 1]) { caseRows[m[1] - 1].item.classList.add('is-wrong'); }
+                    P.log.add(shown, 'майстер не прийняв', null);
+                    if (!x.locked) { P.mentor.say(x.text, 'neutral'); }
+                }
+                P.update(r.found, r.can_submit);
+            });
+        }
+        inputs.a.focus({ preventScroll: true });
+    }
+
+    window.BVScene = { machine: machine, form: form, table: table, report: report, board: board, kiosk: kiosk, spec: spec, run: run, Mentor: Mentor, Collection: Collection, Log: Log, finale: finale, stamp: stamp, pop: pop, Sound: Sound };
 })();
 
 (function () {
@@ -2795,7 +3015,7 @@
             ageBox();
             token = r.token;
             scene = r.scene;
-            var sceneFn = scene && window.BVScene ? { input_machine: 'machine', form_scene: 'form', table_scene: 'table', report_scene: 'report', board_scene: 'board', kiosk_scene: 'kiosk', spec_scene: 'spec' }[scene.type] : null;
+            var sceneFn = scene && window.BVScene ? { input_machine: 'machine', form_scene: 'form', table_scene: 'table', report_scene: 'report', board_scene: 'board', kiosk_scene: 'kiosk', spec_scene: 'spec', run_scene: 'run' }[scene.type] : null;
             if (sceneFn) {
                 game.classList.add('bv-game--scene');
                 window.BVScene[sceneFn]({ host: box, scene: scene, token: token, api: api, word: word, nextUrl: nextUrl,

@@ -175,6 +175,23 @@ function bvt_moves(array $r): array
 
         return $mv;
     }
+    if ($r['type'] === 'run_scene') {   // «Прогін» (Глава 3): кроки кожного кейсу, тоді позначки; у explore — покупка з поломкою + «Це поломка!»
+        if ($r['mode'] === 'run') {
+            foreach ($r['cases'] as $cs) {
+                $mv[] = ['run', ['a' => (string) $cs['a'], 'c' => (string) $cs['c']]];
+            }
+            $mv[] = ['mark', ['marks' => $r['status']]];
+
+            return $mv;
+        }
+        $buy = ['child_full' => ['0', '1'], 'zero' => ['0', '0'], 'over' => [(string) ($r['kiosk']['m'] + 1), '0'], 'bulk' => ['3', '0'], 'combo' => ['1', '1']];
+        foreach ($r['bugs'] as $b) {
+            $mv[] = ['run', ['a' => $buy[$b][0], 'c' => $buy[$b][1]]];
+            $mv[] = ['flag', []];
+        }
+
+        return $mv;
+    }
     if ($r['type'] === 'spec_scene') {   // «Книга вимог» (Глава 3): правильне правило / варіанти / по значенню з кожної сімʼї
         $in = match ($r['mode']) {
             'case' => ['slots' => $r['answer']],

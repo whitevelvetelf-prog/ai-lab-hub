@@ -262,7 +262,7 @@ check(count($ch3) === 15 && isset($ms[701], $ms[905]), 'Глава 3: 15 міс�
 foreach ([701, 702, 703, 704, 705] as $id) {
     check(bv_world_playable($id), "{$id} грається");
 }
-foreach ([801, 805, 901, 905] as $id) {
+foreach ([901, 905] as $id) {
     check(!bv_world_playable($id), "{$id} — «скоро»");
 }
 check($ms[701]['scene'] === 'spec_scene' && $ms[703]['scene'] === 'board_scene', 'типи сцен 701 / 703');

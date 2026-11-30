@@ -1029,3 +1029,24 @@ body.bv-home .bv-foot a { color: var(--lemon); }
 .bvs-val:focus-visible, .bvs-book__rules .bvs-line:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
 .bvs-spec__count { margin: 0 0 6px; font-size: .85rem; font-weight: 700; color: #5a5230; }
 .bvs-spec.is-done { border-top-color: #1d7a4b; }
+
+/* ---------- Сцена «Прогін» (run_scene, Глава 3): каса ярмарку й тест-кейси з позначками; кнопки від 44 px ---------- */
+.bvs-run__row { grid-template-columns: minmax(0, 1fr) 96px; }
+.bvs-kiosk__receipt.is-ok { border-color: #1d7a4b; }
+.bvs-kiosk__receipt.is-no { border-color: #9aa0b8; }
+.bvs-run__case { border: 2px solid #e3dcb8; border-radius: 10px; padding: 8px; display: grid; gap: 6px; background: #fffef4; }
+.bvs-run__case.is-ran { border-color: #8fbfa6; }
+.bvs-run__case.is-wrong { border-color: #b3261e; background: #fff4f2; }
+.bvs-run__title { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; overflow-wrap: anywhere; }
+.bvs-run__tag { font-size: .75rem; font-weight: 700; color: #6b6440; }
+.bvs-run__case.is-ran .bvs-run__tag { color: #1d7a4b; }
+.bvs-run__case.is-ran .bvs-run__tag::before { content: "✓ "; }
+.bvs-run__dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; font-size: .85rem; }
+.bvs-run__dl dt { font-weight: 800; color: #8a5a00; }
+.bvs-run__dl dd { margin: 0; overflow-wrap: anywhere; }
+.bvs-run__marks { display: flex; flex-wrap: wrap; gap: 6px; }
+.bvs-run__mark { flex: 1 1 96px; min-height: 44px; padding: 6px 8px; border-radius: 8px; border: 2px solid #c9c2a0; background: #fffbe0; color: #2a2300;
+    font: inherit; font-size: .85rem; font-weight: 800; cursor: pointer; }
+.bvs-run__mark[aria-pressed="true"] { border-color: #2116ad; background: #eceafd; box-shadow: 0 0 0 2px #2116ad; }
+.bvs-run__mark:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+.bvs-run.is-done { border-top-color: #1d7a4b; }
