@@ -23,11 +23,11 @@ if (!bv_pages_visible($account)) {
 bv_load_missions($pdo);
 
 $level = filter_var($_GET['e'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-$lv = $level === false ? null : bv_exam_level(bv_exam_id((int) $level));
+$lv = $level === false ? null : bv_exam_level(BV_EXAM_BASE + (int) $level);
 if ($lv === null) {
     bv_not_found();
 }
-$examId = bv_exam_id((int) $level);
+$examId = BV_EXAM_BASE + (int) $level;
 $self = 'bugville-exam.php?e=' . (int) $level;
 $enabled = bv_exam_pool($pdo, $examId)['ok'];
 // Етап 0: іспит закритого будинку (рівня) за прямим посиланням не відкривається.

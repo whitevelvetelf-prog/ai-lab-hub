@@ -16,7 +16,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/bv-player.php';
 require_once __DIR__ . '/bv-daily.php';
 
-const BV_SCENE_OPS = ['buy', 'claim', 'refill', 'submit', 'check', 'report', 'fix', 'split', 'build', 'board', 'shot', 'kiosk', 'verdict', 'spec', 'run', 'mark', 'flag'];
+const BV_SCENE_OPS = ['buy', 'claim', 'refill', 'submit', 'check', 'report', 'fix', 'split', 'build', 'board', 'shot', 'kiosk', 'verdict', 'spec', 'run', 'mark', 'flag', 'press'];
 
 /** Ліміт дій у сцені: гравець / сесія і IP (окремо від лімітів перевірок — дій у сцені набагато більше). */
 function bv_scene_rate_ok(PDO $pdo, array $ctx): bool
@@ -156,6 +156,12 @@ function bv_scene_act(PDO $pdo, string $token, string $op, mixed $input, array $
             return ['ok' => false, 'error' => 'too_long'];
         }
         [$react, $state] = bv_scene_run_act($rules, $state, $op, $in);
+    } elseif ($rules['type'] === 'state_scene') {
+        $in = bv_state_clean($rules, $op, is_array($input) ? $input : ($input === null || $input === '' ? null : false));
+        if ($in === null) {
+            return ['ok' => false, 'error' => 'too_long'];
+        }
+        [$react, $state] = bv_scene_state_act($rules, $state, $op, $in);
     } elseif ($clean === null) {
         return ['ok' => false, 'error' => 'too_long'];
     } else {
@@ -189,7 +195,13 @@ function bv_scene_explain(array $sum, string $type = 'input_machine', array $rul
             . (['requirement' => ' Перевіряємо за записаними правилами: кожне число й слово замовлення — з правилом із книги.',
                 'case' => ' Тест-кейс — це передумова, точні кроки й конкретний очікуваний результат: його повторить будь-хто.',
                 'class' => ' Зі сімʼї значень досить одного; а межі сімей — найменше й найбільше — перевіряють окремо.',
-                'criteria' => ' Розмиту вимогу не перевіряють навмання — спершу питають, за якими числами чи ознаками вирішити, що готово.'][$kind] ?? '');
+                'criteria' => ' Розмиту вимогу не перевіряють навмання — спершу питають, за якими числами чи ознаками вирішити, що готово.',
+                'pairwise' => ' Перебирати всі поєднання довго; набір, де кожна пара значень трапляється хоча б раз, ловить більшість поломок за менше рядків.'][$kind] ?? '');
+    }
+    if ($type === 'state_scene') {
+        return ($sum['missing'] > 0 ? 'Зайвий перехід ще не знайдено.' : 'Зайвий перехід знайдено!')
+            . ($sum['useless'] > 0 ? " Разів, коли пором працював за схемою, а ви сказали «поломка»: {$sum['useless']}." : ' Без жодної хибної тривоги!')
+            . ' Схема станів підказує перевірки: кожен дозволений перехід і кожну кнопку, якої в цьому стані бути не має.';
     }
     if ($type === 'run_scene' && $kind === 'blocker') {
         return ($sum['missing'] > 0 ? 'Стоп-поломку ще не описано.' : 'Стоп-поломку знайдено й описано!')
@@ -204,6 +216,12 @@ function bv_scene_explain(array $sum, string $type = 'input_machine', array $rul
                 . ($sum['useless'] > 0 ? " Спроб, які майстер не прийняв: {$sum['useless']}." : ' З першого разу!')
                 . ' Позначку ставлять лише після кроків: «пройшла», «не пройшла» або «заблокована», якщо кроки не вдалося виконати.';
     }
+    if ($type === 'board_scene' && in_array($kind, ['guess', 'usecase'], true)) {
+        return ($sum['missing'] > 0 ? 'Дошку ще не розкладено.' : 'Дошку розкладено!')
+            . ($sum['useless'] > 0 ? " Спроб, які майстер не прийняв: {$sum['useless']}." : ' З першого разу!')
+            . ['guess' => ' Досвід підказує, де шукати: поломки часто повертаються туди, де вже були.',
+                'usecase' => ' Сценарій використання дає перевірки для кожного шляху: і коли все гаразд, і коли щось пішло не так.'][$kind];
+    }
     if ($type === 'board_scene' && in_array($kind, ['smoke', 'regression', 'scope'], true)) {
         return ($sum['missing'] > 0 ? 'Дошку ще не розкладено.' : 'Дошку розкладено!')
             . ($sum['useless'] > 0 ? " Спроб, які майстер не прийняв: {$sum['useless']}." : ' З першого разу!')
@@ -216,6 +234,11 @@ function bv_scene_explain(array $sum, string $type = 'input_machine', array $rul
             . ($sum['useless'] > 0 ? " Спроб, які майстер не прийняв: {$sum['useless']}." : ' З першого разу!')
             . ($kind === 'negative' ? ' Перевіряємо і те, що бланк має прийняти, і те, чому має відмовити.'
                 : ' Чекліст — конкретні перевірки, кожна один раз, без загальних слів.');
+    }
+    if ($type === 'table_scene' && $kind === 'decision') {
+        return ($sum['missing'] > 0 ? 'Хибний рядок ще не знайдено.' : 'Хибне рішення знайдено!')
+            . ($sum['useless'] > 0 ? " Хибних позначок: {$sum['useless']}." : ' Без жодної хибної позначки!')
+            . ' Таблиця рішень перебирає всі поєднання умов: так видно рядок, де результат не відповідає правилам.';
     }
     if ($type === 'table_scene' && $kind === 'coverage') {
         return ($sum['missing'] > 0 ? 'Дірку ще не знайдено.' : 'Дірку в покритті знайдено!')

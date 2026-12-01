@@ -51,7 +51,7 @@ function bvt_unlock(string $base, string $jar, PDO $pdo, int $target): int
     // Уже пройдені (кнопка «Ще раз» на сторінці міста) не переграємо — менше запитів, без упору в ліміт частоти.
     // Сторінка міста показує одну главу (?ch=N) — збираємо пройдені з усіх відкритих.
     $done = [];
-    foreach ([$page['body'], bvt_http($jar, $base . '/bugville.php?ch=1')['body'], bvt_http($jar, $base . '/bugville.php?ch=2')['body'], bvt_http($jar, $base . '/bugville.php?ch=3')['body']] as $html) {
+    foreach ([$page['body'], bvt_http($jar, $base . '/bugville.php?ch=1')['body'], bvt_http($jar, $base . '/bugville.php?ch=2')['body'], bvt_http($jar, $base . '/bugville.php?ch=3')['body'], bvt_http($jar, $base . '/bugville.php?ch=4')['body']] as $html) {
         preg_match_all('~class="bvh-again" href="bugville-mission\.php\?m=(\d+)"~', $html, $dm);
         $done += array_flip(array_map('intval', $dm[1]));
     }
@@ -98,6 +98,41 @@ function bvt_cleanup(PDO $pdo): void
         $pdo->prepare('DELETE FROM bv_attempts WHERE token IN (' . implode(',', array_fill(0, count($t), '?')) . ')')->execute($t);
     }
     $GLOBALS['BVT_TOKENS'] = [];
+}
+
+/** Найкоротший шлях дозволеними кнопками зі стану $from у стан $to (схема BV_STATE_SCHEMA). @return list<string> */
+function bvt_state_path(string $from, string $to): array
+{
+    $queue = [[$from, []]];
+    $seen = [$from => true];
+    while ($queue !== []) {
+        [$s, $path] = array_shift($queue);
+        if ($s === $to) {
+            return $path;
+        }
+        foreach (BV_STATE_SCHEMA as [$f, $a, $t]) {
+            if ($f === $s && !isset($seen[$t])) {
+                $seen[$t] = true;
+                $queue[] = [$t, array_merge($path, [$a])];
+            }
+        }
+    }
+
+    return [];
+}
+
+/** 10.3: 6 рядків, що покривають усі пари (квиток t: багаж b; оплата чергується: (t + b) % 2). @return list<int> */
+function bvt_pairs_pick(array $combos): array
+{
+    $out = [];
+    foreach ($combos as $i => [$t, $b, $p]) {
+        if ($p === ($t + $b) % 2) {
+            $out[] = $i;
+        }
+    }
+    sort($out);
+
+    return $out;
 }
 
 /** Сирі дії, що знаходять поломки варіанта (як їх зробив би гравець). @return list<array{0:string,1:mixed}> */
@@ -200,8 +235,18 @@ function bvt_moves(array $r): array
 
         return $mv;
     }
+    if ($r['type'] === 'state_scene') {   // «Карта станів» (Глава 4): дійти до стану з поломкою, натиснути зайву кнопку, «Це поломка!»
+        foreach (bvt_state_path($r['start'], $r['bug']['from']) as $a) {
+            $mv[] = ['press', ['a' => $a]];
+        }
+        $mv[] = ['press', ['a' => $r['bug']['action']]];
+        $mv[] = ['flag', []];
+
+        return $mv;
+    }
     if ($r['type'] === 'spec_scene') {   // «Книга вимог» (Глава 3): правильне правило / варіанти / по значенню з кожної сімʼї
         $in = match ($r['mode']) {
+            'pairs' => ['picks' => bvt_pairs_pick($r['answer']['combos'])],
             'case' => ['slots' => $r['answer']],
             'unclear' => ['pick' => $r['answer']['pick'], 'slots' => ['q' => $r['answer']['q']]],
             'classes' => ['picks' => array_values(array_map(static fn($c) => (int) array_search($c, $r['answer']['classes'], true), array_keys(BV_SPEC_CLASS_LABELS)))],

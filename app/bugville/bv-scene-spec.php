@@ -10,7 +10,9 @@ declare(strict_types=1);
  *   violated — 7.1 requirement: пекарня прийняла замовлення; одне правило з книги порушено — торкнутися його;
  *   case     — 7.2 case: зібрати тест-кейс до виділеного правила: передумова, кроки, очікуваний результат (по 3 варіанти);
  *   classes  — 7.4 class: вибрати найменше значень, щоб перевірити кожну сімʼю значень (по одному з кожної);
- *   unclear  — 9.1 criteria: застосунок «Свято Багвіля»; одна вимога розмита — торкнутися її й вибрати уточнювальне питання.
+ *   unclear  — 9.1 criteria: застосунок «Свято Багвіля»; одна вимога розмита — торкнутися її й вибрати уточнювальне питання;
+ *   pairs    — 10.3 pairwise (Глава 4): каса порту, 12 поєднань «квиток × багаж × оплата»; вибрати найменший набір рядків
+ *              (6), у якому кожна пара значень двох умов трапляється хоча б раз.
  * Ввід (op 'spec'): {pick: індекс правила | null, picks: [індекси значень], slots: {ключ: індекс варіанта}}.
  * Оцінювання лише на сервері: правильне правило, правильні варіанти й сімʼї значень є тільки в правилах від seed спроби;
  * браузер отримує bv_spec_public() без них. Після bugville_table_max_wrong хибних спроб книга блокується (як дошка).
@@ -27,7 +29,7 @@ const BV_SPEC_CAKES = ['Медовик', 'Наполеон', 'Празький',
 function bv_spec_generators(): array
 {
     return ['spec_violated' => 'bv_spec_gen_violated', 'spec_case' => 'bv_spec_gen_case', 'spec_classes' => 'bv_spec_gen_classes',
-        'spec_unclear' => 'bv_spec_gen_unclear'];
+        'spec_unclear' => 'bv_spec_gen_unclear', 'spec_pairs' => 'bv_spec_gen_pairs'];
 }
 
 function bv_spec_max_wrong(): int
@@ -304,13 +306,79 @@ const BV_SPEC_UNCLEAR_WHY = [
     'noise' => 'Це питання не робить вимогу перевірюваною. Питайте про те, що зробить розмите слово числом чи списком.',
 ];
 
+// ---------- 10.3 «Кожна пара — раз» (pairwise) — каса порту, Глава 4 -----------------------------------------------
+
+/** Умови квитка на пором: [назва, варіанти значень]. Перша й третя — по 2 значення, друга — 3 (разом 12 поєднань). */
+const BV_SPEC_PAIR_FACTORS = [
+    'ticket' => [['Квиток', ['Дорослий', 'Дитячий']], ['Квиток', ['Звичайний', 'Пільговий']]],
+    'bag'    => [['Багаж', ['Без багажу', 'Валіза', 'Велосипед']], ['Багаж', ['Без багажу', 'Валіза', 'Собака в переносці']],
+                 ['Місце', ['Палуба', 'Салон', 'Каюта']]],
+    'pay'    => [['Оплата', ['Готівка', 'Картка']], ['Оплата', ['Картка', 'Телефон']]],
+];
+/** Найменший набір, у якому трапляються всі пари (2 × 3 пар «квиток × багаж»). */
+const BV_SPEC_PAIRS_MIN = 6;
+
+/** Пари значень рядка [квиток, багаж, оплата]: 't0|b1', 't0|p1', 'b1|p1'. */
+function bv_spec_row_pairs(array $combo): array
+{
+    return ["t{$combo[0]}|b{$combo[1]}", "t{$combo[0]}|p{$combo[2]}", "b{$combo[1]}|p{$combo[2]}"];
+}
+
+function bv_spec_gen_pairs(BvRng $rng, int $missionId): array
+{
+    $f = [];
+    foreach (BV_SPEC_PAIR_FACTORS as $k => $variants) {
+        $f[$k] = $rng->pick($variants);
+    }
+    $combos = [];
+    foreach (array_keys($f['ticket'][1]) as $t) {
+        foreach (array_keys($f['bag'][1]) as $b) {
+            foreach (array_keys($f['pay'][1]) as $p) {
+                $combos[] = [$t, $b, $p];
+            }
+        }
+    }
+    $combos = $rng->shuffle($combos);
+    $label = static fn(array $c) => $f['ticket'][1][$c[0]] . ' · ' . $f['bag'][1][$c[1]] . ' · ' . $f['pay'][1][$c[2]];
+    $names = ['t' => $f['ticket'], 'b' => $f['bag'], 'p' => $f['pay']];
+    $book = [
+        $f['ticket'][0] . ': ' . mb_strtolower(implode(' або ', $f['ticket'][1])) . '.',
+        $f['bag'][0] . ': ' . mb_strtolower(implode(', ', $f['bag'][1])) . '.',
+        $f['pay'][0] . ': ' . mb_strtolower(implode(' або ', $f['pay'][1])) . '.',
+        'Каса порту рахує ціну для кожного поєднання.',
+    ];
+    $def = ['id' => 'pairwise',
+        'show' => ['title' => 'Кожна пара — раз', 'inp' => '12 поєднань умов', 'got' => BV_SPEC_PAIRS_MIN . ' рядків, і кожна пара значень є хоча б раз',
+            'exp' => 'Удвічі менше перевірок, а пари, на яких найчастіше ламається, — усі.', 'labels' => ['Було', 'Вибрано', 'Чому так краще'],
+            'say' => 'Більшість поломок трапляється через одне значення або пару значень. Набір, де кожна пара трапляється хоча б раз, — це pairwise.']];
+
+    return bv_spec_rules('pairwise', 'pairs', $book, $def,
+        ['Пар «' . mb_strtolower($f['ticket'][0]) . ' × ' . mb_strtolower($f['bag'][0]) . '» — шість, тож менше ніж 6 рядків не вистачить.',
+            'Для кожного значення першої умови візьміть по рядку з кожним значенням другої, а третю чергуйте.'],
+        'Каса порту продає квитки на пором. Усіх поєднань <b>12</b>, а часу — на половину. Виберіть <b>найменше</b> рядків, щоб '
+        . '<b>кожна пара</b> значень двох умов трапилася хоча б раз.',
+        ['place_title' => 'Каса порту Багвіля', 'book_title' => 'Умови квитка на пором', 'facts_title' => 'Усі 12 поєднань',
+            'values' => array_map($label, $combos), 'answer' => ['combos' => $combos, 'names' => $names]]);
+}
+
+/** Назва пари для пояснення: «Дитячий» + «Картка». */
+function bv_spec_pair_label(array $r, string $pair): string
+{
+    $out = [];
+    foreach (explode('|', $pair) as $part) {
+        $out[] = '«' . $r['answer']['names'][$part[0]][1][(int) substr($part, 1)] . '»';
+    }
+
+    return implode(' + ', $out);
+}
+
 // ---------- Публічний вигляд, ввід, дія ------------------------------------------------------------------------
 
 function bv_spec_public(array $r): array
 {
     return ['type' => 'spec_scene', 'kind' => $r['kind'], 'mode' => $r['mode'], 'place_title' => $r['place_title'], 'book_title' => $r['book_title'],
         'reqs' => $r['reqs'], 'focus' => $r['focus'], 'facts_title' => $r['facts_title'], 'facts' => $r['facts'], 'values' => $r['values'],
-        'slots' => $r['slots'], 'case_title' => $r['case_title'], 'select' => in_array($r['mode'], ['violated', 'unclear'], true) ? 'one' : 'none',
+        'slots' => $r['slots'], 'case_title' => $r['case_title'], 'select' => in_array($r['mode'], ['violated', 'unclear'], true) ? 'one' : 'none', 'pairs_min' => $r['mode'] === 'pairs' ? BV_SPEC_PAIRS_MIN : null,
         'total' => count($r['bugs']), 'min_found' => (int) $r['min_found'], 'intro' => $r['intro'], 'hints' => count($r['hints']),
         'max_actions' => bv_scene_max_actions(), 'max_wrong' => bv_spec_max_wrong()];
 }
@@ -481,6 +549,44 @@ function bv_scene_spec_act(array $r, array $state, string $op, array $in): array
                 $text = 'Вимогу вибрано правильно. ' . (BV_SPEC_UNCLEAR_WHY[$r['qkinds'][$in['slots']['q']] ?? ''] ?? '');
                 $more = ['slots_wrong' => [$r['slots'][0]['label']]];
             }
+            break;
+        case 'pairs':
+            if ($in['picks'] === []) {
+                return $info('Торкніться рядків, які перевірите.');
+            }
+            $combos = $r['answer']['combos'];
+            $all = [];
+            foreach ($combos as $c) {
+                $all = array_merge($all, bv_spec_row_pairs($c));
+            }
+            $have = [];
+            foreach ($in['picks'] as $i) {
+                foreach (bv_spec_row_pairs($combos[$i]) as $pp) {
+                    $have[$pp] = ($have[$pp] ?? 0) + 1;
+                }
+            }
+            $miss = array_values(array_diff(array_unique($all), array_keys($have)));
+            if ($miss !== []) {
+                $text = 'Не трапляється ' . (count($miss) === 1 ? 'пара' : 'пари') . ': ' . implode('; ', array_map(static fn($p) => bv_spec_pair_label($r, $p), array_slice($miss, 0, 2)))
+                    . (count($miss) > 2 ? ' і ще ' . (count($miss) - 2) : '') . '. Додайте рядок, де вона є.';
+                break;
+            }
+            if (count($in['picks']) > BV_SPEC_PAIRS_MIN) {
+                // Зайві — рядки, усі пари яких є і в інших вибраних рядках.
+                $extra = array_values(array_filter($in['picks'], static function (int $i) use ($combos, $have): bool {
+                    foreach (bv_spec_row_pairs($combos[$i]) as $pp) {
+                        if ($have[$pp] < 2) {
+                            return false;
+                        }
+                    }
+
+                    return true;
+                }));
+                $text = 'Усі пари є, але рядків ' . count($in['picks']) . '. Можна обійтися ' . BV_SPEC_PAIRS_MIN . ': приберіть рядки, усі пари яких уже є в інших.';
+                $more = ['values_wrong' => $extra];
+                break;
+            }
+            $ok = true;
             break;
         default:
             return $info('Майстер не знає, що з цим робити.');

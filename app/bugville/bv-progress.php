@@ -260,7 +260,7 @@ function bv_badge_met(string $key, ?int $param, array $f, PDO $pdo, int $userId)
         $key === 'level_words' => array_filter($levels, static fn($l) => array_diff($l['words'], $f['words']) === []) !== [],
         str_starts_with($key, 'level_') => isset($levels[(int) substr($key, 6)]) && $solved($levels[(int) substr($key, 6)]['missions']),
         $key === 'no_hints' => array_filter($levels, static fn($l) => array_diff($l['missions'], $f['no_hint']) === []) !== [],
-        str_starts_with($key, 'exam_') => bv_exam_passed($pdo, $userId, bv_exam_id((int) substr($key, 5))),
+        str_starts_with($key, 'exam_') => bv_exam_passed($pdo, $userId, BV_EXAM_BASE + (int) substr($key, 5)),   // exam_7 → 9007, exam_10 → 9010, exam_110 → 9110
         default => false,
     };
 }

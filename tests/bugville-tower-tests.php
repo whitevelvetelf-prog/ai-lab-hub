@@ -320,7 +320,7 @@ bv_register_world_missions();
 foreach ([901, 902, 903, 904, 905] as $id) {
     check(bv_world_playable($id), "{$id} грається");
 }
-check(bv_world_next_playable(805) === 901 && bv_world_next_playable(905) === null, '8.5 → 9.1, після 9.5 — нічого');
+check(bv_world_next_playable(805) === 901 && bv_world_next_playable(905) === 1001, '8.5 → 9.1, після 9.5 — 10.1 (Глава 4)');
 $ms = bv_world_missions();
 check($ms[901]['scene'] === 'spec_scene' && $ms[902]['scene'] === 'board_scene' && $ms[903]['scene'] === 'table_scene'
     && $ms[904]['scene'] === 'run_scene' && $ms[905]['scene'] === 'report_scene', 'типи сцен 901–905');
