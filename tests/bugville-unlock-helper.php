@@ -228,9 +228,13 @@ function bvt_moves(array $r): array
             return $mv;
         }
         $buy = ['child_full' => ['0', '1'], 'zero' => ['0', '0'], 'over' => [(string) ($r['kiosk']['m'] + 1), '0'], 'bulk' => ['3', '0'], 'combo' => ['1', '1']];
-        foreach ($r['bugs'] as $b) {
-            $mv[] = ['run', ['a' => $buy[$b][0], 'c' => $buy[$b][1]]];
-            $mv[] = ['flag', []];
+        // Дві проходки: одна покупка може викликати дві поломки одразу (1 дорослий + 1 дитячий: child_full і combo),
+        // а «Це поломка!» записує одну — другу гравець записує, купивши так само ще раз.
+        foreach ([1, 2] as $pass) {
+            foreach ($r['bugs'] as $b) {
+                $mv[] = ['run', ['a' => $buy[$b][0], 'c' => $buy[$b][1]]];
+                $mv[] = ['flag', []];
+            }
         }
 
         return $mv;

@@ -25,7 +25,8 @@ function bv_table_generators(): array
     return ['table_date' => 'bv_table_gen_date', 'table_twin' => 'bv_table_gen_twin', 'table_empty' => 'bv_table_gen_empty',
         'table_swap' => 'bv_table_gen_swap', 'table_report' => 'bv_table_gen_report',
         'table_env' => 'bv_table_gen_env', 'table_log' => 'bv_table_gen_log', 'table_coverage' => 'bv_table_gen_coverage',
-        'table_decision' => 'bv_table_gen_decision', 'table_estimate' => 'bv_table_gen_estimate', 'table_exit' => 'bv_table_gen_exit'];
+        'table_decision' => 'bv_table_gen_decision', 'table_estimate' => 'bv_table_gen_estimate', 'table_exit' => 'bv_table_gen_exit',
+        'table_integration' => 'bv_table_gen_integration', 'table_performance' => 'bv_table_gen_performance'];
 }
 
 function bv_table_max_marks(): int
@@ -624,6 +625,105 @@ function bv_table_gen_exit(BvRng $rng, int $missionId): array
         'Помічник каже: «Усі умови виконано, перевірку закінчуємо!» Звірте журнал: яка умова <b>насправді ще не виконана</b>? '
         . 'Позначте її рядок і натисніть <b>«Перевірити позначене»</b>.',
         ['org' => 'Обсерваторія Багвіля']);
+}
+
+// ---------- Глава 4, Рівень 12 «Міст»: 12.2 «Деталі разом» (integration) і 12.4 «Скільки витримує» (performance) -------
+
+/** Метри з сантиметрів: 245 → «2,45 м». */
+function bv_table_m(int $cm): string
+{
+    return intdiv($cm, 100) . ',' . sprintf('%02d', $cm % 100) . ' м';
+}
+
+/**
+ * 12.2: журнал обміну «Час · Датчик надіслав · Табло показало», 7 рядків. Датчик води шле сантиметри (табло пише метри),
+ * датчик вітру — м/с, лічильник — людей. В одному рядку деталі не зрозуміли одна одну: сантиметри як метри, м/с як км/год
+ * або загублена кома. Позначити будь-яку клітинку цього рядка.
+ */
+function bv_table_gen_integration(BvRng $rng, int $missionId): array
+{
+    $times = bv_table_times($rng, 7, 6, 22);
+    $kind = $rng->pick(['cm', 'wind', 'comma']);
+    $bad = $rng->int(1, 6);
+    $rows = [];
+    $card = [];
+    for ($i = 0; $i < 7; $i++) {
+        $type = $i === $bad ? ($kind === 'wind' ? 'wind' : 'water') : $rng->pick(['water', 'wind', 'people']);
+        switch ($type) {
+            case 'water':
+                $cm = $rng->int(120, 480);
+                $sent = "Рівень води: {$cm} см";
+                $shown = bv_table_m($cm);
+                if ($i === $bad) {
+                    $shown = $kind === 'cm' ? "{$cm} м" : (intdiv($cm, 10) . ',' . ($cm % 10) . ' м');   // кома не на своєму місці: 245 см → «24,5 м»
+                    $card = ['title' => $kind === 'cm' ? 'Сантиметри стали метрами' : 'Кома не на своєму місці',
+                        'inp' => $sent, 'got' => "Табло показало «{$shown}».", 'exp' => 'Має бути «' . bv_table_m($cm) . '».'];
+                }
+                break;
+            case 'wind':
+                $v = $rng->int(3, 25);
+                $sent = "Вітер: {$v} м/с";
+                $shown = "Вітер {$v} м/с";
+                if ($i === $bad) {
+                    $shown = "Вітер {$v} км/год";
+                    $card = ['title' => 'Не ті одиниці вітру', 'inp' => $sent, 'got' => "Табло показало «{$shown}» — це втричі з гаком менше.",
+                        'exp' => "Має бути «Вітер {$v} м/с»."];
+                }
+                break;
+            default:
+                $n = $rng->int(5, 300);
+                $sent = "Людей на мосту: {$n}";
+                $shown = "На мосту {$n} людей";
+        }
+        $rows[] = [$times[$i], $sent, $shown];
+    }
+    $card['say'] = 'Деталі можуть працювати окремо й однаково зламатися разом, коли не розуміють одна одну. Перевірка деталей разом — integration testing.';
+    $bugs = [['id' => 'integration', 'cells' => [[$bad, 0], [$bad, 1], [$bad, 2]], 'card' => $card]];
+
+    return bv_table_rules($rng, 'integration', 'Журнал обміну: датчики моста → табло. Датчик води надсилає сантиметри, табло пише метри; вітер — у м/с.',
+        ['Час', 'Датчик надіслав', 'Табло показало'], $rows, $bugs,
+        ['У кожному рядку порівняйте, що надіслав датчик, і що показало табло: число й одиниці.', '100 см = 1 м: «245 см» на табло — «2,45 м». А 1 м/с — це 3,6 км/год.'],
+        'Датчики моста окремо працюють, табло окремо теж. Але разом вони інколи <b>не розуміють одне одного</b>. Знайдіть рядок журналу, '
+        . 'де табло показало не те, що надіслав датчик, позначте його й натисніть <b>«Перевірити позначене»</b>.',
+        ['org' => 'Новий міст Багвіля']);
+}
+
+/**
+ * 12.4: «Людей на мосту · Табло оновилося за, с». Вимога: поки на мосту до L людей, табло оновлюється не довше ніж за T с.
+ * Рядки за межею L можуть бути повільнішими — це не порушення (вимога про них нічого не каже). Поломка — рядок у межах
+ * L із часом > T.
+ */
+function bv_table_gen_performance(BvRng $rng, int $missionId): array
+{
+    $limit = 100 * $rng->int(4, 6);
+    $t = $rng->pick([2, 3]);
+    $counts = [];
+    for ($n = 100; $n <= $limit + 200; $n += 100) {
+        $counts[] = $n;
+    }
+    $inside = array_values(array_filter(array_keys($counts), static fn($k) => $counts[$k] <= $limit));
+    $bad = $rng->pick(array_slice($inside, 1));
+    $rows = [];
+    foreach ($counts as $k => $n) {
+        if ($n <= $limit) {
+            $sec = $k === $bad ? $t + $rng->int(1, 3) + 0.4 : max(0.4, round($t * $n / $limit - $rng->int(0, 3) / 10, 1));
+        } else {
+            $sec = $t + 2 + ($n - $limit) / 100 * 2;
+        }
+        $rows[] = [(string) $n, number_format($sec, 1, ',', '')];
+    }
+    $badT = $rows[$bad][1];
+    $card = ['title' => 'Табло не встигає', 'inp' => "{$counts[$bad]} людей на мосту", 'got' => "Табло оновилося за {$badT} с.",
+        'exp' => "Поки людей до {$limit}, — не довше ніж за {$t} с.",
+        'say' => 'Як швидко програма відповідає, коли нею користується багато людей одночасно, — це performance, швидкодія під навантаженням.'];
+    $bugs = [['id' => 'performance', 'cells' => [[$bad, 0], [$bad, 1]], 'card' => $card]];
+
+    return bv_table_rules($rng, 'performance', "Вимога: поки на мосту до {$limit} людей, табло оновлюється не довше ніж за {$t} с. Замір навантаження:",
+        ['Людей на мосту', 'Табло оновилося за, с'], $rows, $bugs,
+        ["Спершу знайдіть рядки, де людей не більше {$limit}: лише про них говорить вимога.", "Порівняйте час у цих рядках із {$t} с."],
+        'Майстри влаштували на мосту свято й міряли, як швидко оновлюється табло, коли людей стає більше. Знайдіть рядок, де <b>порушено вимогу</b>, '
+        . 'позначте його й натисніть <b>«Перевірити позначене»</b>.',
+        ['org' => 'Новий міст Багвіля']);
 }
 
 // ---------- Що бачить браузер -----------------------------------------------------------------------------------

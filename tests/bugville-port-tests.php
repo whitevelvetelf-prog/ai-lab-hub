@@ -282,7 +282,6 @@ echo "\n== Світ ==\n";
 bv_register_world_missions();
 $ms = bv_world_missions();
 check(array_filter([1001, 1002, 1003, 1004, 1005], static fn($id) => !bv_world_playable($id)) === [], '1001–1005 граються');
-check(array_filter([1201, 1205], static fn($id) => bv_world_playable($id)) === [], '1201+ — «скоро»');
 check(bv_world_next_playable(905) === 1001 && bv_world_next_playable(1005) === 1101, 'після 9.5 — 10.1; після 10.5 — 11.1');
 $ch4 = bv_world()[3];
 check($ch4['status'] === 'open' && $ch4['access'] === 'free' && array_column($ch4['levels'], 'title') === ['Порт', 'Обсерваторія', 'Міст'], 'Глава 4 відкрита, безкоштовна, рівні Порт / Обсерваторія / Міст');

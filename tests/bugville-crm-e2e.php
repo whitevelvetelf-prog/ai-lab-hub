@@ -123,12 +123,12 @@ try {
     check(str_contains(page($ju, $base . '/crm-bugville.php')['location'], 'account.php'), 'user — на account.php');
     $ja = $login($mk('admin'));
     $home = page($ja, $base . '/crm-bugville.php');
-    check($home['code'] === 200 && substr_count($home['body'], 'view=mission&amp;m=') === 60 && str_contains($home['body'], 'Ще будуються:'), 'admin: 60 місій у списку, Рівні 11–12 — «ще будуються»');
+    check($home['code'] === 200 && substr_count($home['body'], 'view=mission&amp;m=') === 60 && !str_contains($home['body'], 'Ще будуються:'), 'admin: 60 місій у списку, усі мають сцену (Глава 4 — Етапи L–N)');
     $wsv = page($ja, $base . '/crm-bugville.php?view=workshop');
     check($wsv['code'] === 200 && str_contains($wsv['body'], 'Каталог Майстерні: 12 предметів') && substr_count($wsv['body'], '<svg class="bvw-look__svg"') === 8
         && substr_count($wsv['body'], 'bvw-swatch bvw-bg--') === 4 && !str_contains($wsv['body'], '<form' . ' method="post" class="bvc-ws'), 'admin: вкладка «Майстерня» — 12 предметів (8 малюнків, 4 фони), лише перегляд');
-    check(str_contains($home['body'], 'менше 6 активних варіантів (0)') && str_contains($home['body'], 'Місій із попередженнями: 11 з 60') && substr_count($home['body'], 'немає генератора для іспиту') === 10,
-        'попередження: 2.5 «менше 6» (варіанти вимкнено на час тесту) і 10.1–11.5 без питань іспиту (до Етапу O)');
+    check(str_contains($home['body'], 'менше 6 активних варіантів (0)') && str_contains($home['body'], 'Місій із попередженнями: 16 з 60') && substr_count($home['body'], 'немає генератора для іспиту') === 15,
+        'попередження: 2.5 «менше 6» (варіанти вимкнено на час тесту) і 10.1–12.5 без питань іспиту (до Етапу O)');
     check(str_contains(page($ja, $base . '/account.php')['body'], 'crm-bugville.php'), 'посилання «Багвіль» у CRM кабінету адміна');
 
     echo "Варіанти місії 2.5 (пул)\n";

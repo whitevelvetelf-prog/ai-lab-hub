@@ -123,7 +123,9 @@ function bv_world(bool $reset = false): array
         // Глава 4, Етап L (Рівень 10 «Порт»): «Таблиця», «Карта станів» (state_scene), «Книга вимог» (pairs), «Дошка майстрів».
         1001 => 'table_decision', 1002 => 'state_ferry', 1003 => 'spec_pairs', 1004 => 'board_guess', 1005 => 'board_usecase',
         // Етап M (Рівень 11 «Обсерваторія»): «Дошка майстрів», «Скринька звітів», «Таблиця».
-        1101 => 'board_risk', 1102 => 'report_impact', 1103 => 'table_estimate', 1104 => 'report_plan', 1105 => 'table_exit'];
+        1101 => 'board_risk', 1102 => 'report_impact', 1103 => 'table_estimate', 1104 => 'report_plan', 1105 => 'table_exit',
+        // Етап N (Рівень 12 «Міст»): «Дошка майстрів», «Таблиця», «Книга вимог».
+        1201 => 'board_unit', 1202 => 'table_integration', 1203 => 'spec_acceptance', 1204 => 'table_performance', 1205 => 'board_usability'];
     $sceneType = static fn(string $g): string => match (explode('_', $g, 2)[0]) {
         'machine' => 'input_machine', 'form' => 'form_scene', 'table' => 'table_scene', 'board' => 'board_scene', 'kiosk' => 'kiosk_scene', 'spec' => 'spec_scene', 'run' => 'run_scene', 'state' => 'state_scene', default => 'report_scene'};
     $m = static fn(int $id, string $n, string $title, string $word, string $mode) =>

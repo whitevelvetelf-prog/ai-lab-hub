@@ -101,6 +101,7 @@ $chDone = static fn(array $c): bool => array_filter(array_merge(...array_map(sta
 $ch1Done = $openChapters !== [] && $chDone($openChapters[0]);
 $ch2Done = isset($openChapters[1]) && (int) $openChapters[1]['id'] === 2 && $chDone($openChapters[1]);
 $ch3Done = isset($openChapters[2]) && (int) $openChapters[2]['id'] === 3 && $chDone($openChapters[2]);
+$ch4Done = isset($openChapters[3]) && (int) $openChapters[3]['id'] === 4 && $chDone($openChapters[3]);
 // Обраний будинок: той, де наступна місія (інша глава або все пройдено — останній відкритий рівень глави).
 $selLevel = (int) $levels[0]['id'];
 foreach ($levels as $lv) {
@@ -552,6 +553,15 @@ bv_page_start('Місто', ['user' => $account, 'back' => '/', 'next' => 'bugvi
                 Нове чарівне слово: <strong lang="en">QA</strong> [кʼю-éй] — quality assurance, турбота про якість продукту на кожному кроці.</p>
             <p><?= $saveId === null ? 'Підсумковий іспит Junior і грамота — для акаунтів ' . bv_min_age() . '+: створіть акаунт, і прогрес збережеться.'
                 : 'Далі — підсумковий іспит Junior: він відкривається, коли складено всі девʼять іспитів рівнів.' ?></p>
+        </section>
+    <?php endif; ?>
+
+    <?php if ($ch4Done && (int) $chapter['id'] === 4): ?>
+        <section class="bvh-card bvh-reveal" aria-labelledby="bvh-reveal4-h">
+            <h2 id="bvh-reveal4-h">Тепер ви плануєте перевірку до того, як натиснути</h2>
+            <p>Таблиця рішень, стани, пари, досвід і сценарії; ризики, шкода, оцінка часу, план і умови завершення; деталь окремо й разом,
+                приймання, швидкодія і зручність. Так працює тестувальник шляху Middle: спершу думає, що й у якому порядку перевіряти.
+                Нове чарівне слово: <strong lang="en">test design</strong> [тест дизáйн] — складання перевірок.</p>
         </section>
     <?php endif; ?>
 

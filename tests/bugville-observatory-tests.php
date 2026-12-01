@@ -242,8 +242,7 @@ check(str_contains(bv_scene_explain($sum, 'table_scene', $r), 'Умови зав
 echo "\n== Світ ==\n";
 bv_register_world_missions();
 check(array_filter([1101, 1102, 1103, 1104, 1105], static fn($id) => !bv_world_playable($id)) === [], '1101–1105 граються');
-check(array_filter([1201, 1205], static fn($id) => bv_world_playable($id)) === [], 'Рівень 12 — «скоро»');
-check(bv_world_next_playable(1005) === 1101 && bv_world_next_playable(1105) === null, 'після 10.5 — 11.1; після 11.5 — нічого');
+check(bv_world_next_playable(1005) === 1101 && bv_world_next_playable(1105) === 1201, 'після 10.5 — 11.1; після 11.5 — 12.1');
 
 echo "\nУсього перевірок: {$total}, хибних: {$fails}\n";
 exit($fails === 0 ? 0 : 1);
