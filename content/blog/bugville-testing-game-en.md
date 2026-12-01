@@ -1,0 +1,110 @@
+---
+title: "Bugville: a free game where you learn software testing by hunting bugs across a whole town"
+description: "Bugville is a free browser game about software testing: boundary values, bug reports, test cases, smoke and regression testing through a vending machine, a post office, a railway station and a fair. 45 missions, exams, a Junior certificate, no ads and no sign-up."
+date: "2026-12-01"
+updated: "2026-12-01"
+---
+
+# Bugville: learn software testing by hunting bugs
+
+Imagine a town where everything is slightly broken. The vending machine charges you for zero bottles. The post office form happily accepts the phone number "067abc1234". At the library a book was "returned" before it was even lent out. At the station one ticket machine out of four prints an extra ticket. And Master Gaika, the town's only repairman, cannot keep up.
+
+This is **Bugville**, a free educational game on AI LAB HUB. You help the master find bugs, and he tells you what professionals call those bugs and the things you just did. By the end of chapter three it turns out you have been doing exactly what software testers are paid for.
+
+You can [open Bugville](/bugville.php) right now without signing up (switch the language to EN at the top of the page). The first mission takes two or three minutes.
+
+## Bugville at a glance
+
+- **What it is:** a browser game about finding bugs in software, in Ukrainian and English. It works on phones and computers, with nothing to install.
+- **How big:** three Junior chapters are open now: 9 buildings and 45 missions. Four more chapters (Middle and Senior) are in progress.
+- **Price:** free, with no ads and no real-money purchases.
+- **Who it is for:** anyone curious about QA, career changers moving into IT, teenagers and adults. Children can play as guests.
+- **What it teaches:** boundary values and equivalence classes, testing forms and tables, bug reports, severity and priority, test cases, checklists, smoke and regression testing, release decisions.
+
+## Why a game and not another course
+
+You can read testing theory in an evening: "check the boundaries", "write expected and actual results". The hard part is noticing a bug when it is right in front of you and describing it so that someone else can reproduce it on the first try. That skill only comes with practice.
+
+In Bugville you don't read about boundaries. You stand in front of a vending machine whose sticker says "buy 1 to 6 at a time" and decide what to type. Zero? Seven? Minus two? One and a half? The machine reacts like real software, and you decide whether it is a bug. The proper term arrives after you have done the thing yourself: experience first, the word second.
+
+## How the town is built
+
+Bugville is made of chapters, chapters of buildings (levels), and each building has five missions. Missions unlock one after another.
+
+### Chapter 1 "First bugs": numbers, forms and tables
+
+**The Vending Machine** teaches the tester's first rule: bugs love to hide at the edges. You count the change, then check zero, the per-purchase limit, negative numbers, letters and decimals. The final mission hides five bugs, and you need at least three.
+
+**The Post Office** is all about forms: required fields, strange email addresses, letters in a phone number, names that are too long and the double-clicked "Send" button.
+
+**The Library** has a lending table with impossible dates, duplicate rows, empty cells and swapped columns. The last mission is your first report: expected versus actual.
+
+### Chapter 2 "Tell about the bug": writing bug reports
+
+At the **Town Hall** the masters can't make sense of notes like "EVERYTHING IS BROKEN!!!". You rewrite them: a specific title, steps in order, facts instead of guesses, and one bug per report.
+
+At the **Railway Station** bugs are trickier: they don't always happen. You reproduce them, find the shared condition in an observation log ("only at ticket machine 3", "only on small screens"), pick a clear screenshot, read an event log and find the version after which things broke.
+
+In the **Dispatch Office** you decide what to do with reports: severity versus priority (not the same thing!), the report's path from New to Closed, retesting a fix and telling a bug from a feature.
+
+### Chapter 3 "Like a real job": requirements, test runs and releases
+
+The **Bakery** takes cake orders by written rules. You check orders against requirements, build a test case, sort valid and invalid data, pick one value from each equivalence class and write a checklist.
+
+At the **Fair** it is opening day and every device has a new version. What do you check in five minutes (smoke)? What could a price change break (regression)? Then a real test run with "passed", "failed" and "blocked" marks, free exploratory testing and an honest summary.
+
+The **Tower** is a mini-project: the town launches the "Bugville Festival" app, and you work in the team from the first vague requirement to the release decision.
+
+## Scenes where you act instead of guess
+
+Most missions are small interactive scenes: a vending machine with a keypad, a post office form, a table where you mark suspicious cells, a box of bug reports, a board of cards, a ticket machine, a book of requirements and a test run. No dragging is needed, everything works with taps, the keyboard and a screen reader.
+
+Every player gets **their own variants**: prices, limits, dates, names and bug locations change every time, and the server checks everything. Copying a friend's answers simply doesn't work.
+
+## Magic words: the tester's English
+
+After each mission Master Gaika gives you a "magic word", a professional English term with a pronunciation guide and an example sentence: bug, boundary, expected and actual, reproduce, severity and priority, retest, test case, smoke, regression, blocker and 35 more. They collect in the Book of Magic Words, where account holders can practise them.
+
+## Ranks, badges, the Bug of the Day and the Workshop
+
+- **Stars and XP** raise your rank from "Apprentice Bug Hunter" to "Chief Master of Bugville".
+- **Badges** for your first bug, three stars, finished levels, learned words, exams and daily streaks.
+- **Bug of the Day**: one short scene a day, the same for everyone. Find at least two of three bugs to keep your streak.
+- **The Workshop**, where game coins (never real money) buy frames, stickers and map backgrounds. Decorations give no advantage.
+- **The leaderboard** for the week, the month and all time shows only nicknames, points, ranks and badge counts, with at most 300 XP per day counted.
+
+## Exams and the Junior certificate
+
+Each building ends with a level exam: 5 tasks, a 70% pass mark and a retry after an hour. After all nine level exams the **final "Bugville Junior" exam** opens: 15 tasks, five from each chapter, with an 80% pass mark. Passing it earns the "Bugville Junior" badge and a printable Junior certificate. Exams, certificates and saved progress are available to account holders aged 16 and over.
+
+## Safe for children and private
+
+- **No sign-up needed:** guests play without a name or email, and their progress lives only in the browser session.
+- **No ads, no purchases, no chats** between players.
+- **No AI inside the game:** variants come from the game's own generator, and the server checks them by rules.
+- **Minimal data:** technical data of guest attempts is stored without names or plain IP addresses and deleted automatically after 24 hours.
+
+## What's next
+
+Chapters 1–3 make up the Junior path. Next on the town map: Chapter 4 "Planning tests" (decision tables, states, pairwise testing, risks, estimates and test plans), Chapter 5 "Helpers and tools", Chapter 6 "Team and risks" and Chapter 7 "Quality of the whole product".
+
+## Start in five minutes
+
+1. Open [Bugville](/bugville.php) and switch to EN at the top.
+2. Play mission 1.1: buy a bottle, count the change yourself and catch the machine's mistake.
+3. Look up your first magic word in the [Book of Magic Words](/bugville-words.php).
+4. Play the [Bug of the Day](/bugville-daily.php) to start your streak.
+5. [Create an account](/register.php) to save progress, take exams and join the leaderboard.
+
+## FAQ
+
+**Is Bugville really free?**
+Yes. No ads, no subscriptions, no purchases.
+
+**Do I need IT experience?**
+No. The first chapter starts with a vending machine and change from a banknote.
+
+**Will the game get me a testing job?**
+Not by itself, but it gives you the basics, practised hands-on. After that, practise on the training sites listed in [Practice sites for testers](blog-post.php?slug=qa-practice-sites).
+
+*This description reflects the game as of 1 December 2026. Bugville keeps growing: new chapters, missions and decorations will appear on the town map.*

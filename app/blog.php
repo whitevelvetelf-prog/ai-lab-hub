@@ -153,6 +153,10 @@ const BLOG_ARTICLES = [
         'uk' => 'ai-dlya-video-ua.md',
         'en' => 'ai-for-video-en.md',
     ],
+    'bugville-testing-game' => [
+        'uk' => 'bagvil-gra-pro-testuvannya-ua.md',
+        'en' => 'bugville-testing-game-en.md',
+    ],
 ];
 
 /**
@@ -202,6 +206,7 @@ const BLOG_ARTICLE_TOPICS = [
     'llm-app-testing' => ['development-it/testing', 'development-it/llmops', 'cybersecurity/appsec'],
     'yoga-at-home' => ['sports/yoga', 'sports/sports-fitness'],
     'ai-for-video' => ['multimedia/video-generation', 'multimedia/video-editing', 'multimedia/ai-avatars'],
+    'bugville-testing-game' => ['development-it/qa-practice', 'development-it/testing'],
 ];
 
 /**
