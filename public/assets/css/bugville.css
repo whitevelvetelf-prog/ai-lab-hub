@@ -51,6 +51,27 @@ img, svg { max-width: 100%; }
 .bv-top__brand { display: inline-flex; align-items: center; gap: 8px; color: #fff; text-decoration: none; font-weight: 700; font-size: 18px; min-height: 44px; }
 .bv-top__brand img { border-radius: 6px; background: #fff; }
 .bv-top__spacer { flex: 1; }
+/* Перехід на головну сайту: іконка будиночка + «AI LAB HUB»; на вузьких екранах лише іконка (ціль 44 px). */
+.bv-top__home {
+    display: inline-flex; align-items: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 10px; margin-left: 4px;
+    justify-content: center; color: #fff; text-decoration: none; font-weight: 600; font-size: 14px; border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, .28);
+}
+.bv-top__home:hover { background: rgba(255, 255, 255, .12); }
+@media (max-width: 640px) {
+    .bv-top__home { padding: 0; width: 44px; margin-left: 2px; }
+    .bv-top__home-t { display: none; }
+}
+/* Кнопки шапки не стискаються; на вузьких телефонах назва «Багвіль» біля логотипа — лише для екранних читачів. */
+.bv-top__btn, .bv-top__home, .bv-top__link, .bv-top .site-lang { flex-shrink: 0; }
+.bv-top__brand { min-width: 0; }
+@media (max-width: 440px) {
+    .bv-top__brand span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .bv-top__brand img { flex-shrink: 0; }
+}
+@media (max-width: 340px) {
+    .bv-top__brand { display: none; }   /* найвужчі екрани: «Назад», «На головну», «Поділитися», мова й вхід важливіші */
+}
 .bv-top__link {
     display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px;
     color: #fff; text-decoration: none; font-weight: 600; border-radius: 10px;

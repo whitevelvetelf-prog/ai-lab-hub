@@ -79,6 +79,10 @@ function bv_page_start(string $title, array $o = []): void
         <img src="/logo.png" alt="" width="28" height="28">
         <span>Багвіль</span>
     </a>
+    <a class="bv-top__home" href="/" aria-label="На головну AI LAB HUB" title="На головну AI LAB HUB">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 11l8-7 8 7M6.5 9.5V20h4v-6h3v6h4V9.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="bv-top__home-t" aria-hidden="true">AI LAB HUB</span>
+    </a>
     <span class="bv-top__spacer"></span>
     <button type="button" class="bv-top__btn bv-share" aria-label="Поділитися">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></g></svg>
