@@ -1,6 +1,6 @@
 ---
 title: "Bugville: a free game where you learn software testing by hunting bugs across a whole town"
-description: "Bugville is a free browser game about software testing: boundary values, bug reports, test cases, smoke and regression testing through a vending machine, a post office, a railway station and a fair. 45 missions, exams, a Junior certificate, no ads and no sign-up."
+description: "Bugville is a free browser game about software testing: boundary values, bug reports, test cases, smoke and regression testing decision tables and test plans through a vending machine, a post office, a railway station, a port and a bridge. 60 missions, exams, a Junior certificate, no ads and no sign-up."
 date: "2026-12-01"
 updated: "2026-12-01"
 ---
@@ -16,10 +16,10 @@ You can [open Bugville](/bugville.php) right now without signing up (switch the 
 ## Bugville at a glance
 
 - **What it is:** a browser game about finding bugs in software, in Ukrainian and English. It works on phones and computers, with nothing to install.
-- **How big:** three Junior chapters are open now: 9 buildings and 45 missions. Four more chapters (Middle and Senior) are in progress.
+- **How big:** four chapters are open now, the whole Junior path and the first Middle chapter: 12 buildings and 60 missions. Three more chapters are in progress.
 - **Price:** free, with no ads and no real-money purchases.
 - **Who it is for:** anyone curious about QA, career changers moving into IT, teenagers and adults. Children can play as guests.
-- **What it teaches:** boundary values and equivalence classes, testing forms and tables, bug reports, severity and priority, test cases, checklists, smoke and regression testing, release decisions.
+- **What it teaches:** boundary values and equivalence classes, testing forms and tables, bug reports, severity and priority, test cases, checklists, smoke and regression testing, release decisions, and on the Middle path decision tables, state transitions, pairwise testing, risks, estimates, test plans, exit criteria, unit, integration and acceptance testing, performance and usability.
 
 ## Why a game and not another course
 
@@ -55,6 +55,14 @@ At the **Fair** it is opening day and every device has a new version. What do yo
 
 The **Tower** is a mini-project: the town launches the "Bugville Festival" app, and you work in the team from the first vague requirement to the release decision.
 
+### Chapter 4 "Planning tests": the first step of the Middle path
+
+At the **Port** you check a decision table of ferry discounts, press buttons on the ferry's control panel to catch a transition that should not happen, pick 6 of 12 ticket combinations so that every pair of values appears at least once, use a log of past bugs to decide where to start, and lay out a use case with its "no seats left" path.
+
+The **Observatory** launches a night-tour app: you sort its parts by risk, estimate the impact of a failure, find the mistake in a time estimate, build a test plan from the client's letter and spot the exit criterion that is marked "yes" but is not met.
+
+The **Bridge** with its sensors and display teaches unit, integration and acceptance testing, performance under load and usability: a sign that is too small to read is a problem too, even if nothing is broken.
+
 ## Scenes where you act instead of guess
 
 Most missions are small interactive scenes: a vending machine with a keypad, a post office form, a table where you mark suspicious cells, a box of bug reports, a board of cards, a ticket machine, a book of requirements and a test run. No dragging is needed, everything works with taps, the keyboard and a screen reader.
@@ -63,7 +71,7 @@ Every player gets **their own variants**: prices, limits, dates, names and bug l
 
 ## Magic words: the tester's English
 
-After each mission Master Gaika gives you a "magic word", a professional English term with a pronunciation guide and an example sentence: bug, boundary, expected and actual, reproduce, severity and priority, retest, test case, smoke, regression, blocker and 35 more. They collect in the Book of Magic Words, where account holders can practise them.
+After each mission Master Gaika gives you a "magic word", a professional English term with a pronunciation guide and an example sentence: bug, boundary, expected and actual, reproduce, severity and priority, retest, test case, smoke, regression, blocker, decision table, risk, test plan and 47 more. They collect in the Book of Magic Words, where account holders can practise them.
 
 ## Ranks, badges, the Bug of the Day and the Workshop
 
@@ -86,7 +94,7 @@ Each building ends with a level exam: 5 tasks, a 70% pass mark and a retry after
 
 ## What's next
 
-Chapters 1–3 make up the Junior path. Next on the town map: Chapter 4 "Planning tests" (decision tables, states, pairwise testing, risks, estimates and test plans), Chapter 5 "Helpers and tools", Chapter 6 "Team and risks" and Chapter 7 "Quality of the whole product".
+Chapters 1–3 make up the Junior path, and Chapter 4 "Planning tests" opens the Middle path, with its own exams and badges. Next on the town map: Chapter 5 "Helpers and tools", Chapter 6 "Team and risks" and Chapter 7 "Quality of the whole product".
 
 ## Start in five minutes
 
