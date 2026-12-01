@@ -61,6 +61,13 @@ function bv_badges_content(): array
         ['key' => 'exam_8', 'title' => 'Іспит: Ярмарок', 'description' => 'Складено іспит рівня «Ярмарок».', 'param' => null],
         ['key' => 'exam_9', 'title' => 'Іспит: Вежа', 'description' => 'Складено іспит рівня «Вежа».', 'param' => null],
         ['key' => 'exam_10', 'title' => 'Junior Багвіля', 'description' => 'Складено підсумковий іспит Junior.', 'param' => null],
+        // Глава 4 (Етап O): назви з документа «Багвіль: Глава 4 — пропозиція»; exam_N = іспит 9000 + N (Порт — 9110).
+        ['key' => 'level_10', 'title' => 'Лоцман порту', 'description' => 'Пройдено всі місії рівня «Порт».', 'param' => null],
+        ['key' => 'level_11', 'title' => 'Зоряний планувальник', 'description' => 'Пройдено всі місії рівня «Обсерваторія».', 'param' => null],
+        ['key' => 'level_12', 'title' => 'Мостовий інспектор', 'description' => 'Пройдено всі місії рівня «Міст».', 'param' => null],
+        ['key' => 'exam_110', 'title' => 'Іспит: Порт', 'description' => 'Складено іспит рівня «Порт».', 'param' => null],
+        ['key' => 'exam_111', 'title' => 'Іспит: Обсерваторія', 'description' => 'Складено іспит рівня «Обсерваторія».', 'param' => null],
+        ['key' => 'exam_112', 'title' => 'Іспит: Міст', 'description' => 'Складено іспит рівня «Міст».', 'param' => null],
     ];
 }
 

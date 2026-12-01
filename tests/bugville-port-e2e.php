@@ -47,8 +47,7 @@ try {
     check(str_contains($home, 'шляху Middle') && str_contains($home, 'bugville-mission.php?m=1001'), 'привітання шляху Middle й кнопка до 10.1');
     check(str_contains($home, 'Порт') && str_contains($home, 'Обсерваторія') && str_contains($home, 'Міст'), 'будинки Порт / Обсерваторія / Міст');
     check(!str_contains($home, 'bugville-mission.php?m=1002') && !str_contains($home, 'bugville-mission.php?m=1101'), '10.2 закрита, Рівень 11 — без посилань');
-    // Пул іспиту Порту (9110) зʼявиться в Етапі O; до того — «готується», і жодного посилання на Junior (e=10) з картки Порту.
-    check(str_contains($home, 'Іспит рівня — готується') && !str_contains($home, 'bugville-exam.php?e=10"'), 'іспит Порту готується (9010 лишається за Junior)');
+    check(str_contains($home, 'bugville-exam.php?e=110"') && !str_contains($home, 'bugville-exam.php?e=10"'), 'іспит Порту — e=110 (9010 лишається за Junior)');
     check(!preg_match('~Глава 4\. Планування перевірок <span class="bvh-chip is-muted">скоро~u', $home), 'Глави 4 немає серед «скоро»');
     $ex = bvt_http($jar, $base . '/bugville-exam.php?e=110');
     check($ex['code'] === 200 && str_contains($ex['body'], 'Порт'), 'сторінка іспиту e=110 — «Порт»');

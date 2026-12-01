@@ -530,6 +530,7 @@ function bv_pool_content(): array
 
 /**
  * Пули іспитів рівнів 9001–9009: усі 5 місій рівня з вагою 3 (разом 15 = 3 × 5 завдань).
+ * Іспити рівнів 10–12 (Глава 4): 9110–9112, так само по 5 місій з вагою 3.
  * Підсумковий іспит Junior 9010: усі 45 місій Глав 1–3 з вагою 1 (разом 45 = 3 × 15 завдань).
  * @return array<int, list<array{mission:int, weight:int}>>
  */
@@ -542,6 +543,10 @@ function bv_exam_pool_content(): array
         7 => [701, 702, 703, 704, 705], 8 => [801, 802, 803, 804, 805], 9 => [901, 902, 903, 904, 905]] as $level => $ms) {
         $out[9000 + $level] = array_map(static fn($m) => ['mission' => $m, 'weight' => 3], $ms);
         $all = array_merge($all, $ms);
+    }
+    // Глава 4: іспити рівнів 10–12 — 9110–9112 (9010 зайнятий підсумковим Junior; bv_exam_id).
+    foreach ([10 => [1001, 1002, 1003, 1004, 1005], 11 => [1101, 1102, 1103, 1104, 1105], 12 => [1201, 1202, 1203, 1204, 1205]] as $level => $ms) {
+        $out[9100 + $level] = array_map(static fn($m) => ['mission' => $m, 'weight' => 3], $ms);
     }
     $out[9010] = array_map(static fn($m) => ['mission' => $m, 'weight' => 1], $all);
 
