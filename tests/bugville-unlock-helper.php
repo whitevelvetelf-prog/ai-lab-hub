@@ -51,7 +51,7 @@ function bvt_unlock(string $base, string $jar, PDO $pdo, int $target): int
     // Уже пройдені (кнопка «Ще раз» на сторінці міста) не переграємо — менше запитів, без упору в ліміт частоти.
     // Сторінка міста показує одну главу (?ch=N) — збираємо пройдені з усіх відкритих.
     $done = [];
-    foreach ([$page['body'], bvt_http($jar, $base . '/bugville.php?ch=1')['body'], bvt_http($jar, $base . '/bugville.php?ch=2')['body'], bvt_http($jar, $base . '/bugville.php?ch=3')['body'], bvt_http($jar, $base . '/bugville.php?ch=4')['body']] as $html) {
+    foreach ([$page['body'], bvt_http($jar, $base . '/bugville.php?ch=1')['body'], bvt_http($jar, $base . '/bugville.php?ch=2')['body'], bvt_http($jar, $base . '/bugville.php?ch=3')['body'], bvt_http($jar, $base . '/bugville.php?ch=4')['body'], bvt_http($jar, $base . '/bugville.php?ch=5')['body']] as $html) {
         preg_match_all('~class="bvh-again" href="bugville-mission\.php\?m=(\d+)"~', $html, $dm);
         $done += array_flip(array_map('intval', $dm[1]));
     }
@@ -247,6 +247,15 @@ function bvt_moves(array $r): array
         $mv[] = ['flag', []];
 
         return $mv;
+    }
+    if ($r['type'] === 'api_scene') {   // «Консоль запитів» (Глава 5): запит доручення / запит із поломкою, тоді «Це поломка!»
+        if ($r['mode'] === 'compose') {
+            return [['send', ['m' => $r['goal']['m'], 'p' => $r['goal']['p'], 'n' => $r['goal']['n'], 'k' => true]]];
+        }
+        $b = $r['bug'];
+
+        return [['send', ['m' => $b['m'], 'p' => $b['p'], 'n' => $b['m'] === 'post' ? 2 : 0, 'k' => $r['mode'] !== 'token']],
+            ['flag', $r['mode'] === 'find' ? ['f' => $b['field']] : []]];
     }
     if ($r['type'] === 'spec_scene') {   // «Книга вимог» (Глава 3): правильне правило / варіанти / по значенню з кожної сімʼї
         $in = match ($r['mode']) {

@@ -2385,7 +2385,234 @@
         if (keyBtns[0]) { keyBtns[0].focus({ preventScroll: true }); }
     }
 
-    window.BVScene = { machine: machine, form: form, table: table, report: report, board: board, kiosk: kiosk, spec: spec, run: run, state: state, Mentor: Mentor, Collection: Collection, Log: Log, finale: finale, stamp: stamp, pop: pop, Sound: Sound };
+    // ---------- Сцена «Консоль запитів» (api_scene, Глава 5) ----------
+    // Запит складається з кнопок: дія, адреса, кількість і ключ доступу (op 'send' {m, p, n, k}); відповідь каси — код і рядки
+    // «поле: значення». У режимах find / token — «Це поломка!» про останню відповідь (op 'flag' {f} або {}). Як відповідає каса
+    // і де поломка — лише на сервері; справжніх запитів у мережу немає.
+    var WIRE_SVG = '<svg class="bvs-hall__svg" viewBox="0 0 120 70" aria-hidden="true" focusable="false">'
+        + '<path d="M60 4v20M48 12h24" stroke="#00032c" stroke-width="3" stroke-linecap="round"/>'
+        + '<rect x="22" y="24" width="76" height="40" rx="5" fill="#fff8e6" stroke="#00032c" stroke-width="3"/>'
+        + '<rect x="30" y="32" width="60" height="18" rx="3" fill="#0f1a3d"/>'
+        + '<g fill="#4fe0b6"><rect x="35" y="38" width="10" height="4"/><rect x="48" y="38" width="4" height="4"/><rect x="55" y="38" width="14" height="4"/></g>'
+        + '<circle cx="60" cy="4" r="3" fill="#ffd23f"/><path d="M4 58q10-8 18 0M98 58q10-8 18 0" fill="none" stroke="#4fe0b6" stroke-width="3" stroke-linecap="round"/></svg>';
+
+    function api(o) {
+        var sc = o.scene;
+        var busy = false;
+        var locked = false;
+        var finished = false;
+        var host = o.host;
+        while (host.firstChild) { host.removeChild(host.firstChild); }
+        host.setAttribute('aria-busy', 'false');
+        var root = el('div', 'bvs');
+        var top = el('div', 'bvs-top');
+        var stats = el('div', 'bvs-stats');
+        var chipS = el('div', 'bvs-chip');
+        chipS.appendChild(Sound.button());
+        stats.appendChild(chipS);
+        top.appendChild(stats);
+        root.appendChild(top);
+
+        var grid = el('div', 'bvs-grid');
+        var stage = el('section', 'bvs-scene bvs-hall');
+        stage.setAttribute('aria-label', 'Телеграф: ' + sc.place_title);
+        stage.appendChild(svgEl(BACKDROP));
+        var art = el('div', 'bvs-hall__box');
+        art.appendChild(svgEl(WIRE_SVG));
+        stage.appendChild(art);
+
+        var desk = el('div', 'bvs-desk bvs-desk--wide');
+        var box = el('section', 'bvs-kiosk bvs-api');
+        box.appendChild(el('span', 'bvs-paper__org', 'Консоль запитів · ' + sc.place_title));
+        var req = { m: 'get', p: 'schedule', n: 0, k: true };
+        var groups = {};
+        function group(key, title, opts) {
+            var fs = el('div', 'bvs-api__row');
+            fs.appendChild(el('span', 'bvs-api__lbl', title));
+            var wrap = el('div', 'bvs-api__opts');
+            wrap.setAttribute('role', 'group');
+            wrap.setAttribute('aria-label', title);
+            var btns = [];
+            opts.forEach(function (op) {
+                var b = el('button', 'bvs-api__opt', op[1]);
+                b.type = 'button';
+                b.addEventListener('click', function () { req[key] = op[0]; paint(); Sound.tone(480, 0.04, 'sine'); });
+                wrap.appendChild(b);
+                btns.push({ v: op[0], b: b });
+            });
+            fs.appendChild(wrap);
+            box.appendChild(fs);
+            groups[key] = btns;
+        }
+        group('m', 'Дія', Object.keys(sc.methods).map(function (k) { return [k, sc.methods[k]]; }));
+        group('p', 'Адреса', Object.keys(sc.paths).map(function (k) { return [k, sc.paths[k]]; }));
+        var ns = [[0, '—']];
+        for (var i = 1; i <= sc.max_n; i++) { ns.push([i, String(i)]); }
+        group('n', 'Кількість квитків', ns);
+        group('k', 'Ключ доступу', [[true, 'З ключем'], [false, 'Без ключа']]);
+        var line = el('p', 'bvs-api__line');
+        line.setAttribute('aria-live', 'polite');
+        box.appendChild(line);
+        var sendB = el('button', 'bvs-buy', 'Надіслати');
+        sendB.type = 'button';
+        sendB.addEventListener('click', function () { send('send', { m: req.m, p: req.p, n: req.n, k: req.k }); });
+        box.appendChild(sendB);
+        desk.appendChild(box);
+
+        var resp = el('section', 'bvs-note bvs-api__resp');
+        resp.appendChild(el('span', 'bvs-paper__org', 'Відповідь каси'));
+        var codeP = el('p', 'bvs-api__code', 'Ще нічого не надіслано');
+        codeP.setAttribute('aria-live', 'polite');
+        resp.appendChild(codeP);
+        var body = el('ul', 'bvs-api__body');
+        resp.appendChild(body);
+        var picked = null;
+        var lineBtns = [];
+        var flag = null;
+        if (sc.flag) {
+            flag = el('button', 'bvs-buy bvs-buy--alt', 'Це поломка!');
+            flag.type = 'button';
+            flag.disabled = true;
+            flag.addEventListener('click', function () { send('flag', sc.pick_line ? { f: picked } : {}); });
+            resp.appendChild(flag);
+        }
+        var msg = el('div', 'bvs-msg', sc.mode === 'compose' ? 'Складіть запит із частин і натисніть «Надіслати».'
+            : (sc.pick_line ? 'Надсилайте запити й читайте відповіді. Дивний рядок? Торкніться його й натисніть «Це поломка!».'
+                : 'Перевірте кожну адресу без ключа. Каса віддала дані? Натисніть «Це поломка!».'));
+        msg.setAttribute('aria-live', 'polite');
+        msg.setAttribute('role', 'status');
+        resp.appendChild(msg);
+        desk.appendChild(resp);
+        if (sc.facts && sc.facts.length) {
+            var fx = el('section', 'bvs-case bvs-api__facts');
+            var fl = el('ul', 'bvs-case__facts');
+            sc.facts.forEach(function (f, j) { if (j === 0 && /:$/.test(f)) { fx.appendChild(el('h3', null, f.replace(/:$/, ''))); } else { fl.appendChild(el('li', null, f)); } });
+            fx.appendChild(fl);
+            desk.appendChild(fx);
+        }
+        stage.appendChild(desk);
+        stage.appendChild(el('div', 'bvs-ground'));
+        grid.appendChild(stage);
+
+        var P = sidePanel(o, sc, { title: sc.mode === 'compose' ? 'Доручення виконано!' : 'Поломку знайдено!', again: 'Пройти ще раз (нова консоль)',
+            logTitle: 'Що ви надсилали', busy: function () { return busy; }, say: function (t) { msg.textContent = t; } });
+        grid.appendChild(P.side);
+        root.appendChild(grid);
+        host.appendChild(root);
+
+        function show(v) {
+            if (Array.isArray(v)) { return '[' + v.join(', ') + ']'; }
+            return typeof v === 'number' ? String(v) : '"' + v + '"';
+        }
+        function reqText() {
+            return req.m.toUpperCase() + ' ' + sc.paths[req.p] + (req.m === 'post' && req.n > 0 ? ' · кількість ' + req.n : '') + (req.k ? '' : ' · без ключа');
+        }
+        function paint() {
+            Object.keys(groups).forEach(function (k) {
+                groups[k].forEach(function (x) { x.b.setAttribute('aria-pressed', x.v === req[k] ? 'true' : 'false'); });
+            });
+            line.textContent = 'Запит: ' + reqText();
+        }
+        function setBusy(on) {
+            busy = on;
+            sendB.disabled = on || finished;
+            Object.keys(groups).forEach(function (k) { groups[k].forEach(function (x) { x.b.disabled = on || finished; }); });
+            lineBtns.forEach(function (b) { b.disabled = on || finished; });
+        }
+        function renderResponse(x) {
+            codeP.textContent = x.code + ' · ' + x.code_text;
+            codeP.className = 'bvs-api__code is-' + String(x.code).charAt(0) + 'xx';
+            while (body.firstChild) { body.removeChild(body.firstChild); }
+            lineBtns = [];
+            picked = null;
+            x.lines.forEach(function (l) {
+                var li = el('li');
+                var label = l[0] + ': ' + show(l[1]);
+                if (sc.pick_line) {
+                    var b = el('button', 'bvs-api__field');
+                    b.type = 'button';
+                    b.appendChild(el('code', null, label));
+                    b.appendChild(el('small', null, sc.fields[l[0]] || ''));
+                    b.setAttribute('aria-pressed', 'false');
+                    b.addEventListener('click', function () {
+                        picked = picked === l[0] ? null : l[0];
+                        lineBtns.forEach(function (bb) { bb.setAttribute('aria-pressed', bb === b && picked !== null ? 'true' : 'false'); });
+                        Sound.tone(520, 0.04, 'sine');
+                    });
+                    li.appendChild(b);
+                    lineBtns.push(b);
+                } else {
+                    li.appendChild(el('code', null, label));
+                    li.appendChild(el('small', null, sc.fields[l[0]] || ''));
+                }
+                body.appendChild(li);
+            });
+            if (!reduced) { resp.classList.remove('is-moved'); void resp.offsetWidth; resp.classList.add('is-moved'); }
+        }
+
+        var lastReq = null;
+        function idle() { return !(busy || finished || P.done()); }
+        function send(op, input, retry) {
+            if (!idle() || (op === 'flag' && locked)) { return; }
+            setBusy(true);
+            if (flag) { flag.disabled = true; }
+            o.api('scene_act', { token: o.token, op: op, input: input }).then(function (r) {
+                setBusy(false);
+                if (flag) { flag.disabled = locked || lastReq === null; }
+                if (!r.ok) {
+                    if (r.error === 'conflict' && !retry) { send(op, input, true); return; }
+                    if (r.error === 'expired') { o.err('expired'); return; }
+                    var t = { too_long: 'Консоль не зрозуміла запит. Спробуйте ще раз.', too_many_actions: 'Дій у цій спробі вже ' + sc.max_actions + '. Здайте роботу або почніть заново.',
+                        already_checked: 'Роботу вже здано.', rate_limited: 'Забагато запитів за хвилину. Зачекайте трохи.' }[r.error];
+                    msg.textContent = t || 'Телеграф не відповідає. Спробуйте ще раз.';
+                    msg.className = 'bvs-msg is-bad';
+                    return;
+                }
+                var x = r.reaction;
+                if (op === 'send') {
+                    lastReq = x.req;
+                    renderResponse(x);
+                    P.log.add(x.req, x.code + ' · ' + x.code_text, null);
+                    Sound.tone(x.code === 200 ? 620 : 300, 0.07, 'sine');
+                    msg.textContent = x.text;
+                    msg.className = 'bvs-msg';
+                    if (flag) { flag.disabled = locked; }
+                    if (x.result === 'bug') {
+                        finished = true;
+                        box.classList.add('is-done');
+                        setBusy(false);
+                        showBugs(P, stage, sendB, x, x.req);
+                    }
+                    P.update(r.found, r.can_submit);
+                    return;
+                }
+                msg.textContent = x.text + (x.wrong_left !== undefined && x.result !== 'bug' ? ' Хибних спроб ще можна: ' + x.wrong_left + '.' : '');
+                msg.className = 'bvs-msg' + (x.result === 'useless' ? ' is-bad' : '');
+                if (x.locked) {
+                    locked = true;
+                    if (flag) { flag.disabled = true; }
+                    P.mentor.say('Забагато хибних спроб. Почніть з <b>новою консоллю</b> — у ній буде інша поломка.', 'neutral');
+                }
+                if (x.result === 'info') { P.update(r.found, r.can_submit); return; }
+                if (x.result === 'bug') {
+                    finished = true;
+                    box.classList.add('is-done');
+                    setBusy(false);
+                    if (flag) { flag.disabled = true; }
+                    if (!reduced) { resp.classList.remove('is-shake'); void resp.offsetWidth; resp.classList.add('is-shake'); }
+                    showBugs(P, stage, flag, x, lastReq || '');
+                } else {
+                    P.log.add(lastReq || '—', 'майстер не прийняв', null);
+                    if (!x.locked) { P.mentor.say(x.text, 'neutral'); }
+                }
+                P.update(r.found, r.can_submit);
+            });
+        }
+        paint();
+        if (groups.m[0]) { groups.m[0].b.focus({ preventScroll: true }); }
+    }
+
+    window.BVScene = { machine: machine, form: form, table: table, report: report, board: board, kiosk: kiosk, spec: spec, run: run, state: state, api: api, Mentor: Mentor, Collection: Collection, Log: Log, finale: finale, stamp: stamp, pop: pop, Sound: Sound };
 })();
 
 (function () {
@@ -3253,7 +3480,7 @@
             ageBox();
             token = r.token;
             scene = r.scene;
-            var sceneFn = scene && window.BVScene ? { input_machine: 'machine', form_scene: 'form', table_scene: 'table', report_scene: 'report', board_scene: 'board', kiosk_scene: 'kiosk', spec_scene: 'spec', run_scene: 'run', state_scene: 'state' }[scene.type] : null;
+            var sceneFn = scene && window.BVScene ? { input_machine: 'machine', form_scene: 'form', table_scene: 'table', report_scene: 'report', board_scene: 'board', kiosk_scene: 'kiosk', spec_scene: 'spec', run_scene: 'run', state_scene: 'state', api_scene: 'api' }[scene.type] : null;
             if (sceneFn) {
                 game.classList.add('bv-game--scene');
                 window.BVScene[sceneFn]({ host: box, scene: scene, token: token, api: api, word: word, nextUrl: nextUrl,

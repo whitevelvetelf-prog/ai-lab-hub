@@ -78,6 +78,22 @@ const BV_WORD_EXAMPLES = [
     'acceptance'     => ['The city signed the acceptance.', 'Місто підписало приймання.'],
     'performance'    => ['Performance drops when the bridge is full.', 'Коли на мосту людно, швидкодія падає.'],
     'usability'      => ['Usability matters too.', 'Зручність теж важлива.'],
+    // Глава 5 «Помічники й інструменти»
+    'request'        => ['The app sends a request to the ticket office.', 'Застосунок надсилає запит до каси.'],
+    'status code'    => ['The status code is 404.', 'Код відповіді — 404.'],
+    'response'       => ['Read every field of the response.', 'Прочитайте кожне поле відповіді.'],
+    'token'          => ['Send the request without a token.', 'Надішліть запит без ключа доступу.'],
+    'mock'           => ['The mock answers like the real payment service.', 'Заглушка відповідає, як справжня платіжка.'],
+    'query'          => ['The query finds all late books.', 'Запит знаходить усі прострочені книжки.'],
+    'test data'      => ['We need test data for every case.', 'Нам потрібні тестові дані для кожного випадку.'],
+    'database'       => ['The screen must match the database.', 'Екран має збігатися з базою даних.'],
+    'migration'      => ['After the migration some rows are missing.', 'Після переїзду бракує кількох рядків.'],
+    'privacy'        => ['Privacy means no real phone numbers in tests.', 'Захист даних — жодних справжніх телефонів у перевірках.'],
+    'automation'     => ['Automation runs every night.', 'Автоматичні перевірки йдуть щоночі.'],
+    'script'         => ['The script opens the page and clicks the button.', 'Сценарій відкриває сторінку й натискає кнопку.'],
+    'assert'         => ['This assert checks nothing.', 'Ця перевірка нічого не перевіряє.'],
+    'flaky'          => ['The flaky test fails every other night.', 'Нестабільний тест падає через ніч.'],
+    'pipeline'       => ['The pipeline stopped at the tests.', 'Конвеєр зупинився на перевірках.'],
 ];
 
 /** Слова Етапу 1 для сиду й запасного показу. @return list<array> */

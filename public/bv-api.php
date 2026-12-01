@@ -12,7 +12,7 @@ declare(strict_types=1);
  *                  {daily: true} → «Поломка дня»: сцена дня (однакова для всіх), {daily: {day, title, done}}.
  *   hint         — {token} → підказка (безкоштовна, лише знижує зірки: максимум 2).
  *   check        — {token, answer} → результат, розбір побаченого варіанта; акаунт → earned + saved, гість → would_earn.
- *   scene_act    — {token, op: buy|claim|refill|submit|check|report|fix|split|build|board|shot|kiosk|verdict|spec|run|mark|flag|press, input} → реакція сцени від сервера (інтерактивні місії Розділу 1).
+ *   scene_act    — {token, op: buy|claim|refill|submit|check|report|fix|split|build|board|shot|kiosk|verdict|spec|run|mark|flag|press|send, input} → реакція сцени від сервера (інтерактивні місії Розділу 1).
  *   scene_finish — {token} → «Здати роботу»: знайдене рахує сервер зі свого стану; ≥ min_found — зірки й нагорода.
  *   word_quiz    — {word} → вправа «Що означає…?» (4 варіанти, правильний лише в сесії); лише акаунт 16+.
  *   word_check   — {word, option} → правильно / ні, «вивчено» й нові значки; вправа одноразова.

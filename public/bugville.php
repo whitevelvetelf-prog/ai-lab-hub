@@ -185,6 +185,8 @@ if ($nextMs === null) {
     $go = ['text' => 'Почати: ' . $nextMs['level_title'], 'href' => 'bugville-mission.php?m=' . (int) $nextId];
 } elseif ((int) $nextMs['chapter'] > 1 && ($wp['levels'][(int) $nextMs['level']]['done'] ?? 0) === 0 && (int) $nextMs['level'] === (int) $chapter['levels'][0]['id']) {
     $sayHtml = match ((int) $nextMs['chapter']) {
+        5 => 'Друга глава шляху Middle' . $hi . '! Тепер зазирнемо <em>за екран</em>: як програми пишуть одна одній, де лежать дані '
+            . 'і як роботи самі проганяють перевірки. ',
         4 => 'Вітаю на шляху Middle' . $hi . '! Тепер учимося <em>планувати перевірки</em>: вирішувати, як перевіряти і що першим, '
             . 'ще до того, як щось натиснули. ',
         3 => 'Чудово' . $hi . '! Ви вже знаходите поломки й пишете звіти. Тепер <em>ніби справжня робота</em>: перевіряти за вимогами, '
@@ -285,6 +287,26 @@ function bvh_building_svg(string $icon): string
             . '<g fill="#9be15d"><rect x="86" y="134" width="18" height="4"/><rect x="86" y="141" width="30" height="4"/></g>'
             . '<g fill="#ffd23f" stroke="#6b4a12" stroke-width="2"><circle cx="50" cy="114" r="5"/><circle cx="160" cy="114" r="5"/></g>'
             . '<path d="M40 166q14-8 28 0t28 0 28 0 28 0 28 0" fill="none" stroke="#2dd4a7" stroke-width="5" stroke-linecap="round"/>'
+            . '<path d="M16 176h178" stroke="#1b2a6e" stroke-width="4"/></svg>',
+        // Глава 5: Телеграф (будка з антеною й стрічкою повідомлень), Архів (шафи з шухлядами), Фабрика (цех із трубою й конвеєром).
+        'telegraph' => '<svg viewBox="0 0 210 190" aria-hidden="true" focusable="false"><path d="M150 18v62M128 40h44M134 28l16-10 16 10" fill="none" stroke="#2c3a85" stroke-width="4" stroke-linecap="round"/>'
+            . '<rect x="34" y="70" width="142" height="106" fill="#fff8e6" stroke="#8a3524" stroke-width="4"/><path d="M26 74l79-34 79 34z" fill="#e4572e" stroke="#8a3524" stroke-width="4" stroke-linejoin="round"/>'
+            . '<rect x="50" y="90" width="110" height="40" rx="6" fill="#0f1a3d" stroke="#2c3a85" stroke-width="3"/>'
+            . '<g fill="#4fe0b6"><rect x="58" y="100" width="14" height="5"/><rect x="76" y="100" width="6" height="5"/><rect x="86" y="100" width="20" height="5"/><rect x="58" y="114" width="28" height="5"/><rect x="90" y="114" width="6" height="5"/></g>'
+            . '<rect x="90" y="140" width="30" height="36" rx="4" fill="#2c3a85"/><g fill="#ffd23f"><circle cx="150" cy="18" r="5"/></g>'
+            . '<path d="M16 176h178" stroke="#1b2a6e" stroke-width="4"/></svg>',
+        'archive' => '<svg viewBox="0 0 210 190" aria-hidden="true" focusable="false"><path d="M14 62L105 18l91 44z" fill="#5b6fd6" stroke="#2c3a85" stroke-width="4" stroke-linejoin="round"/>'
+            . '<rect x="26" y="62" width="158" height="114" fill="#e8ecff" stroke="#2c3a85" stroke-width="4"/>'
+            . '<g fill="#f3e6c8" stroke="#6b4a12" stroke-width="3"><rect x="40" y="76" width="56" height="28"/><rect x="40" y="110" width="56" height="28"/><rect x="40" y="144" width="56" height="28"/>'
+            . '<rect x="114" y="76" width="56" height="28"/><rect x="114" y="110" width="56" height="28"/><rect x="114" y="144" width="56" height="28"/></g>'
+            . '<g fill="#6b4a12"><rect x="60" y="88" width="16" height="5" rx="2"/><rect x="60" y="122" width="16" height="5" rx="2"/><rect x="60" y="156" width="16" height="5" rx="2"/>'
+            . '<rect x="134" y="88" width="16" height="5" rx="2"/><rect x="134" y="122" width="16" height="5" rx="2"/><rect x="134" y="156" width="16" height="5" rx="2"/></g>'
+            . '<path d="M16 176h178" stroke="#1b2a6e" stroke-width="4"/></svg>',
+        'factory' => '<svg viewBox="0 0 210 190" aria-hidden="true" focusable="false"><rect x="150" y="22" width="22" height="70" fill="#b4bdf0" stroke="#2c3a85" stroke-width="4"/>'
+            . '<path d="M156 16q6-10 14-4t14-6" fill="none" stroke="#8a93b8" stroke-width="5" stroke-linecap="round"/>'
+            . '<path d="M22 176V92l42 24V92l42 24V92l42 24h34v60z" fill="#e8ecff" stroke="#2c3a85" stroke-width="4" stroke-linejoin="round"/>'
+            . '<rect x="34" y="138" width="142" height="16" rx="8" fill="#2c3a85"/><g fill="#ffd23f" stroke="#6b4a12" stroke-width="2"><rect x="48" y="124" width="16" height="14"/><rect x="92" y="124" width="16" height="14"/><rect x="136" y="124" width="16" height="14"/></g>'
+            . '<g fill="#9be15d"><circle cx="46" cy="146" r="4"/><circle cx="164" cy="146" r="4"/></g>'
             . '<path d="M16 176h178" stroke="#1b2a6e" stroke-width="4"/></svg>',
         default => '<svg viewBox="0 0 210 190" aria-hidden="true" focusable="false"><path d="M12 60L105 12l93 48z" fill="#5b6fd6" stroke="#2c3a85" stroke-width="4" stroke-linejoin="round"/>'
             . '<rect x="24" y="60" width="162" height="116" fill="#e8ecff" stroke="#2c3a85" stroke-width="4"/>'

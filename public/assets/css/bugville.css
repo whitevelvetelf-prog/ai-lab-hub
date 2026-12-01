@@ -1093,3 +1093,34 @@ body.bv-home .bv-foot a { color: var(--lemon); }
 @media (prefers-reduced-motion: reduce) {
     .bvs-state__now.is-moved { animation: none; }
 }
+
+/* ---------- Глава 5: сцена «Консоль запитів» (запит із кнопок, відповідь каси рядками «поле: значення»); кнопки від 44 px ---------- */
+.bvs-api { display: grid; gap: 8px; }
+.bvs-api__row { display: grid; gap: 4px; }
+.bvs-api__lbl { font-size: .75rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #4a5384; }
+.bvs-api__opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 112px), 1fr)); gap: 6px; }
+.bvs-api__opt { min-height: 44px; padding: 6px 8px; border-radius: 8px; border: 2px solid #1b2a6e; background: #e8ecff; color: #0d1a38;
+    font: inherit; font-size: .88rem; font-weight: 800; cursor: pointer; overflow-wrap: anywhere; }
+.bvs-api__opt:hover { background: #d4dbff; }
+.bvs-api__opt[aria-pressed="true"] { background: #1b2a6e; color: #fff; box-shadow: 0 0 0 2px #ffd23f; }
+.bvs-api__opt:focus-visible, .bvs-api__field:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+.bvs-api__opt:disabled, .bvs-api__field:disabled { opacity: .6; cursor: default; }
+.bvs-api__line { margin: 0; padding: 8px 10px; border-radius: 8px; background: #0f1a3d; color: #4fe0b6; font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: .9rem; overflow-wrap: anywhere; }
+.bvs-api__code { margin: 0; padding: 6px 10px; border-radius: 8px; background: #eceafd; color: #1b2a6e; font-weight: 800; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.bvs-api__code.is-2xx { background: #e2f6ea; color: #14613a; }
+.bvs-api__code.is-4xx { background: #fff2d6; color: #7a4a00; }
+.bvs-api__code.is-5xx { background: #fde3e0; color: #8a2016; }
+.bvs-api__body { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.bvs-api__body li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.bvs-api__body li > code { padding: 4px 8px; font-size: .9rem; overflow-wrap: anywhere; }
+.bvs-api__body small { color: #5a6190; font-size: .75rem; }
+.bvs-api__field { width: 100%; min-height: 44px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 6px 8px; text-align: left;
+    border-radius: 8px; border: 2px solid #e3dcb8; background: #fffef4; color: #0d1a38; font: inherit; cursor: pointer; }
+.bvs-api__field code { font-size: .9rem; overflow-wrap: anywhere; }
+.bvs-api__field[aria-pressed="true"] { border-color: #c0392b; background: #fdeceb; box-shadow: 0 0 0 2px #c0392b; }
+.bvs-api__resp.is-moved { animation: bvs-print .45s ease-out; }
+.bvs-api.is-done { outline: 3px solid #1d7a4b; }
+@media (prefers-reduced-motion: reduce) {
+    .bvs-api__resp.is-moved { animation: none; }
+}

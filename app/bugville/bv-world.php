@@ -79,6 +79,22 @@ const BV_WORDS = [
     'acceptance'     => ['ексéптенс', 'приймання: замовник перевіряє, чи це те, що він просив'],
     'performance'    => ['перфóменс', 'швидкодія під навантаженням'],
     'usability'      => ['юзабíліті', 'зручність: чи легко людям користуватися'],
+    // Глава 5 «Помічники й інструменти» (Middle).
+    'request'        => ['ріквéст', 'запит: повідомлення, яке одна програма надсилає іншій'],
+    'status code'    => ['стéйтус коуд', 'код відповіді: 200 — гаразд, 4xx — помилка в запиті, 5xx — помилка сервера'],
+    'response'       => ['ріспóнс', 'відповідь програми на запит'],
+    'token'          => ['тóукен', 'ключ доступу: доводить, хто надіслав запит'],
+    'mock'           => ['мок', 'заглушка замість справжньої частини, якої ще немає'],
+    'query'          => ['квíрі', 'запит до бази даних: які записи знайти'],
+    'test data'      => ['тест дéйта', 'тестові дані: вигадані записи для перевірок'],
+    'database'       => ['дéйтабейс', 'база даних: де програма зберігає записи'],
+    'migration'      => ['майґрéйшн', 'переїзд даних у нову базу'],
+    'privacy'        => ['прáйвесі', 'захист особистих даних людей'],
+    'automation'     => ['отомéйшн', 'автоматичні перевірки, які проганяє програма-робот'],
+    'script'         => ['скрипт', 'сценарій кроків для робота-перевіряльника'],
+    'assert'         => ['ессéрт', 'перевірка «має бути саме так» в автотесті'],
+    'flaky'          => ['флéйкі', 'нестабільний тест: то проходить, то ні без жодних змін'],
+    'pipeline'       => ['пáйплайн', 'конвеєр: збірка → перевірки → випуск'],
 ];
 
 /**
@@ -129,9 +145,11 @@ function bv_world(bool $reset = false): array
         // Етап M (Рівень 11 «Обсерваторія»): «Дошка майстрів», «Скринька звітів», «Таблиця».
         1101 => 'board_risk', 1102 => 'report_impact', 1103 => 'table_estimate', 1104 => 'report_plan', 1105 => 'table_exit',
         // Етап N (Рівень 12 «Міст»): «Дошка майстрів», «Таблиця», «Книга вимог».
-        1201 => 'board_unit', 1202 => 'table_integration', 1203 => 'spec_acceptance', 1204 => 'table_performance', 1205 => 'board_usability'];
+        1201 => 'board_unit', 1202 => 'table_integration', 1203 => 'spec_acceptance', 1204 => 'table_performance', 1205 => 'board_usability',
+        // Глава 5, Етап P (Рівень 13 «Телеграф»): «Консоль запитів» (api_scene), «Дошка майстрів», «Скринька звітів».
+        1301 => 'api_request', 1302 => 'board_codes', 1303 => 'api_response', 1304 => 'api_token', 1305 => 'report_mock'];
     $sceneType = static fn(string $g): string => match (explode('_', $g, 2)[0]) {
-        'machine' => 'input_machine', 'form' => 'form_scene', 'table' => 'table_scene', 'board' => 'board_scene', 'kiosk' => 'kiosk_scene', 'spec' => 'spec_scene', 'run' => 'run_scene', 'state' => 'state_scene', default => 'report_scene'};
+        'machine' => 'input_machine', 'form' => 'form_scene', 'table' => 'table_scene', 'board' => 'board_scene', 'kiosk' => 'kiosk_scene', 'spec' => 'spec_scene', 'run' => 'run_scene', 'state' => 'state_scene', 'api' => 'api_scene', default => 'report_scene'};
     $m = static fn(int $id, string $n, string $title, string $word, string $mode) =>
         ['id' => $id, 'n' => $n, 'title' => $title, 'word' => $word, 'mode' => $mode, 'generator' => $gen[$id] ?? null, 'generator_json' => [],
             'scene' => isset($scene[$id]) ? $sceneType($scene[$id]) : null, 'scene_gen' => $scene[$id] ?? null];
@@ -244,7 +262,34 @@ function bv_world(bool $reset = false): array
                     $m(1205, '12.5', 'Незручно — теж погано', 'usability', 'generator'),
                 ]],
         ]],
-        ['id' => 5, 'path' => 'Middle', 'title' => 'Помічники й інструменти', 'access' => 'paid', 'status' => 'soon', 'levels' => []],
+        // Глава 5 — документ «Багвіль: Глава 5 — пропозиція», затверджено власницею 2026-12-01 (усі відповіді за замовчуванням).
+        // access = 'free', як Глава 4: оплати немає (MAIN_TASK §13).
+        ['id' => 5, 'path' => 'Middle', 'title' => 'Помічники й інструменти', 'access' => 'free', 'status' => 'open', 'levels' => [
+            ['id' => 13, 'icon' => 'telegraph', 'title' => 'Телеграф', 'intro' => 'Каса, табло й застосунок квитків пишуть одне одному через телеграф міста. Складайте запити, читайте відповіді й ловіть, де програми зрозуміли одна одну не так.',
+                'missions' => [
+                    $m(1301, '13.1', 'Лист до каси', 'request', 'generator'),
+                    $m(1302, '13.2', 'Що відповіли', 'status code', 'generator'),
+                    $m(1303, '13.3', 'Дивна відповідь', 'response', 'generator'),
+                    $m(1304, '13.4', 'Без ключа', 'token', 'generator'),
+                    $m(1305, '13.5', 'Заглушка', 'mock', 'generator'),
+                ]],
+            ['id' => 14, 'icon' => 'archive', 'title' => 'Архів', 'intro' => 'Усі дані міста лежать у великій базі. Шукайте записи, готуйте тестові дані, звіряйте екран із базою й перевірте переїзд архіву.',
+                'missions' => [
+                    $m(1401, '14.1', 'Знайти в архіві', 'query', 'generator'),
+                    $m(1402, '14.2', 'Дані для перевірки', 'test data', 'generator'),
+                    $m(1403, '14.3', 'Екран і база', 'database', 'generator'),
+                    $m(1404, '14.4', 'Переїзд архіву', 'migration', 'generator'),
+                    $m(1405, '14.5', 'Чужі телефони', 'privacy', 'generator'),
+                ]],
+            ['id' => 15, 'icon' => 'factory', 'title' => 'Фабрика', 'intro' => 'Роботи-перевіряльники щоночі проганяють автоматичні перевірки. Вирішіть, що доручити роботам, складіть автотест і ловіть перевірки, яким не можна вірити.',
+                'missions' => [
+                    $m(1501, '15.1', 'Що доручити роботові', 'automation', 'generator'),
+                    $m(1502, '15.2', 'Сценарій робота', 'script', 'generator'),
+                    $m(1503, '15.3', 'Перевірка, що нічого не перевіряє', 'assert', 'generator'),
+                    $m(1504, '15.4', 'То так, то ні', 'flaky', 'generator'),
+                    $m(1505, '15.5', 'Конвеєр', 'pipeline', 'generator'),
+                ]],
+        ]],
         ['id' => 6, 'path' => 'Senior', 'title' => 'Команда й ризики', 'access' => 'paid', 'status' => 'soon', 'levels' => []],
         ['id' => 7, 'path' => 'Senior', 'title' => 'Якість усього продукту', 'access' => 'paid', 'status' => 'soon', 'levels' => []],
     ];
@@ -252,7 +297,8 @@ function bv_world(bool $reset = false): array
     $txt = bv_world_texts();
     $sub = [1 => 'числа й межі', 2 => 'форми й поля', 3 => 'таблиці й дані', 4 => 'з чого складається звіт', 5 => 'повторити й довести',
         6 => 'що далі зі звітом', 7 => 'вимоги й перевірки', 8 => 'прогін перевірок', 9 => 'мініпроєкт',
-        10 => 'техніки перевірок', 11 => 'ризики й план', 12 => 'рівні й види перевірок'];
+        10 => 'техніки перевірок', 11 => 'ризики й план', 12 => 'рівні й види перевірок',
+        13 => 'запити між програмами', 14 => 'дані й база', 15 => 'автоматизація'];
     foreach ($world as &$ch) {
         foreach ($ch['levels'] as &$lv) {
             $t = $txt['level'][$lv['id']] ?? null;

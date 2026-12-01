@@ -92,7 +92,8 @@ function bv_board_generators(): array
         'board_status' => 'bv_board_gen_status', 'board_negative' => 'bv_board_gen_negative', 'board_checklist' => 'bv_board_gen_checklist',
         'board_smoke' => 'bv_board_gen_smoke', 'board_regression' => 'bv_board_gen_regression', 'board_scope' => 'bv_board_gen_scope',
         'board_guess' => 'bv_board_gen_guess', 'board_usecase' => 'bv_board_gen_usecase', 'board_risk' => 'bv_board_gen_risk',
-        'board_unit' => 'bv_board_gen_unit', 'board_usability' => 'bv_board_gen_usability'];
+        'board_unit' => 'bv_board_gen_unit', 'board_usability' => 'bv_board_gen_usability',
+        'board_codes' => 'bv_board_gen_codes'];
 }
 
 function bv_board_max_wrong(): int
@@ -803,6 +804,39 @@ function bv_board_gen_usability(BvRng $rng, int $missionId): array
         ['Для кожної скарги спитайте: міст робить не те, що має, чи робить правильно, але людям важко?', 'Дрібний напис і забагато натискань — не поломки: усе працює, але незручно.'],
         'Міст відкрили, і мешканці пишуть скарги. Розкладіть їх: де <b>поломка</b>, а де міст працює правильно, але <b>незручно</b>.',
         ['kinds' => $kinds, 'wrong_hint' => 'Поломка — працює не так, як має. Незручно — працює правильно, але людям важко.']);
+}
+
+// ---------- Глава 5, Рівень 13 «Телеграф»: 13.2 «Що відповіли» (status code) ------------------------------------------
+
+/** Відповіді каси: 200 — усе гаразд / 4xx — помилка в запиті / 5xx — помилка сервера. */
+const BV_BOARD_CODES_OK = ['Код 200: розклад надіслано', 'Код 200: продано 2 квитки', 'Код 200: квиток №7 скасовано, гроші повернуто',
+    'Код 200: ось список ваших квитків'];
+const BV_BOARD_CODES_CLIENT = ['Код 400: не вказано кількість квитків', 'Код 400: дати «32.13» не існує', 'Код 401: немає ключа доступу',
+    'Код 404: квиток №99 не знайдено', 'Код 404: рейсу «Кит» немає в розкладі'];
+const BV_BOARD_CODES_SERVER = ['Код 500: каса не змогла зберегти квиток', 'Код 500: зламалася база квитків', 'Код 503: каса перевантажена, спробуйте пізніше'];
+
+function bv_board_gen_codes(BvRng $rng, int $missionId): array
+{
+    $rows = [];
+    foreach ([['ok', BV_BOARD_CODES_OK, 2], ['client', BV_BOARD_CODES_CLIENT, 3], ['server', BV_BOARD_CODES_SERVER, 2]] as [$k, $pool, $n]) {
+        foreach (array_slice($rng->shuffle($pool), 0, $n) as $t) {
+            $rows[] = [bv_board_card($t), $k, $k];
+        }
+    }
+    [$cards, $answer, $kinds] = bv_board_shuffle($rng, $rows);
+    $places = [bv_bp('ok', '200 — усе гаразд', 0, 'каса зробила, що просили'),
+        bv_bp('client', '4xx — помилка в запиті', 0, 'щось не так у самому запиті: виправляє той, хто надсилав'),
+        bv_bp('server', '5xx — помилка сервера', 0, 'запит правильний, зламалася сама каса')];
+    $def = ['id' => 'codes',
+        'show' => ['title' => 'Відповіді розкладено', 'inp' => '7 відповідей каси', 'got' => '2xx — гаразд, 4xx — помилка в запиті, 5xx — помилка сервера',
+            'exp' => 'За першою цифрою коду одразу видно, чия помилка: того, хто питав, чи того, хто відповідав.', 'labels' => ['Було', 'Правило', 'Навіщо'],
+            'say' => 'Число на початку відповіді, яке каже, чим закінчився запит, — це status code, код відповіді. 200 — гаразд, 4xx — помилка в запиті, 5xx — помилка сервера.']];
+
+    return bv_board_rules('codes', 'columns', 'Телеграф: журнал відповідей каси', $places, $cards, $answer, $def,
+        ['Дивіться на першу цифру коду: 2 — гаразд, 4 — помилка в запиті, 5 — помилка сервера.', '401 і 404 — теж «помилка в запиті»: немає ключа або такої адреси.'],
+        'Телеграф міста записав відповіді каси за ранок. Розкладіть їх за <b>кодом відповіді</b>: де все гаразд, де помилка в самому запиті, '
+        . 'а де зламалася каса.',
+        ['kinds' => $kinds, 'wrong_hint' => 'Перша цифра коду: 2 — гаразд, 4 — помилка в запиті, 5 — помилка сервера.']);
 }
 
 // ---------- Публічний вигляд, ввід, дія ------------------------------------------------------------------------

@@ -285,12 +285,12 @@ check(array_filter([1001, 1002, 1003, 1004, 1005], static fn($id) => !bv_world_p
 check(bv_world_next_playable(905) === 1001 && bv_world_next_playable(1005) === 1101, 'після 9.5 — 10.1; після 10.5 — 11.1');
 $ch4 = bv_world()[3];
 check($ch4['status'] === 'open' && $ch4['access'] === 'free' && array_column($ch4['levels'], 'title') === ['Порт', 'Обсерваторія', 'Міст'], 'Глава 4 відкрита, безкоштовна, рівні Порт / Обсерваторія / Міст');
-$words = array_map(static fn($id) => $ms[$id]['word'], array_filter(array_keys($ms), static fn($id) => $id >= 1001));
+$words = array_map(static fn($id) => $ms[$id]['word'], array_filter(array_keys($ms), static fn($id) => $id >= 1001 && $id < 1301));
 check(count($words) === 15 && count(array_unique($words)) === 15, 'Глава 4: 15 різних слів');
 check(array_filter($words, static fn($w) => !isset(BV_WORDS[$w]) || !isset(BV_WORD_EXAMPLES[$w])) === [], 'кожне слово має вимову, значення й приклад');
 check(array_intersect($words, array_map(static fn($id) => $ms[$id]['word'], array_filter(array_keys($ms), static fn($id) => $id < 1001))) === [], 'слова не повторюють глав 1–3');
 check(array_filter($words, static fn($w) => preg_match('/^[a-z]+(?: [a-z]+)?$/', $w) !== 1 || strlen($w) > 32) === [], 'ключі слів проходять перевірку API (словосполучення — з пробілом)');
-check(count(bv_words_content()) === 60, 'запасна Книга слів: 60 слів');
+check(count(bv_words_content()) === 75, 'запасна Книга слів: 75 слів (Глави 1–5)');
 check(bv_exam_id(9) === 9009 && bv_exam_id(10) === 9110 && bv_exam_id(12) === 9112 && BV_EXAM_FINAL === 9010, 'іспити: рівень 9 → 9009, 10 → 9110, 12 → 9112; 9010 — Junior');
 check(bv_exam_param(9110) === 110 && bv_exam_param(BV_EXAM_FINAL) === 10, 'сторінка іспиту: e=110 — Порт, e=10 — Junior');
 check((bv_exam_level(9110)['title'] ?? '') === 'Порт' && (bv_exam_level(9010)['final'] ?? false) === true, 'bv_exam_level: 9110 — Порт, 9010 — підсумковий');

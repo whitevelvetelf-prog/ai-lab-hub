@@ -6,7 +6,7 @@ declare(strict_types=1);
  * AI LAB HUB — тест Рівня 12 «Міст» (Глава 4, Етап N) без БД:
  * 12.1 unit і 12.5 usability («Дошка майстрів»), 12.2 integration і 12.4 performance (таблиця), 12.3 acceptance
  * («Книга вимог», violated). Генератори, незалежна перевірка відповіді з того, що бачить гравець, публічний вигляд без
- * відповідей, правильні й хибні дії, детермінованість; світ (уся Глава 4 грається, після 12.5 — нічого).
+ * відповідей, правильні й хибні дії, детермінованість; світ (уся Глава 4 грається, після 12.5 — 13.1 Глави 5).
  *   php tests/bugville-bridge-tests.php
  * Лише CLI.
  */
@@ -217,7 +217,7 @@ echo "\n== Світ ==\n";
 bv_register_world_missions();
 $ch4 = array_filter(bv_world_missions(), static fn($m) => $m['chapter'] === 4);
 check(count($ch4) === 15 && array_filter(array_keys($ch4), static fn($id) => !bv_world_playable($id)) === [], 'уся Глава 4 (15 місій) грається');
-check(bv_world_next_playable(1105) === 1201 && bv_world_next_playable(1205) === null, 'після 11.5 — 12.1; після 12.5 — нічого');
+check(bv_world_next_playable(1105) === 1201 && bv_world_next_playable(1205) === 1301, 'після 11.5 — 12.1; після 12.5 — 13.1 (Глава 5)');
 
 echo "\nУсього перевірок: {$total}, хибних: {$fails}\n";
 exit($fails === 0 ? 0 : 1);

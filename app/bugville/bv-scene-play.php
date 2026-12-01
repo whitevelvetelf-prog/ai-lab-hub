@@ -16,7 +16,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/bv-player.php';
 require_once __DIR__ . '/bv-daily.php';
 
-const BV_SCENE_OPS = ['buy', 'claim', 'refill', 'submit', 'check', 'report', 'fix', 'split', 'build', 'board', 'shot', 'kiosk', 'verdict', 'spec', 'run', 'mark', 'flag', 'press'];
+const BV_SCENE_OPS = ['buy', 'claim', 'refill', 'submit', 'check', 'report', 'fix', 'split', 'build', 'board', 'shot', 'kiosk', 'verdict', 'spec', 'run', 'mark', 'flag', 'press', 'send'];
 
 /** Ліміт дій у сцені: гравець / сесія і IP (окремо від лімітів перевірок — дій у сцені набагато більше). */
 function bv_scene_rate_ok(PDO $pdo, array $ctx): bool
@@ -162,6 +162,12 @@ function bv_scene_act(PDO $pdo, string $token, string $op, mixed $input, array $
             return ['ok' => false, 'error' => 'too_long'];
         }
         [$react, $state] = bv_scene_state_act($rules, $state, $op, $in);
+    } elseif ($rules['type'] === 'api_scene') {
+        $in = bv_api_clean($rules, $op, is_array($input) ? $input : ($input === null || $input === '' ? null : false));
+        if ($in === null) {
+            return ['ok' => false, 'error' => 'too_long'];
+        }
+        [$react, $state] = bv_scene_api_act($rules, $state, $op, $in);
     } elseif ($clean === null) {
         return ['ok' => false, 'error' => 'too_long'];
     } else {
@@ -203,6 +209,23 @@ function bv_scene_explain(array $sum, string $type = 'input_machine', array $rul
         return ($sum['missing'] > 0 ? 'Зайвий перехід ще не знайдено.' : 'Зайвий перехід знайдено!')
             . ($sum['useless'] > 0 ? " Разів, коли пором працював за схемою, а ви сказали «поломка»: {$sum['useless']}." : ' Без жодної хибної тривоги!')
             . ' Схема станів підказує перевірки: кожен дозволений перехід і кожну кнопку, якої в цьому стані бути не має.';
+    }
+    if ($type === 'api_scene') {
+        return match ($kind) {
+            'request' => ($sum['missing'] > 0 ? 'Доручення ще не виконано.' : 'Каса виконала доручення!')
+                . ' Запит складається з частин: дія, адреса, дані й ключ. Код відповіді одразу каже, чи каса зрозуміла.',
+            'token' => ($sum['missing'] > 0 ? 'Дірку без ключа ще не знайдено.' : 'Дірку без ключа знайдено!')
+                . ($sum['useless'] > 0 ? " Разів, коли каса відповіла правильно, а ви сказали «поломка»: {$sum['useless']}." : ' Без жодної хибної тривоги!')
+                . ' Кожну адресу перевіряють і з ключем, і без нього: без ключа чужі дані не віддають і нічого не змінюють.',
+            default => ($sum['missing'] > 0 ? 'Дивну відповідь ще не знайдено.' : 'Дивну відповідь знайдено!')
+                . ($sum['useless'] > 0 ? " Разів, коли відповідь була правильна, а ви сказали «поломка»: {$sum['useless']}." : ' Без жодної хибної тривоги!')
+                . ' Код 200 ще не все: кожне поле відповіді звіряють з правилами — вид (число чи текст) і значення.',
+        };
+    }
+    if ($type === 'board_scene' && $kind === 'codes') {
+        return ($sum['missing'] > 0 ? 'Дошку ще не розкладено.' : 'Дошку розкладено!')
+            . ($sum['useless'] > 0 ? " Спроб, які майстер не прийняв: {$sum['useless']}." : ' З першого разу!')
+            . ' Перша цифра коду каже, чия помилка: 2 — усе гаразд, 4 — помилка в запиті, 5 — зламався сервер.';
     }
     if ($type === 'run_scene' && $kind === 'blocker') {
         return ($sum['missing'] > 0 ? 'Стоп-поломку ще не описано.' : 'Стоп-поломку знайдено й описано!')
@@ -267,7 +290,7 @@ function bv_scene_explain(array $sum, string $type = 'input_machine', array $rul
             . ($kind === 'env' ? ' У звіті пишемо, де саме буває поломка: каса, екран, час — те, що спільне для всіх випадків.'
                 : ' Журнал подій зберігає порядок: у ньому видно те, що сталося за мить і чого ніхто не помітив.');
     }
-    if ($type === 'report_scene' && in_array($kind, ['shot', 'version', 'feature', 'summary', 'release', 'impact', 'plan'], true)) {
+    if ($type === 'report_scene' && in_array($kind, ['shot', 'version', 'feature', 'summary', 'release', 'impact', 'plan', 'mock'], true)) {
         return ($sum['missing'] > 0 ? 'Звіт ще не прийнято.' : 'Майстер прийняв звіт!')
             . ($sum['useless'] > 0 ? " Спроб, які майстер не прийняв: {$sum['useless']}." : ' З першого разу!')
             . ['shot' => ' Доказ має бути чітким і показувати саму поломку.',
@@ -276,7 +299,8 @@ function bv_scene_explain(array $sum, string $type = 'input_machine', array $rul
                 'summary' => ' Звіт про прогін — чесні числа й висновок: що серйозне, а що можна виправити пізніше.',
                 'release' => ' Рішення про випуск спирається на факти: відкриті стоп-поломки зупиняють випуск, дрібні — ні.',
                 'impact' => ' Шкоду рахують числами: скільки людей зачепить і скільки грошей чи подій втратимо.',
-                'plan' => ' У плані — що, де, хто, коли і за якими умовами закінчуємо; усе з фактів, без «як вийде».'][$kind];
+                'plan' => ' У плані — що, де, хто, коли і за якими умовами закінчуємо; усе з фактів, без «як вийде».',
+                'mock' => ' Заглушка відповідає так, як ви налаштували: так свою частину перевіряють і з успіхом, і з відмовою, не чекаючи чужої.'][$kind];
     }
     if ($type === 'report_scene') {
         return ($sum['missing'] > 0 ? 'Записку ще не виправлено.' : 'Записку виправлено!')
