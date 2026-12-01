@@ -650,6 +650,39 @@ textarea.mp-input {
     background: rgba(255, 255, 255, 0.06);
 }
 
+/* Обкладинка без фото: градієнт категорії, велика піктограма й назва категорії (app/mpb-card.php). */
+.mp-card__cover--art {
+    position: relative; overflow: hidden;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    color: #fff; text-decoration: none;
+}
+.mp-card__cover--art::before, .mp-card__cover--art::after {
+    content: ""; position: absolute; border-radius: 50%; background: rgba(255, 255, 255, 0.10); pointer-events: none;
+}
+.mp-card__cover--art::before { width: 62%; aspect-ratio: 1; right: -16%; top: -38%; }
+.mp-card__cover--art::after { width: 38%; aspect-ratio: 1; left: -10%; bottom: -26%; background: rgba(255, 255, 255, 0.07); }
+.mp-card__art-icon {
+    position: relative; z-index: 1;
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 64px; height: 64px; border-radius: 18px;
+    background: rgba(255, 255, 255, 0.16); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+.mp-card__art-icon svg { width: 34px; height: 34px; stroke-width: 1.8; }
+.mp-card__art-icon--logo { background: rgba(255, 255, 255, 0.92); }
+.mp-card__art-icon--logo img { width: 44px; height: 44px; border-radius: 10px; }
+.mp-card__art-label {
+    position: relative; z-index: 1; max-width: 86%;
+    font-size: 0.82rem; font-weight: 700; letter-spacing: 0.02em; text-align: center;
+    padding: 3px 10px; border-radius: 999px; background: rgba(0, 3, 44, 0.28);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mp-card__cover--h0 { background: linear-gradient(135deg, #5b8cff, #2116ad); }
+.mp-card__cover--h1 { background: linear-gradient(135deg, #2dd4a7, #0d6b55); }
+.mp-card__cover--h2 { background: linear-gradient(135deg, #ff9f43, #b3261e); }
+.mp-card__cover--h3 { background: linear-gradient(135deg, #b07cff, #4b1fa8); }
+.mp-card__cover--h4 { background: linear-gradient(135deg, #ff6b9a, #8a1d4a); }
+.mp-card__cover--h5 { background: linear-gradient(135deg, #3ec5ff, #0b4f8a); }
+
 .mp-card__price {
     font-size: 1.15rem;
     font-weight: 800;

@@ -221,6 +221,12 @@ function mpb_open(string $title, bool $noindex = true, ?string $nav = null, ?str
 
 function mpb_close(): void
 {
+    // Піктограми Lucide для обкладинок карток без фото (app/mpb-card.php), якщо сторінка ще не підключила їх (mpt_close).
+    if (!empty($GLOBALS['mp_need_lucide']) && empty($GLOBALS['mp_lucide_done'])) {
+        $GLOBALS['mp_lucide_done'] = true;
+        echo '<script src="/assets/js/vendor/lucide-1.71.0.min.js"></script>' . "\n"
+            . '<script>if (window.lucide) { lucide.createIcons(); }</script>' . "\n";
+    }
     include __DIR__ . '/footer.php';
     echo "\n</body>\n</html>\n";
 }

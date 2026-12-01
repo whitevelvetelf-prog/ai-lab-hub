@@ -29,8 +29,22 @@ $cardDate = !empty($card['published_at']) ? date('d.m.Y', (int) strtotime((strin
 <article class="mp-card mp-card--ad<?= $cardIsSolution ? ' mp-card--solution' : '' ?>">
     <?php if ($cardThumb !== null): ?>
         <a href="<?= mp_e($cardUrl) ?>" tabindex="-1" aria-hidden="true"><img class="mp-card__cover" src="<?= mp_e($cardThumb) ?>" alt="" loading="lazy"></a>
-    <?php elseif (!$cardIsSolution): ?>
-        <a class="mp-card__cover mp-card__cover--empty" href="<?= mp_e($cardUrl) ?>" tabindex="-1" aria-hidden="true"></a>
+    <?php elseif (!$cardIsSolution):
+        // Без фото — обкладинка категорії: градієнт (колір від категорії), її піктограма Lucide і назва (не сірий порожній прямокутник).
+        $cardCat = $card['categories'][0] ?? null;
+        $cardIcon = preg_match('/^[a-z0-9-]{1,40}$/', (string) ($cardCat['icon'] ?? '')) === 1 ? (string) $cardCat['icon'] : 'image';
+        $cardPlatform = (int) ($card['seller_is_platform'] ?? 0) === 1;   // оголошення платформи — логотип AI LAB HUB у фірмовому синьому
+        $cardHue = $cardPlatform ? 0 : ((int) ($cardCat['id'] ?? $cardId)) % 6;
+        $GLOBALS['mp_need_lucide'] = true; ?>
+        <a class="mp-card__cover mp-card__cover--art mp-card__cover--h<?= $cardHue ?>" href="<?= mp_e($cardUrl) ?>" tabindex="-1" aria-hidden="true">
+            <?php if ($cardPlatform): ?>
+                <span class="mp-card__art-icon mp-card__art-icon--logo"><img src="/logo.png" alt="" width="44" height="44" loading="lazy"></span>
+                <span class="mp-card__art-label">AI LAB HUB</span>
+            <?php else: ?>
+                <span class="mp-card__art-icon"><i data-lucide="<?= mp_e($cardIcon) ?>"></i></span>
+                <?php if ($cardCat !== null): ?><span class="mp-card__art-label"><?= mp_e($cardCat['name']) ?></span><?php endif; ?>
+            <?php endif; ?>
+        </a>
     <?php endif; ?>
     <?php // Порядок — як у формі подачі: назва, короткий опис, ціна, місто; усе, крім назви, одним стилем (.mp-card__info). ?>
     <?php if ($cardIsSolution || (int) ($card['seller_is_platform'] ?? 0) === 1): ?>

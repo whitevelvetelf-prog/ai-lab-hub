@@ -568,6 +568,7 @@ function mpt_open(string $title, string $description, string $canonical, bool $n
 
 function mpt_close(): void
 {
+    $GLOBALS['mp_lucide_done'] = true;   // mpb_close() вдруге не підключає
     echo '<script src="/assets/js/vendor/lucide-1.71.0.min.js"></script>' . "\n"
         . '<script>if (window.lucide) { lucide.createIcons(); }</script>' . "\n";
     mpb_close();

@@ -941,9 +941,11 @@ function mp_attach_categories(PDO $pdo, array $rows, string $lang): array
     $ids = array_map(static fn(array $r): int => (int) $r['id'], $rows);
     $in = implode(',', array_fill(0, count($ids), '?'));
     $stmt = $pdo->prepare(
-        "SELECT lc.listing_id, c.id, COALESCE(NULLIF(tl.name, ''), NULLIF(ts.name, ''), c.slug) AS name
+        "SELECT lc.listing_id, c.id, COALESCE(NULLIF(tl.name, ''), NULLIF(ts.name, ''), c.slug) AS name,
+                COALESCE(NULLIF(c.icon, ''), NULLIF(pc.icon, ''), '') AS icon
          FROM mp_listing_categories lc
          JOIN mp_categories c ON c.id = lc.category_id AND c.is_active = 1
+         LEFT JOIN mp_categories pc ON pc.id = c.parent_id
          LEFT JOIN mp_category_translations tl ON tl.category_id = c.id AND tl.lang = ?
          LEFT JOIN mp_category_translations ts ON ts.category_id = c.id AND ts.lang = ?
          WHERE lc.listing_id IN ($in)
@@ -952,7 +954,7 @@ function mp_attach_categories(PDO $pdo, array $rows, string $lang): array
     $stmt->execute(array_merge([$lang, mp_source_lang()], $ids));
     $byListing = [];
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
-        $byListing[(int) $r['listing_id']][] = ['id' => (int) $r['id'], 'name' => (string) $r['name']];
+        $byListing[(int) $r['listing_id']][] = ['id' => (int) $r['id'], 'name' => (string) $r['name'], 'icon' => (string) $r['icon']];
     }
     foreach ($rows as &$row) {
         $row['categories'] = $byListing[(int) $row['id']] ?? [];
