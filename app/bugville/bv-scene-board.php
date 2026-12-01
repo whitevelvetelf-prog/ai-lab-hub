@@ -91,7 +91,7 @@ function bv_board_generators(): array
     return ['board_steps' => 'bv_board_gen_steps', 'board_severity' => 'bv_board_gen_severity', 'board_priority' => 'bv_board_gen_priority',
         'board_status' => 'bv_board_gen_status', 'board_negative' => 'bv_board_gen_negative', 'board_checklist' => 'bv_board_gen_checklist',
         'board_smoke' => 'bv_board_gen_smoke', 'board_regression' => 'bv_board_gen_regression', 'board_scope' => 'bv_board_gen_scope',
-        'board_guess' => 'bv_board_gen_guess', 'board_usecase' => 'bv_board_gen_usecase'];
+        'board_guess' => 'bv_board_gen_guess', 'board_usecase' => 'bv_board_gen_usecase', 'board_risk' => 'bv_board_gen_risk'];
 }
 
 function bv_board_max_wrong(): int
@@ -660,6 +660,64 @@ function bv_board_gen_usecase(BvRng $rng, int $missionId): array
         . 'Зайву дію відкладіть.',
         ['kinds' => $kinds, 'facts' => ["Сценарій: {$title}", 'Мета: ' . $goal],
             'wrong_hint' => 'Основний шлях — коли все гаразд; запасний — що каса робить, коли місць немає.']);
+}
+
+// ---------- Глава 4, Рівень 11 «Обсерваторія»: 11.1 «Що ризикованіше» (risk) ---------------------------------------
+
+/** Частини застосунку нічних екскурсій: [назва, шкода велика?, позначка шкоди]. */
+const BV_BOARD_RISK_PARTS = [
+    ['Оплата квитка на екскурсію', true, 'люди платять гроші'],
+    ['Бронювання місця біля телескопа', true, 'без місця екскурсії не буде'],
+    ['Розклад нічних екскурсій', true, 'не той час — люди прийдуть даремно'],
+    ['Квиток із кодом на вході', true, 'без коду не пустять'],
+    ['Галерея фото зоряного неба', false, 'лише гарні фото'],
+    ['Відгуки відвідувачів', false, 'читають кілька людей'],
+    ['Колір фону сторінки', false, 'лише вигляд'],
+    ['Іконка Місяця в куточку', false, 'лише вигляд'],
+];
+/** Позначки ймовірності: часто ламається / рідко. */
+const BV_BOARD_RISK_OFTEN = ['змінювали цього тижня', 'минулого місяця ламалося двічі', 'зробили вчора, ще ніхто не перевіряв', 'переписали з нуля'];
+const BV_BOARD_RISK_RARE = ['не змінювали рік, поломок не було', 'працює без змін з весни', 'старе й перевірене, змін немає'];
+/** Поля дошки: ключ → [назва, підпис]. */
+const BV_BOARD_RISK_PLACES = [
+    'hh' => ['Часто й шкідливо', 'перевірити першим'],
+    'lh' => ['Рідко, але шкідливо', 'перевірити обовʼязково'],
+    'hl' => ['Часто, але не шкідливо', 'перевірити, якщо є час'],
+    'll' => ['Рідко й не шкідливо', 'можна наостанок'],
+];
+
+function bv_board_gen_risk(BvRng $rng, int $missionId): array
+{
+    $big = $rng->shuffle(array_values(array_filter(BV_BOARD_RISK_PARTS, static fn($p) => $p[1])));
+    $small = $rng->shuffle(array_values(array_filter(BV_BOARD_RISK_PARTS, static fn($p) => !$p[1])));
+    // По одній картці в кожне поле + ще дві у випадкові поля (усього 6).
+    $plan = array_merge(['hh', 'lh', 'hl', 'll'], [$rng->pick(['hh', 'lh', 'hl', 'll']), $rng->pick(['hh', 'lh', 'hl', 'll'])]);
+    $rows = [];
+    $bi = 0;
+    $si = 0;
+    foreach ($plan as $q) {
+        $part = $q[1] === 'h' ? $big[$bi++] : $small[$si++];
+        $lik = $q[0] === 'h' ? $rng->pick(BV_BOARD_RISK_OFTEN) : $rng->pick(BV_BOARD_RISK_RARE);
+        $rows[] = [bv_board_card($part[0], [$lik, $part[2]]), $q, $q];
+    }
+    [$cards, $answer, $kinds] = bv_board_shuffle($rng, $rows);
+    $places = [];
+    foreach (BV_BOARD_RISK_PLACES as $k => [$label, $note]) {
+        $places[] = bv_bp($k, $label, 0, $note);
+    }
+    $first = array_map(static fn($i) => $cards[$i]['text'], array_keys($answer, 'hh', true));
+    $def = ['id' => 'risk',
+        'show' => ['title' => 'Ризики розкладено', 'inp' => '6 частин застосунку нічних екскурсій', 'got' => 'Першим: ' . implode('; ', $first),
+            'exp' => 'Час іде спершу туди, де поломка і ймовірна, і шкідлива.', 'labels' => ['Було', 'Перевірити першим', 'Чому так'],
+            'say' => 'Ризик — це те, наскільки ймовірна поломка і наскільки вона шкідлива. Risk підказує, що перевіряти першим.']];
+
+    return bv_board_rules('risk', 'columns', 'Обсерваторія: застосунок нічних екскурсій', $places, $cards, $answer, $def,
+        ['Під кожною карткою дві сірі позначки: перша — як часто тут ламається, друга — яка шкода.', 'Недавні зміни й минулі поломки — «часто». Гроші й зірвана екскурсія — «шкідливо».'],
+        'Обсерваторія запускає застосунок для нічних екскурсій. Часу мало: розкладіть частини застосунку за <b>ризиком</b> — '
+        . 'як часто там ламається і наскільки шкідливо, якщо зламається.',
+        ['kinds' => $kinds, 'rules_text' => ['Часто — змінювали недавно, щойно зробили або вже ламалося', 'Рідко — давно без змін і без поломок',
+            'Шкідливо — люди втрачають гроші або екскурсію', 'Не шкідливо — лише вигляд чи дрібниця'],
+            'wrong_hint' => 'Для кожної картки окремо: як часто (перша позначка) і наскільки шкідливо (друга).']);
 }
 
 // ---------- Публічний вигляд, ввід, дія ------------------------------------------------------------------------

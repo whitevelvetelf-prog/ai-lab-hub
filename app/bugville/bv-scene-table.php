@@ -25,7 +25,7 @@ function bv_table_generators(): array
     return ['table_date' => 'bv_table_gen_date', 'table_twin' => 'bv_table_gen_twin', 'table_empty' => 'bv_table_gen_empty',
         'table_swap' => 'bv_table_gen_swap', 'table_report' => 'bv_table_gen_report',
         'table_env' => 'bv_table_gen_env', 'table_log' => 'bv_table_gen_log', 'table_coverage' => 'bv_table_gen_coverage',
-        'table_decision' => 'bv_table_gen_decision'];
+        'table_decision' => 'bv_table_gen_decision', 'table_estimate' => 'bv_table_gen_estimate', 'table_exit' => 'bv_table_gen_exit'];
 }
 
 function bv_table_max_marks(): int
@@ -501,6 +501,129 @@ function bv_table_gen_decision(BvRng $rng, int $missionId): array
         'Каса порту рахує знижки на пором. Майстер склав <b>таблицю рішень</b>: усі поєднання умов і знижка для кожного. '
         . 'Знайдіть рядок, де знижка <b>не відповідає правилам</b>, позначте його й натисніть <b>«Перевірити позначене»</b>.',
         ['org' => 'Порт Багвіля']);
+}
+
+// ---------- Глава 4, Рівень 11 «Обсерваторія»: 11.3 «Скільки часу» (estimate) і 11.5 «Коли досить» (exit criteria) -------
+
+/** Завдання для оцінки: [назва, перевірок від–до, хвилин на одну від–до]. */
+const BV_TABLE_ESTIMATE_TASKS = [
+    ['Бронювання місця', 4, 8, 5, 10], ['Оплата квитка', 3, 6, 10, 15], ['Нагадування на пошту', 2, 4, 15, 20],
+    ['Розклад екскурсій', 3, 6, 5, 10], ['Квиток із кодом', 2, 5, 10, 15], ['Скасування бронювання', 2, 4, 10, 15],
+];
+
+/**
+ * 11.3: «Завдання · Перевірок · Хвилин на одну · Разом, хв» + рядок «Усього». Правило: разом = перевірок × хвилин,
+ * перед прогоном — підготовка (тестові дані й телефони) 30 хв. Поломка (одна): хибне множення в рядку, хибна сума
+ * в «Усього» або підготовку записано як 0 хв.
+ */
+function bv_table_gen_estimate(BvRng $rng, int $missionId): array
+{
+    $prep = 30;
+    $tasks = array_slice($rng->shuffle(BV_TABLE_ESTIMATE_TASKS), 0, 4);
+    $rows = [];
+    $sum = 0;
+    foreach ($tasks as [$t, $nLo, $nHi, $mLo, $mHi]) {
+        $n = $rng->int($nLo, $nHi);
+        $m = 5 * $rng->int(intdiv($mLo, 5), intdiv($mHi, 5));
+        $rows[] = [$t, (string) $n, (string) $m, (string) ($n * $m)];
+        $sum += $n * $m;
+    }
+    $rows = $rng->shuffle($rows);
+    array_unshift($rows, ['Підготовка: тестові дані й телефони', '1', (string) $prep, (string) $prep]);
+    $sum += $prep;
+    $rows[] = ['Усього', '', '', (string) $sum];
+    $kind = $rng->pick(['mul', 'sum', 'prep']);
+    $last = count($rows) - 1;
+    switch ($kind) {
+        case 'mul':
+            $r = $rng->int(1, $last - 1);
+            $good = (int) $rows[$r][3];
+            $bad = $good + $rng->pick([-1, 1]) * (int) $rows[$r][2];
+            $rows[$r][3] = (string) $bad;
+            $rows[$last][3] = (string) ($sum - $good + $bad);   // «Усього» рахували з хибного рядка — сума сходиться, хибний сам рядок
+            $card = ['title' => 'Хибне множення', 'inp' => "«{$rows[$r][0]}»: {$rows[$r][1]} × {$rows[$r][2]} хв",
+                'got' => "У таблиці: {$bad} хв.", 'exp' => "Має бути {$good} хв."];
+            break;
+        case 'sum':
+            $r = $last;
+            $bad = $sum + $rng->pick([-1, 1]) * 10 * $rng->int(1, 3);
+            $rows[$r][3] = (string) $bad;
+            $card = ['title' => 'Хибна сума', 'inp' => 'Рядок «Усього»', 'got' => "У таблиці: {$bad} хв.", 'exp' => "Сума рядків — {$sum} хв."];
+            break;
+        default:
+            $r = 0;
+            $rows[0][2] = '0';
+            $rows[0][3] = '0';
+            $rows[$last][3] = (string) ($sum - $prep);
+            $card = ['title' => 'Забули підготовку', 'inp' => 'Рядок «Підготовка»', 'got' => 'У таблиці: 0 хв.', 'exp' => "За правилом — {$prep} хв перед прогоном."];
+    }
+    $card['say'] = 'Скільки часу займе робота — це estimate, оцінка. Її складають із частин і перевіряють арифметику, щоб не пообіцяти неможливого.';
+    $bugs = [['id' => 'estimate', 'cells' => [[$r, 0], [$r, 1], [$r, 2], [$r, 3]], 'card' => $card]];
+
+    return bv_table_rules($rng, 'estimate', "Оцінка часу на перевірку застосунку. Разом = перевірок × хвилин на одну. Перед прогоном — підготовка {$prep} хв.",
+        ['Завдання', 'Перевірок', 'Хвилин на одну', 'Разом, хв'], $rows, $bugs,
+        ['Перемножте числа в кожному рядку, а потім складіть стовпець «Разом».', "Чи є в таблиці підготовка — і скільки хвилин на неї записано?"],
+        'Майстриня обсерваторії питає: <b>скільки часу</b> займе перевірка застосунку? Помічник склав оцінку, але в одному рядку помилка. '
+        . 'Знайдіть її, позначте рядок і натисніть <b>«Перевірити позначене»</b>.',
+        ['org' => 'Обсерваторія Багвіля']);
+}
+
+/** Умови завершення для 11.5: функція (BvRng, виконано?) → [умова, потрібно, зараз]. */
+function bv_table_exit_pool(): array
+{
+    return [
+        'book' => static function (BvRng $rng, bool $met): array {
+            $n = $rng->int(8, 14);
+            return ['Пройдено перевірок бронювання', "усі {$n}", ($met ? $n : $n - $rng->int(1, 2)) . " з {$n}"];
+        },
+        'pay' => static function (BvRng $rng, bool $met): array {
+            $n = $rng->int(5, 10);
+            return ['Пройдено перевірок оплати', "усі {$n}", ($met ? $n : $n - 1) . " з {$n}"];
+        },
+        'blockers' => static function (BvRng $rng, bool $met): array {
+            return ['Відкритих стоп-поломок', '0', $met ? '0' : (string) $rng->int(1, 2)];
+        },
+        'major' => static function (BvRng $rng, bool $met): array {
+            $max = $rng->int(1, 3);
+            return ['Відкритих серйозних поломок', "не більше {$max}", (string) ($met ? $rng->int(0, $max) : $max + 1)];
+        },
+        'phones' => static function (BvRng $rng, bool $met): array {
+            $two = $rng->pick([['Android', 'iPhone'], ['телефон', 'планшет']]);
+            return ['Перевірено на пристроях', "{$two[0]} і {$two[1]}", $met ? "{$two[0]} і {$two[1]}" : "лише {$two[0]}"];
+        },
+        'retest' => static function (BvRng $rng, bool $met): array {
+            $n = $rng->int(3, 6);
+            return ['Виправлення перевірено ще раз', "усі {$n}", ($met ? $n : $n - 1) . " з {$n}"];
+        },
+    ];
+}
+
+/** 11.5: «Умова · Потрібно · Зараз · Виконано?» — усі позначено «так», але одна насправді не виконана. */
+function bv_table_gen_exit(BvRng $rng, int $missionId): array
+{
+    $pool = bv_table_exit_pool();
+    $keys = array_slice($rng->shuffle(array_keys($pool)), 0, 5);
+    $badK = $rng->pick($keys);
+    $rows = [];
+    $bad = 0;
+    foreach ($keys as $i => $k) {
+        [$c, $need, $now] = $pool[$k]($rng, $k !== $badK);
+        $rows[] = [$c, $need, $now, 'так ✓'];
+        if ($k === $badK) {
+            $bad = $i;
+        }
+    }
+    $card = ['title' => 'Умову не виконано', 'inp' => '«' . $rows[$bad][0] . '»: потрібно ' . $rows[$bad][1],
+        'got' => 'Зараз: ' . $rows[$bad][2] . ', а позначено «так».', 'exp' => 'Позначити «ні» й продовжити перевірку, доки умову не виконано.',
+        'say' => 'Умови, за яких перевірку можна закінчити, — це exit criteria. Їх записують заздалегідь і звіряють чесно, а не «на око».'];
+    $bugs = [['id' => 'exit', 'cells' => [[$bad, 0], [$bad, 1], [$bad, 2], [$bad, 3]], 'card' => $card]];
+
+    return bv_table_rules($rng, 'exit', 'Умови завершення перевірки застосунку нічних екскурсій. Помічник позначив: усе виконано.',
+        ['Умова', 'Потрібно', 'Зараз', 'Виконано?'], $rows, $bugs,
+        ['Для кожного рядка порівняйте «Потрібно» і «Зараз», не дивлячись на позначку.', '«Не більше 2» — це 0, 1 або 2. «Усі 8» — це 8 з 8.'],
+        'Помічник каже: «Усі умови виконано, перевірку закінчуємо!» Звірте журнал: яка умова <b>насправді ще не виконана</b>? '
+        . 'Позначте її рядок і натисніть <b>«Перевірити позначене»</b>.',
+        ['org' => 'Обсерваторія Багвіля']);
 }
 
 // ---------- Що бачить браузер -----------------------------------------------------------------------------------
