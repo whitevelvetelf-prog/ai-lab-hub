@@ -62,6 +62,22 @@ const BV_WORD_EXAMPLES = [
     'coverage'    => ['Every requirement has coverage.', 'Кожну вимогу перевірено.'],
     'blocker'     => ['This bug is a blocker.', 'Ця поломка зупиняє випуск.'],
     'release'     => ['The release is on Friday.', 'Випуск — у пʼятницю.'],
+    // Глава 4 «Планування перевірок»
+    'decision table' => ['The decision table shows every combination.', 'Таблиця рішень показує кожне поєднання.'],
+    'state'          => ['The ferry is in the boarding state.', 'Пором у стані «Посадка».'],
+    'pairwise'       => ['Pairwise testing needs fewer rows.', 'Перевірці парами треба менше рядків.'],
+    'guess'          => ['I guess the bug is in the payment again.', 'Здогадуюся, поломка знову в оплаті.'],
+    'use case'       => ['The use case has a main path and an alternative path.', 'У сценарії є основний і запасний шлях.'],
+    'risk'           => ['Payment is the biggest risk.', 'Оплата — найбільший ризик.'],
+    'impact'         => ['The impact of this bug is huge.', 'Шкода від цієї поломки величезна.'],
+    'estimate'       => ['My estimate is two hours.', 'За моєю оцінкою — дві години.'],
+    'test plan'      => ['The test plan is ready.', 'План перевірки готовий.'],
+    'exit criteria'  => ['We met the exit criteria.', 'Умови завершення виконано.'],
+    'unit'           => ['Each unit is tested alone.', 'Кожну деталь перевіряють окремо.'],
+    'integration'    => ['Integration tests check parts together.', 'Перевірки взаємодії дивляться на деталі разом.'],
+    'acceptance'     => ['The city signed the acceptance.', 'Місто підписало приймання.'],
+    'performance'    => ['Performance drops when the bridge is full.', 'Коли на мосту людно, швидкодія падає.'],
+    'usability'      => ['Usability matters too.', 'Зручність теж важлива.'],
 ];
 
 /** Слова Етапу 1 для сиду й запасного показу. @return list<array> */
@@ -90,7 +106,23 @@ function bv_words_all(PDO $pdo, string $lang = 'uk'): array
     } catch (Throwable) {
         $rows = [];
     }
-    $rows = $rows !== [] ? $rows : bv_words_content();
+    if ($rows === []) {
+        $rows = bv_words_content();
+    } else {
+        // Слова нової глави, яких у БД ще немає зовсім (сид не застосовано), — з коду. Вимкнені в CRM (є в БД, не active) не повертаються.
+        try {
+            $st = $pdo->prepare('SELECT DISTINCT word_key FROM bv_words WHERE lang = :l');
+            $st->execute([':l' => bv_lang($lang)]);
+            $known = array_flip(array_map('strval', $st->fetchAll(PDO::FETCH_COLUMN) ?: []));
+            foreach (bv_words_content() as $w) {
+                if (!isset($known[$w['key']])) {
+                    $rows[] = $w;
+                }
+            }
+        } catch (Throwable) {
+            // лишаємо слова з БД
+        }
+    }
     $out = [];
     foreach ($rows as $r) {
         $out[(string) $r['key']] = ['key' => (string) $r['key'], 'say' => (string) $r['say'], 'meaning' => (string) $r['meaning'],

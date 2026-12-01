@@ -101,6 +101,7 @@ $chDone = static fn(array $c): bool => array_filter(array_merge(...array_map(sta
 $ch1Done = $openChapters !== [] && $chDone($openChapters[0]);
 $ch2Done = isset($openChapters[1]) && (int) $openChapters[1]['id'] === 2 && $chDone($openChapters[1]);
 $ch3Done = isset($openChapters[2]) && (int) $openChapters[2]['id'] === 3 && $chDone($openChapters[2]);
+$ch4Done = isset($openChapters[3]) && (int) $openChapters[3]['id'] === 4 && $chDone($openChapters[3]);
 // Обраний будинок: той, де наступна місія (інша глава або все пройдено — останній відкритий рівень глави).
 $selLevel = (int) $levels[0]['id'];
 foreach ($levels as $lv) {
@@ -183,10 +184,13 @@ if ($nextMs === null) {
         . 'Допоможи мені <em>знайти поломки</em>, і я розповім, як вони називаються.';
     $go = ['text' => 'Почати: ' . $nextMs['level_title'], 'href' => 'bugville-mission.php?m=' . (int) $nextId];
 } elseif ((int) $nextMs['chapter'] > 1 && ($wp['levels'][(int) $nextMs['level']]['done'] ?? 0) === 0 && (int) $nextMs['level'] === (int) $chapter['levels'][0]['id']) {
-    $sayHtml = ((int) $nextMs['chapter'] === 3
-        ? 'Чудово' . $hi . '! Ви вже знаходите поломки й пишете звіти. Тепер <em>ніби справжня робота</em>: перевіряти за вимогами, '
-            . 'складати перевірки й вирішувати, чи можна випускати. '
-        : 'Чудово' . $hi . '! Поломки ви вже знаходите. Тепер навчимося <em>розповідати про них</em> так, щоб майстри одразу все зрозуміли. ')
+    $sayHtml = match ((int) $nextMs['chapter']) {
+        4 => 'Вітаю на шляху Middle' . $hi . '! Тепер учимося <em>планувати перевірки</em>: вирішувати, як перевіряти і що першим, '
+            . 'ще до того, як щось натиснули. ',
+        3 => 'Чудово' . $hi . '! Ви вже знаходите поломки й пишете звіти. Тепер <em>ніби справжня робота</em>: перевіряти за вимогами, '
+            . 'складати перевірки й вирішувати, чи можна випускати. ',
+        default => 'Чудово' . $hi . '! Поломки ви вже знаходите. Тепер навчимося <em>розповідати про них</em> так, щоб майстри одразу все зрозуміли. ',
+    }
         . 'Глава ' . (int) $nextMs['chapter'] . ' починається в будинку «' . bv_h($nextMs['level_title']) . '».';
     $go = ['text' => 'Почати: ' . $nextMs['level_title'], 'href' => 'bugville-mission.php?m=' . (int) $nextId];
 } else {
@@ -255,6 +259,32 @@ function bvh_building_svg(string $icon): string
             . '<rect x="94" y="146" width="22" height="30" rx="11" fill="#2c3a85"/><rect x="26" y="120" width="46" height="56" fill="#f3e6c8" stroke="#6b4a12" stroke-width="4"/>'
             . '<rect x="138" y="120" width="46" height="56" fill="#f3e6c8" stroke="#6b4a12" stroke-width="4"/>'
             . '<g fill="#7fb3ff" stroke="#6b4a12" stroke-width="2"><rect x="38" y="134" width="20" height="18"/><rect x="152" y="134" width="20" height="18"/></g>'
+            . '<path d="M16 176h178" stroke="#1b2a6e" stroke-width="4"/></svg>',
+        // Глава 4: Порт (маяк, хвилі й пором), Обсерваторія (купол із телескопом і зорі), Міст (арка з табло й датчиками).
+        'port' => '<svg viewBox="0 0 210 190" aria-hidden="true" focusable="false"><rect x="150" y="30" width="24" height="118" fill="#fff8e6" stroke="#8a3524" stroke-width="4"/>'
+            . '<g fill="#e4572e"><rect x="150" y="56" width="24" height="16"/><rect x="150" y="96" width="24" height="16"/></g>'
+            . '<rect x="144" y="18" width="36" height="14" rx="3" fill="#ffd23f" stroke="#8a3524" stroke-width="3"/><path d="M144 18l18-12 18 12z" fill="#e4572e" stroke="#8a3524" stroke-width="3" stroke-linejoin="round"/>'
+            . '<path d="M22 112h96l-10 26H34z" fill="#5b6fd6" stroke="#2c3a85" stroke-width="4" stroke-linejoin="round"/>'
+            . '<rect x="42" y="88" width="56" height="24" rx="4" fill="#e8ecff" stroke="#2c3a85" stroke-width="3"/>'
+            . '<g fill="#7fb3ff" stroke="#2c3a85" stroke-width="2"><circle cx="56" cy="100" r="5"/><circle cx="72" cy="100" r="5"/><circle cx="88" cy="100" r="5"/></g>'
+            . '<rect x="66" y="70" width="10" height="18" fill="#2c3a85"/><path d="M14 150q12-10 24 0t24 0 24 0 24 0 24 0 24 0 24 0 24 0" fill="none" stroke="#2dd4a7" stroke-width="5" stroke-linecap="round"/>'
+            . '<path d="M14 164q12-10 24 0t24 0 24 0 24 0 24 0 24 0 24 0 24 0" fill="none" stroke="#1fa786" stroke-width="5" stroke-linecap="round"/>'
+            . '<path d="M16 176h178" stroke="#1b2a6e" stroke-width="4"/></svg>',
+        'observatory' => '<svg viewBox="0 0 210 190" aria-hidden="true" focusable="false"><rect x="40" y="96" width="130" height="80" fill="#e8ecff" stroke="#2c3a85" stroke-width="4"/>'
+            . '<path d="M40 96a65 62 0 0 1 130 0z" fill="#5b6fd6" stroke="#2c3a85" stroke-width="4"/>'
+            . '<path d="M100 40l40-26 8 12-40 26z" fill="#ffd23f" stroke="#6b4a12" stroke-width="3" stroke-linejoin="round"/>'
+            . '<rect x="96" y="40" width="18" height="56" fill="#0f1a3d"/><rect x="92" y="138" width="26" height="38" rx="12" fill="#2c3a85"/>'
+            . '<g fill="#7fb3ff" stroke="#2c3a85" stroke-width="2"><circle cx="66" cy="128" r="10"/><circle cx="144" cy="128" r="10"/></g>'
+            . '<g fill="#ffd23f"><path d="M24 30l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/><path d="M182 52l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><circle cx="56" cy="22" r="3"/><circle cx="170" cy="20" r="3"/></g>'
+            . '<path d="M16 176h178" stroke="#1b2a6e" stroke-width="4"/></svg>',
+        'bridge' => '<svg viewBox="0 0 210 190" aria-hidden="true" focusable="false"><path d="M8 120h194" stroke="#2c3a85" stroke-width="8" stroke-linecap="round"/>'
+            . '<path d="M20 120q85-96 170 0" fill="none" stroke="#e4572e" stroke-width="7"/>'
+            . '<g stroke="#8a3524" stroke-width="3"><path d="M50 120V80M78 120V58M105 120V50M132 120V58M160 120V80"/></g>'
+            . '<rect x="18" y="120" width="16" height="56" fill="#b4bdf0" stroke="#2c3a85" stroke-width="3"/><rect x="176" y="120" width="16" height="56" fill="#b4bdf0" stroke="#2c3a85" stroke-width="3"/>'
+            . '<rect x="80" y="128" width="50" height="22" rx="4" fill="#0f1a3d" stroke="#2c3a85" stroke-width="3"/>'
+            . '<g fill="#9be15d"><rect x="86" y="134" width="18" height="4"/><rect x="86" y="141" width="30" height="4"/></g>'
+            . '<g fill="#ffd23f" stroke="#6b4a12" stroke-width="2"><circle cx="50" cy="114" r="5"/><circle cx="160" cy="114" r="5"/></g>'
+            . '<path d="M40 166q14-8 28 0t28 0 28 0 28 0 28 0" fill="none" stroke="#2dd4a7" stroke-width="5" stroke-linecap="round"/>'
             . '<path d="M16 176h178" stroke="#1b2a6e" stroke-width="4"/></svg>',
         default => '<svg viewBox="0 0 210 190" aria-hidden="true" focusable="false"><path d="M12 60L105 12l93 48z" fill="#5b6fd6" stroke="#2c3a85" stroke-width="4" stroke-linejoin="round"/>'
             . '<rect x="24" y="60" width="162" height="116" fill="#e8ecff" stroke="#2c3a85" stroke-width="4"/>'
@@ -394,7 +424,7 @@ bv_page_start('Місто', ['user' => $account, 'back' => '/', 'next' => 'bugvi
                         <span class="bvh-chip">✓ Іспит складено</span>
                         <?php if ($ex['certificate'] !== null): ?><a href="bugville-certificate.php?c=<?= bv_h($ex['certificate']) ?>">Грамота</a><?php endif; ?>
                     <?php else: ?>
-                        <a class="bvh-ghost" href="bugville-exam.php?e=<?= (int) $lv['id'] ?>">Іспит рівня</a>
+                        <a class="bvh-ghost" href="bugville-exam.php?e=<?= bv_exam_param(bv_exam_id((int) $lv['id'])) ?>">Іспит рівня</a>
                         <?php if ($saveId === null): ?><small class="bvh-note">Іспити — зі збереженим прогресом.</small><?php endif; ?>
                     <?php endif; ?>
                 </p>
@@ -523,6 +553,15 @@ bv_page_start('Місто', ['user' => $account, 'back' => '/', 'next' => 'bugvi
                 Нове чарівне слово: <strong lang="en">QA</strong> [кʼю-éй] — quality assurance, турбота про якість продукту на кожному кроці.</p>
             <p><?= $saveId === null ? 'Підсумковий іспит Junior і грамота — для акаунтів ' . bv_min_age() . '+: створіть акаунт, і прогрес збережеться.'
                 : 'Далі — підсумковий іспит Junior: він відкривається, коли складено всі девʼять іспитів рівнів.' ?></p>
+        </section>
+    <?php endif; ?>
+
+    <?php if ($ch4Done && (int) $chapter['id'] === 4): ?>
+        <section class="bvh-card bvh-reveal" aria-labelledby="bvh-reveal4-h">
+            <h2 id="bvh-reveal4-h">Тепер ви плануєте перевірку до того, як натиснути</h2>
+            <p>Таблиця рішень, стани, пари, досвід і сценарії; ризики, шкода, оцінка часу, план і умови завершення; деталь окремо й разом,
+                приймання, швидкодія і зручність. Так працює тестувальник шляху Middle: спершу думає, що й у якому порядку перевіряти.
+                Нове чарівне слово: <strong lang="en">test design</strong> [тест дизáйн] — складання перевірок.</p>
         </section>
     <?php endif; ?>
 

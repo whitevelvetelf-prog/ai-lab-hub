@@ -26,9 +26,16 @@ const BV_EXAM_FINAL = 9010;
 /** Іспити рівнів, які треба скласти перед підсумковим. */
 const BV_EXAM_FINAL_NEEDS = [9001, 9002, 9003, 9004, 9005, 9006, 9007, 9008, 9009];
 
+/** Іспит рівня: 9000 + рівень для рівнів 1–9; з рівня 10 — 9100 + рівень (9010 зайнятий підсумковим іспитом Junior). */
 function bv_exam_id(int $level): int
 {
-    return BV_EXAM_BASE + $level;
+    return BV_EXAM_BASE + ($level >= 10 ? 100 : 0) + $level;
+}
+
+/** Параметр сторінки іспиту (bugville-exam.php?e=…): id іспиту − 9000 — 1–9, 10 (Junior), 110–112. */
+function bv_exam_param(int $examId): int
+{
+    return $examId - BV_EXAM_BASE;
 }
 
 /** Рівень іспиту зі світу (['id','title',…]) або null. Тести можуть додати іспит через $GLOBALS['bv_exam_extra']. */

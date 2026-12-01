@@ -1050,3 +1050,25 @@ body.bv-home .bv-foot a { color: var(--lemon); }
 .bvs-run__mark[aria-pressed="true"] { border-color: #2116ad; background: #eceafd; box-shadow: 0 0 0 2px #2116ad; }
 .bvs-run__mark:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
 .bvs-run.is-done { border-top-color: #1d7a4b; }
+
+/* ---------- Глава 4: «Книга вимог» у режимі pairs (рядки поєднань) і сцена «Карта станів» (пульт порому); кнопки від 44 px ---------- */
+.bvs-vals--rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); }
+.bvs-vals--rows .bvs-val { text-align: left; font-size: .9rem; overflow-wrap: anywhere; }
+.bvs-state__now { margin: 0; display: grid; gap: 2px; padding: 8px 12px; background: #0f1a3d; color: #4fe0b6; border-radius: 8px; }
+.bvs-state__now small { color: #b4bdf0; font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.bvs-state__now b { font-size: 1.15rem; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.bvs-state__now.is-moved { animation: bvs-print .45s ease-out; }
+.bvs-state__keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); gap: 6px; }
+.bvs-state__key { min-height: 44px; padding: 6px 10px; border-radius: 8px; border: 2px solid #1b2a6e; background: #e8ecff; color: #0d1a38;
+    font: inherit; font-size: .9rem; font-weight: 800; cursor: pointer; overflow-wrap: anywhere; }
+.bvs-state__key:hover { background: #d4dbff; }
+.bvs-state__key:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+.bvs-state__key:disabled { opacity: .6; cursor: default; }
+.bvs-state__rules { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: .88rem; }
+.bvs-state__rules li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; padding: 6px 8px; border: 2px solid #e3dcb8; border-radius: 8px; background: #fffef4; }
+.bvs-state__st { font-weight: 800; color: #1b2a6e; }
+.bvs-state__act { font-weight: 700; color: #8a5a00; }
+.bvs-state.is-done { outline: 3px solid #1d7a4b; }
+@media (prefers-reduced-motion: reduce) {
+    .bvs-state__now.is-moved { animation: none; }
+}

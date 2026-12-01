@@ -61,6 +61,13 @@ function bv_badges_content(): array
         ['key' => 'exam_8', 'title' => 'Іспит: Ярмарок', 'description' => 'Складено іспит рівня «Ярмарок».', 'param' => null],
         ['key' => 'exam_9', 'title' => 'Іспит: Вежа', 'description' => 'Складено іспит рівня «Вежа».', 'param' => null],
         ['key' => 'exam_10', 'title' => 'Junior Багвіля', 'description' => 'Складено підсумковий іспит Junior.', 'param' => null],
+        // Глава 4 (Етап O): назви з документа «Багвіль: Глава 4 — пропозиція»; exam_N = іспит 9000 + N (Порт — 9110).
+        ['key' => 'level_10', 'title' => 'Лоцман порту', 'description' => 'Пройдено всі місії рівня «Порт».', 'param' => null],
+        ['key' => 'level_11', 'title' => 'Зоряний планувальник', 'description' => 'Пройдено всі місії рівня «Обсерваторія».', 'param' => null],
+        ['key' => 'level_12', 'title' => 'Мостовий інспектор', 'description' => 'Пройдено всі місії рівня «Міст».', 'param' => null],
+        ['key' => 'exam_110', 'title' => 'Іспит: Порт', 'description' => 'Складено іспит рівня «Порт».', 'param' => null],
+        ['key' => 'exam_111', 'title' => 'Іспит: Обсерваторія', 'description' => 'Складено іспит рівня «Обсерваторія».', 'param' => null],
+        ['key' => 'exam_112', 'title' => 'Іспит: Міст', 'description' => 'Складено іспит рівня «Міст».', 'param' => null],
     ];
 }
 
@@ -260,7 +267,7 @@ function bv_badge_met(string $key, ?int $param, array $f, PDO $pdo, int $userId)
         $key === 'level_words' => array_filter($levels, static fn($l) => array_diff($l['words'], $f['words']) === []) !== [],
         str_starts_with($key, 'level_') => isset($levels[(int) substr($key, 6)]) && $solved($levels[(int) substr($key, 6)]['missions']),
         $key === 'no_hints' => array_filter($levels, static fn($l) => array_diff($l['missions'], $f['no_hint']) === []) !== [],
-        str_starts_with($key, 'exam_') => bv_exam_passed($pdo, $userId, bv_exam_id((int) substr($key, 5))),
+        str_starts_with($key, 'exam_') => bv_exam_passed($pdo, $userId, BV_EXAM_BASE + (int) substr($key, 5)),   // exam_7 → 9007, exam_10 → 9010, exam_110 → 9110
         default => false,
     };
 }

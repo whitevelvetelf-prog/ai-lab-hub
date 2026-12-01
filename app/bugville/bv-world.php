@@ -63,6 +63,22 @@ const BV_WORDS = [
     'coverage'    => ['кáверидж', 'покриття: яку частину вимог перевірено'],
     'blocker'     => ['блóкер', 'поломка, яка зупиняє роботу чи випуск'],
     'release'     => ['рілíз', 'випуск нової версії для людей'],
+    // Глава 4 «Планування перевірок» (Middle). Словосполучення — однією карткою (ключ із пробілом).
+    'decision table' => ['дисíжн тейбл', 'таблиця рішень: усі поєднання умов і результат для кожного'],
+    'state'          => ['стейт', 'стан: у якому положенні зараз програма чи прилад'],
+    'pairwise'       => ['пéервайз', 'перевірка парами: кожна пара значень трапляється хоча б раз'],
+    'guess'          => ['ґес', 'вгадування поломок із досвіду (error guessing)'],
+    'use case'       => ['юз кейс', 'сценарій використання: як людина крок за кроком досягає мети'],
+    'risk'           => ['ріск', 'ризик: що може піти не так і наскільки це ймовірно'],
+    'impact'         => ['íмпект', 'шкода, вплив: що буде, якщо зламається'],
+    'estimate'       => ['éстімейт', 'оцінка: скільки часу займе робота'],
+    'test plan'      => ['тест план', 'план перевірки: що, де, хто, коли і коли закінчуємо'],
+    'exit criteria'  => ['éксіт крайтíріа', 'умови, коли перевірку можна закінчити'],
+    'unit'           => ['ю́ніт', 'окрема деталь програми, яку перевіряють саму по собі'],
+    'integration'    => ['інтеґрéйшн', 'деталі разом: чи розуміють вони одна одну'],
+    'acceptance'     => ['ексéптенс', 'приймання: замовник перевіряє, чи це те, що він просив'],
+    'performance'    => ['перфóменс', 'швидкодія під навантаженням'],
+    'usability'      => ['юзабíліті', 'зручність: чи легко людям користуватися'],
 ];
 
 /**
@@ -89,7 +105,11 @@ function bv_world(bool $reset = false): array
         // Глава 3 (Етап K): питання іспитів 9007–9010 з тих самих генераторів сцен (app/bugville/bv-content-ch3.php).
         701 => 'ex_requirement', 702 => 'ex_case', 703 => 'ex_negative', 704 => 'ex_class', 705 => 'ex_checklist',
         801 => 'ex_smoke', 802 => 'ex_regression', 803 => 'ex_run', 804 => 'ex_explore', 805 => 'ex_summary',
-        901 => 'ex_criteria', 902 => 'ex_scope', 903 => 'ex_coverage', 904 => 'ex_blocker', 905 => 'ex_release'];
+        901 => 'ex_criteria', 902 => 'ex_scope', 903 => 'ex_coverage', 904 => 'ex_blocker', 905 => 'ex_release',
+        // Глава 4 (Етап O): питання іспитів 9110–9112 з тих самих генераторів сцен (app/bugville/bv-content-ch4.php).
+        1001 => 'ex_decision', 1002 => 'ex_state', 1003 => 'ex_pairwise', 1004 => 'ex_guess', 1005 => 'ex_usecase',
+        1101 => 'ex_risk', 1102 => 'ex_impact', 1103 => 'ex_estimate', 1104 => 'ex_plan', 1105 => 'ex_exit',
+        1201 => 'ex_unit', 1202 => 'ex_integration', 1203 => 'ex_acceptance', 1204 => 'ex_performance', 1205 => 'ex_usability'];
     // Інтерактивні сцени (app/bugville/bv-scenes.php): тип сцени й генератор правил. Генератор вибору ($gen) лишається для іспитів.
     $scene = [101 => 'machine_change', 102 => 'machine_zero', 103 => 'machine_limit', 104 => 'machine_minus', 105 => 'machine_boundary',
         201 => 'form_required', 202 => 'form_email', 203 => 'form_phone', 204 => 'form_length', 205 => 'form_duplicate',
@@ -103,9 +123,15 @@ function bv_world(bool $reset = false): array
         // Етап I (Рівень 8 «Ярмарок»): «Дошка майстрів», «Прогін» (run_scene), «Скринька звітів».
         801 => 'board_smoke', 802 => 'board_regression', 803 => 'run_cases', 804 => 'run_explore', 805 => 'report_summary',
         // Етап J (Рівень 9 «Вежа», мініпроєкт «Свято Багвіля»): «Книга вимог», «Дошка майстрів», «Таблиця», «Прогін», «Скринька звітів».
-        901 => 'spec_unclear', 902 => 'board_scope', 903 => 'table_coverage', 904 => 'run_find', 905 => 'report_release'];
+        901 => 'spec_unclear', 902 => 'board_scope', 903 => 'table_coverage', 904 => 'run_find', 905 => 'report_release',
+        // Глава 4, Етап L (Рівень 10 «Порт»): «Таблиця», «Карта станів» (state_scene), «Книга вимог» (pairs), «Дошка майстрів».
+        1001 => 'table_decision', 1002 => 'state_ferry', 1003 => 'spec_pairs', 1004 => 'board_guess', 1005 => 'board_usecase',
+        // Етап M (Рівень 11 «Обсерваторія»): «Дошка майстрів», «Скринька звітів», «Таблиця».
+        1101 => 'board_risk', 1102 => 'report_impact', 1103 => 'table_estimate', 1104 => 'report_plan', 1105 => 'table_exit',
+        // Етап N (Рівень 12 «Міст»): «Дошка майстрів», «Таблиця», «Книга вимог».
+        1201 => 'board_unit', 1202 => 'table_integration', 1203 => 'spec_acceptance', 1204 => 'table_performance', 1205 => 'board_usability'];
     $sceneType = static fn(string $g): string => match (explode('_', $g, 2)[0]) {
-        'machine' => 'input_machine', 'form' => 'form_scene', 'table' => 'table_scene', 'board' => 'board_scene', 'kiosk' => 'kiosk_scene', 'spec' => 'spec_scene', 'run' => 'run_scene', default => 'report_scene'};
+        'machine' => 'input_machine', 'form' => 'form_scene', 'table' => 'table_scene', 'board' => 'board_scene', 'kiosk' => 'kiosk_scene', 'spec' => 'spec_scene', 'run' => 'run_scene', 'state' => 'state_scene', default => 'report_scene'};
     $m = static fn(int $id, string $n, string $title, string $word, string $mode) =>
         ['id' => $id, 'n' => $n, 'title' => $title, 'word' => $word, 'mode' => $mode, 'generator' => $gen[$id] ?? null, 'generator_json' => [],
             'scene' => isset($scene[$id]) ? $sceneType($scene[$id]) : null, 'scene_gen' => $scene[$id] ?? null];
@@ -190,7 +216,34 @@ function bv_world(bool $reset = false): array
                     $m(905, '9.5', 'Випускати?', 'release', 'generator'),
                 ]],
         ]],
-        ['id' => 4, 'path' => 'Middle', 'title' => 'Планування перевірок', 'access' => 'paid', 'status' => 'soon', 'levels' => []],
+        // Глава 4 — документ «Багвіль: Глава 4 — пропозиція», затверджено власницею 2026-12-01. access = 'free': оплати немає
+        // (MAIN_TASK §13 — Middle може стати платним пізніше; тоді зміна буде лише в перевірці доступу до глави).
+        ['id' => 4, 'path' => 'Middle', 'title' => 'Планування перевірок', 'access' => 'free', 'status' => 'open', 'levels' => [
+            ['id' => 10, 'icon' => 'port', 'title' => 'Порт', 'intro' => 'У порту пором, каса й розклад. Перш ніж щось натискати, вирішіть, як перевіряти: таблиця рішень, стани, пари, досвід і сценарій.',
+                'missions' => [
+                    $m(1001, '10.1', 'Знижки порту', 'decision table', 'generator'),
+                    $m(1002, '10.2', 'Стани порома', 'state', 'generator'),
+                    $m(1003, '10.3', 'Кожна пара — раз', 'pairwise', 'generator'),
+                    $m(1004, '10.4', 'Де ламалося раніше', 'guess', 'generator'),
+                    $m(1005, '10.5', 'Квиток на пором', 'use case', 'generator'),
+                ]],
+            ['id' => 11, 'icon' => 'observatory', 'title' => 'Обсерваторія', 'intro' => 'Обсерваторія запускає нічні екскурсії. Оцініть ризики й час, складіть план і вирішіть, коли перевірку закінчено.',
+                'missions' => [
+                    $m(1101, '11.1', 'Що ризикованіше', 'risk', 'generator'),
+                    $m(1102, '11.2', 'Що буде, якщо зламається', 'impact', 'generator'),
+                    $m(1103, '11.3', 'Скільки часу', 'estimate', 'generator'),
+                    $m(1104, '11.4', 'План перевірки', 'test plan', 'generator'),
+                    $m(1105, '11.5', 'Коли досить', 'exit criteria', 'generator'),
+                ]],
+            ['id' => 12, 'icon' => 'bridge', 'title' => 'Міст', 'intro' => 'Новий міст із датчиками й табло. Що перевіряють окремо, що разом, що приймає місто і що буває «не поломкою, але погано».',
+                'missions' => [
+                    $m(1201, '12.1', 'Окрема деталь', 'unit', 'generator'),
+                    $m(1202, '12.2', 'Деталі разом', 'integration', 'generator'),
+                    $m(1203, '12.3', 'Місто приймає', 'acceptance', 'generator'),
+                    $m(1204, '12.4', 'Скільки витримує', 'performance', 'generator'),
+                    $m(1205, '12.5', 'Незручно — теж погано', 'usability', 'generator'),
+                ]],
+        ]],
         ['id' => 5, 'path' => 'Middle', 'title' => 'Помічники й інструменти', 'access' => 'paid', 'status' => 'soon', 'levels' => []],
         ['id' => 6, 'path' => 'Senior', 'title' => 'Команда й ризики', 'access' => 'paid', 'status' => 'soon', 'levels' => []],
         ['id' => 7, 'path' => 'Senior', 'title' => 'Якість усього продукту', 'access' => 'paid', 'status' => 'soon', 'levels' => []],
@@ -198,7 +251,8 @@ function bv_world(bool $reset = false): array
     // Назви й описи з бази (міграція № 41, bv_world_texts); без таблиці чи рядка — тексти вище.
     $txt = bv_world_texts();
     $sub = [1 => 'числа й межі', 2 => 'форми й поля', 3 => 'таблиці й дані', 4 => 'з чого складається звіт', 5 => 'повторити й довести',
-        6 => 'що далі зі звітом', 7 => 'вимоги й перевірки', 8 => 'прогін перевірок', 9 => 'мініпроєкт'];
+        6 => 'що далі зі звітом', 7 => 'вимоги й перевірки', 8 => 'прогін перевірок', 9 => 'мініпроєкт',
+        10 => 'техніки перевірок', 11 => 'ризики й план', 12 => 'рівні й види перевірок'];
     foreach ($world as &$ch) {
         foreach ($ch['levels'] as &$lv) {
             $t = $txt['level'][$lv['id']] ?? null;

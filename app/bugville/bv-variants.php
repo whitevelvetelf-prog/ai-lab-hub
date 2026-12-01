@@ -20,6 +20,7 @@ require_once __DIR__ . '/bv-config.php';
 require_once __DIR__ . '/bv-content.php';
 require_once __DIR__ . '/bv-content-ch2.php';
 require_once __DIR__ . '/bv-content-ch3.php';
+require_once __DIR__ . '/bv-content-ch4.php';
 
 // ---------- Місії -----------------------------------------------------------------------------------------------
 
@@ -79,7 +80,8 @@ function bv_dict(PDO $pdo, string $dict, string $lang, array $fallback = []): ar
 function bv_generators(): array
 {
     // контент Етапу 1 — app/bugville/bv-content.php; завдання іспитів Глав 2 і 3 — app/bugville/bv-content-ch2.php, bv-content-ch3.php
-    return ['vending_boundary' => 'bv_gen_vending_boundary'] + bv_content_generators() + bv_content_ch2_generators() + bv_content_ch3_generators();
+    return ['vending_boundary' => 'bv_gen_vending_boundary'] + bv_content_generators() + bv_content_ch2_generators() + bv_content_ch3_generators()
+        + bv_content_ch4_generators();
 }
 
 /**

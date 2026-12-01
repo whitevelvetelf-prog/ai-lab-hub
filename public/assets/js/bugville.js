@@ -1805,11 +1805,11 @@
                 fieldsets[s.key] = fs;
                 work.appendChild(fs);
             });
-        } else if (sc.mode === 'classes') {
+        } else if (sc.mode === 'classes' || sc.mode === 'pairs') {
             work.appendChild(el('span', 'bvs-paper__org', sc.facts_title || 'Значення'));
-            var vl = el('div', 'bvs-vals');
+            var vl = el('div', 'bvs-vals' + (sc.mode === 'pairs' ? ' bvs-vals--rows' : ''));
             vl.setAttribute('role', 'group');
-            vl.setAttribute('aria-label', 'Значення для перевірки');
+            vl.setAttribute('aria-label', sc.mode === 'pairs' ? 'Поєднання для перевірки' : 'Значення для перевірки');
             sc.values.forEach(function (v, i) {
                 var b = el('button', 'bvs-val', v);
                 b.type = 'button';
@@ -1819,7 +1819,7 @@
                 valBtns.push(b);
             });
             work.appendChild(vl);
-            var cnt = el('p', 'bvs-spec__count', 'Вибрано: 0');
+            var cnt = el('p', 'bvs-spec__count', countText(0));
             cnt.setAttribute('aria-live', 'polite');
             work.appendChild(cnt);
         } else {
@@ -1834,7 +1834,7 @@
         work.appendChild(go);
         var msg = el('div', 'bvs-msg', sc.mode === 'unclear' ? 'Торкніться вимоги, яку неможливо перевірити, і виберіть питання.'
             : sc.select === 'one' ? 'Торкніться правила в книзі, яке порушено.'
-            : (sc.mode === 'case' ? 'Виберіть по одному варіанту в кожній частині.' : 'Торкніться значень, які перевірите.'));
+            : (sc.mode === 'case' ? 'Виберіть по одному варіанту в кожній частині.' : sc.mode === 'pairs' ? 'Торкніться рядків, які перевірите.' : 'Торкніться значень, які перевірите.'));
         msg.setAttribute('aria-live', 'polite');
         msg.setAttribute('role', 'status');
         work.appendChild(msg);
@@ -1864,9 +1864,10 @@
             var k = picks.indexOf(i);
             if (k >= 0) { picks.splice(k, 1); } else { picks.push(i); }
             valBtns.forEach(function (b, j) { b.setAttribute('aria-pressed', picks.indexOf(j) >= 0 ? 'true' : 'false'); b.classList.remove('is-wrong'); });
-            cnt.textContent = 'Вибрано: ' + picks.length;
+            cnt.textContent = countText(picks.length);
             Sound.tone(picks.indexOf(i) >= 0 ? 520 : 380, 0.05, 'sine');
         }
+        function countText(n) { return 'Вибрано: ' + n + (sc.pairs_min ? ' (менше ніж ' + sc.pairs_min + ' не вистачить)' : ''); }
         function slotVals() {
             var s = {};
             sc.slots.forEach(function (sl) {
@@ -1878,7 +1879,7 @@
         function input() {
             if (sc.mode === 'case') { return { slots: slotVals() }; }
             if (sc.mode === 'unclear') { return { pick: pickIdx, slots: slotVals() }; }
-            if (sc.mode === 'classes') { return { picks: picks.slice().sort(function (a, b) { return a - b; }) }; }
+            if (sc.mode === 'classes' || sc.mode === 'pairs') { return { picks: picks.slice().sort(function (a, b) { return a - b; }) }; }
             return { pick: pickIdx };
         }
         function describe(inp) {
@@ -1886,6 +1887,7 @@
                 return sc.slots.map(function (sl) { var v = inp.slots[sl.key]; return v === null ? '—' : sl.options[v]; }).join(' · ');
             }
             if (sc.mode === 'classes') { return inp.picks.map(function (i) { return sc.values[i]; }).join(', ') || '—'; }
+            if (sc.mode === 'pairs') { return inp.picks.length ? 'Рядків: ' + inp.picks.length : '—'; }
             if (sc.mode === 'unclear') {
                 var qv = inp.slots.q;
                 return (inp.pick === null ? '—' : 'Вимога ' + (inp.pick + 1)) + (qv === null || qv === undefined ? '' : ' · ' + sc.slots[0].options[qv]);
@@ -2232,7 +2234,158 @@
         inputs.a.focus({ preventScroll: true });
     }
 
-    window.BVScene = { machine: machine, form: form, table: table, report: report, board: board, kiosk: kiosk, spec: spec, run: run, Mentor: Mentor, Collection: Collection, Log: Log, finale: finale, stamp: stamp, pop: pop, Sound: Sound };
+    // ---------- Сцена «Карта станів» (state_scene, Глава 4) ----------
+    // Пульт порому: кнопки дій (op 'press' {a}) і «Це поломка!» про останній перехід (op 'flag'). Схема дозволених переходів
+    // показана поруч; куди насправді веде кнопка і де поломка — лише на сервері.
+    var FERRY_SVG = '<svg class="bvs-hall__svg" viewBox="0 0 120 70" aria-hidden="true" focusable="false">'
+        + '<path d="M14 40h92l-10 16H24z" fill="#5b6fd6" stroke="#00032c" stroke-width="3" stroke-linejoin="round"/>'
+        + '<rect x="34" y="24" width="48" height="16" rx="3" fill="#e8ecff" stroke="#00032c" stroke-width="2.5"/>'
+        + '<g fill="#7fb3ff"><circle cx="46" cy="32" r="3.5"/><circle cx="58" cy="32" r="3.5"/><circle cx="70" cy="32" r="3.5"/></g>'
+        + '<rect x="54" y="10" width="8" height="14" fill="#00032c"/><path d="M6 62q8-6 16 0t16 0 16 0 16 0 16 0 16 0 16 0" fill="none" stroke="#4fe0b6" stroke-width="3" stroke-linecap="round"/></svg>';
+
+    function state(o) {
+        var sc = o.scene;
+        var busy = false;
+        var locked = false;
+        var finished = false;
+        var host = o.host;
+        while (host.firstChild) { host.removeChild(host.firstChild); }
+        host.setAttribute('aria-busy', 'false');
+        var root = el('div', 'bvs');
+        var top = el('div', 'bvs-top');
+        var stats = el('div', 'bvs-stats');
+        var chipS = el('div', 'bvs-chip');
+        chipS.appendChild(Sound.button());
+        stats.appendChild(chipS);
+        top.appendChild(stats);
+        root.appendChild(top);
+
+        var grid = el('div', 'bvs-grid');
+        var stage = el('section', 'bvs-scene bvs-hall');
+        stage.setAttribute('aria-label', 'Порт: ' + sc.place_title);
+        stage.appendChild(svgEl(BACKDROP));
+        var art = el('div', 'bvs-hall__box');
+        art.appendChild(svgEl(FERRY_SVG));
+        stage.appendChild(art);
+
+        var desk = el('div', 'bvs-desk bvs-desk--wide');
+        var box = el('section', 'bvs-kiosk bvs-state');
+        box.appendChild(el('span', 'bvs-paper__org', 'Пульт · ' + sc.place_title));
+        var now = el('p', 'bvs-state__now');
+        now.appendChild(el('small', null, 'Зараз'));
+        var nowT = el('b', null, sc.start);
+        now.appendChild(nowT);
+        now.setAttribute('aria-live', 'polite');
+        box.appendChild(now);
+        var keys = el('div', 'bvs-state__keys');
+        keys.setAttribute('role', 'group');
+        keys.setAttribute('aria-label', 'Кнопки пульта');
+        var keyBtns = [];
+        Object.keys(sc.actions).forEach(function (k) {
+            var b = el('button', 'bvs-state__key', sc.actions[k]);
+            b.type = 'button';
+            b.addEventListener('click', function () { send('press', { a: k }); });
+            keys.appendChild(b);
+            keyBtns.push(b);
+        });
+        box.appendChild(keys);
+        var receipt = el('div', 'bvs-kiosk__receipt');
+        receipt.hidden = true;
+        box.appendChild(receipt);
+        var flag = el('button', 'bvs-buy bvs-buy--alt', 'Це поломка!');
+        flag.type = 'button';
+        flag.disabled = true;
+        flag.addEventListener('click', function () { send('flag', {}); });
+        box.appendChild(flag);
+        desk.appendChild(box);
+
+        var map = el('section', 'bvs-note bvs-state__map');
+        map.appendChild(el('span', 'bvs-paper__org', 'Схема дозволених переходів'));
+        var ul = el('ul', 'bvs-state__rules');
+        sc.schema.forEach(function (t) {
+            var li = el('li');
+            li.appendChild(el('span', 'bvs-state__st', t.from));
+            li.appendChild(el('span', 'bvs-state__act', '«' + t.action + '» →'));
+            li.appendChild(el('span', 'bvs-state__st', t.to));
+            ul.appendChild(li);
+        });
+        map.appendChild(ul);
+        map.appendChild(el('p', 'bvs-spec__count', 'Інших переходів немає: на будь-яку іншу кнопку пором має відповісти «Не можна».'));
+        var msg = el('div', 'bvs-msg', 'Натискайте кнопки й порівнюйте табличку «Зараз» зі схемою. Не так? Натисніть «Це поломка!».');
+        msg.setAttribute('aria-live', 'polite');
+        msg.setAttribute('role', 'status');
+        map.appendChild(msg);
+        desk.appendChild(map);
+        stage.appendChild(desk);
+        stage.appendChild(el('div', 'bvs-ground'));
+        grid.appendChild(stage);
+
+        var P = sidePanel(o, sc, { title: 'Зайвий перехід знайдено!', again: 'Пройти ще раз (новий пульт)', logTitle: 'Що ви натискали',
+            busy: function () { return busy; }, say: function (t) { msg.textContent = t; } });
+        grid.appendChild(P.side);
+        root.appendChild(grid);
+        host.appendChild(root);
+
+        var lastPress = null;
+        function idle() { return !(busy || finished || P.done()); }
+        function send(op, input, retry) {
+            if (!idle() || (op === 'flag' && locked)) { return; }
+            busy = true;
+            keyBtns.forEach(function (b) { b.disabled = true; });
+            flag.disabled = true;
+            o.api('scene_act', { token: o.token, op: op, input: input }).then(function (r) {
+                busy = false;
+                keyBtns.forEach(function (b) { b.disabled = false; });
+                flag.disabled = locked || lastPress === null;
+                if (!r.ok) {
+                    if (r.error === 'conflict' && !retry) { send(op, input, true); return; }
+                    if (r.error === 'expired') { o.err('expired'); return; }
+                    var t = { too_long: 'Пульт не зрозумів натискання. Спробуйте ще раз.', too_many_actions: 'Дій у цій спробі вже ' + sc.max_actions + '. Здайте роботу або почніть заново.',
+                        already_checked: 'Роботу вже здано.', rate_limited: 'Забагато натискань за хвилину. Зачекайте трохи.' }[r.error];
+                    msg.textContent = t || 'Пульт не відповідає. Спробуйте ще раз.';
+                    msg.className = 'bvs-msg is-bad';
+                    return;
+                }
+                var x = r.reaction;
+                if (x.now) { nowT.textContent = x.now; }
+                if (op === 'press') {
+                    lastPress = sc.actions[input.a];
+                    receipt.hidden = false;
+                    receipt.textContent = x.text;
+                    receipt.className = 'bvs-kiosk__receipt' + (x.moved ? ' is-ok' : ' is-no');
+                    if (x.moved && !reduced) { now.classList.remove('is-moved'); void now.offsetWidth; now.classList.add('is-moved'); }
+                    P.log.add(lastPress, 'зараз: ' + x.now, null);
+                    flag.disabled = locked;
+                    Sound.tone(x.moved ? 620 : 300, 0.07, 'sine');
+                    P.update(r.found, r.can_submit);
+                    return;
+                }
+                msg.textContent = x.text + (x.wrong_left !== undefined && x.result !== 'bug' ? ' Хибних спроб ще можна: ' + x.wrong_left + '.' : '');
+                msg.className = 'bvs-msg' + (x.result === 'useless' ? ' is-bad' : '');
+                if (x.locked) {
+                    locked = true;
+                    flag.disabled = true;
+                    P.mentor.say('Забагато хибних спроб. Почніть з <b>новим пультом</b> — у ньому буде інша поломка.', 'neutral');
+                }
+                if (x.result === 'info') { P.update(r.found, r.can_submit); return; }
+                if (x.result === 'bug') {
+                    finished = true;
+                    box.classList.add('is-done');
+                    keyBtns.forEach(function (b) { b.disabled = true; });
+                    flag.disabled = true;
+                    if (!reduced) { box.classList.remove('is-shake'); void box.offsetWidth; box.classList.add('is-shake'); }
+                    showBugs(P, stage, flag, x, lastPress || '');
+                } else {
+                    P.log.add(lastPress || '—', 'майстер не прийняв', null);
+                    if (!x.locked) { P.mentor.say(x.text, 'neutral'); }
+                }
+                P.update(r.found, r.can_submit);
+            });
+        }
+        if (keyBtns[0]) { keyBtns[0].focus({ preventScroll: true }); }
+    }
+
+    window.BVScene = { machine: machine, form: form, table: table, report: report, board: board, kiosk: kiosk, spec: spec, run: run, state: state, Mentor: Mentor, Collection: Collection, Log: Log, finale: finale, stamp: stamp, pop: pop, Sound: Sound };
 })();
 
 (function () {
@@ -3100,7 +3253,7 @@
             ageBox();
             token = r.token;
             scene = r.scene;
-            var sceneFn = scene && window.BVScene ? { input_machine: 'machine', form_scene: 'form', table_scene: 'table', report_scene: 'report', board_scene: 'board', kiosk_scene: 'kiosk', spec_scene: 'spec', run_scene: 'run' }[scene.type] : null;
+            var sceneFn = scene && window.BVScene ? { input_machine: 'machine', form_scene: 'form', table_scene: 'table', report_scene: 'report', board_scene: 'board', kiosk_scene: 'kiosk', spec_scene: 'spec', run_scene: 'run', state_scene: 'state' }[scene.type] : null;
             if (sceneFn) {
                 game.classList.add('bv-game--scene');
                 window.BVScene[sceneFn]({ host: box, scene: scene, token: token, api: api, word: word, nextUrl: nextUrl,
