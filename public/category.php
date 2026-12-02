@@ -172,6 +172,7 @@ $subcategoryIcons = [
     'certificates'       => 'award',
     'mentorship'         => 'user-check',
     'library'            => 'library',
+    'reading-apps'       => 'book-open',
     'tests'              => 'clipboard-check',
     'detectors'          => 'scan-search',
     // Переклад та мови
@@ -253,6 +254,8 @@ $subcategoryIcons = [
     'photo-animation'        => 'image-play',
     'voice-changers'         => 'mic-vocal',
     'memes'                  => 'laugh',
+    'streaming-video'        => 'tv',
+    'music-podcasts'         => 'headphones',
     // Українські додатки
     'ua-gov'                 => 'landmark',
     'ua-military'            => 'medal',
@@ -362,6 +365,7 @@ $subcategoryIcons = [
     'interior-design'    => 'sofa',
     'shopping'           => 'shopping-bag',
     'smart-home'         => 'lightbulb',
+    'weather'            => 'cloud-sun',
     'home-security'      => 'shield-check',
     'renovation'         => 'hammer',
     'real-estate'        => 'building-2',

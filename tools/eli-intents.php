@@ -26,6 +26,7 @@ const ELI_INTENTS = [
     ['курс, курси, course, courses', 'education-knowledge', 'courses', 1.0],
     ['історія, історичний, history, historical', 'education-knowledge', 'courses', 1.0],
     ['історія, history, бібліотека, книга, книги, читати, book, books, library', 'education-knowledge', 'library', 1.0],
+    ['електронна книга, читалка, аудіокнига, rss, ebook, e-reader, audiobook', 'education-knowledge', 'reading-apps', 1.0],
     ['домашнє, домашка, завдання, homework, assignment, репетитор, tutor, tutoring, математика, math, maths, фізика, physics, хімія, chemistry', 'education-knowledge', 'tutoring', 1.0],
     ['тест, тести, екзамен, іспит, нмт, зно, exam, test, quiz', 'education-knowledge', 'tests', 1.0],
     ['сертифікат, certificate, certification', 'education-knowledge', 'certificates', 1.0],
@@ -194,6 +195,9 @@ const ELI_INTENTS = [
     ['інтерєр, interior', 'my-home', 'interior-design', 1.0],
     ['ремонт, будівництво, renovation, repair', 'my-home', 'renovation', 1.0],
     ['розумний, smart', 'my-home', 'smart-home', 0.7],
+    ['погода, прогноз погоди, weather, weather forecast', 'my-home', 'weather', 1.0],
+    ['фільми онлайн, серіали онлайн, стримінг, кінотеатр онлайн, відеоплеєр, streaming service, watch movies, media player', 'entertainment', 'streaming-video', 1.0],
+    ['слухати музику, музичний сервіс, подкаст, подкасти, music streaming, podcast, podcasts', 'entertainment', 'music-podcasts', 1.0],
     // чутлива підкатегорія (search_only_on_match): лише прямі слова про померлих і пам'ять про них
     ["помер, померла, померли, померлий, померлого, померлої, померлих, покійний, покійна, покійного, загиблий, загиблих, меморіал, меморіальний, поминки, горювання, оживити, оживлення, deceased, died, memorial, griefbot, griefbots, deadbot, deadbots, afterlife, bereavement, bereaved, mourning", 'my-home', 'digital-memory-legacy', 1.0],
     ["пам'ять, пам'яті, памяті, двійник, двійника, remembrance, memories", 'my-home', 'digital-memory-legacy', 0.5],
