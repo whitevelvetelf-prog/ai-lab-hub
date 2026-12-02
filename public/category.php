@@ -88,6 +88,7 @@ $subcategoryIcons = [
     'audio'              => 'volume-2',
     'photography'        => 'camera',
     'video-editing'      => 'clapperboard',
+    'music-production'   => 'piano',
     'screen-recording'   => 'screen-share',
     'music'              => 'music',
     '3d-animation'       => 'box',
@@ -255,6 +256,8 @@ $subcategoryIcons = [
     'voice-changers'         => 'mic-vocal',
     'memes'                  => 'laugh',
     'streaming-video'        => 'tv',
+    'social-networks'        => 'users',
+    'dating'                 => 'heart-handshake',
     'music-podcasts'         => 'headphones',
     // Українські додатки
     'ua-gov'                 => 'landmark',
@@ -310,6 +313,7 @@ $subcategoryIcons = [
     'hotel-loyalty'          => 'key-round',
     'flights'                => 'plane-takeoff',
     'ground-transport'       => 'train-front',
+    'maps-navigation'        => 'map',
     'tours-activities'       => 'ticket',
     'trip-planners'          => 'map-pinned',
     // Розробка та IT: LLM-інструменти

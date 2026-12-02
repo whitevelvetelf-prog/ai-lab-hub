@@ -197,6 +197,10 @@ const ELI_INTENTS = [
     ['розумний, smart', 'my-home', 'smart-home', 0.7],
     ['погода, прогноз погоди, weather, weather forecast', 'my-home', 'weather', 1.0],
     ['фільми онлайн, серіали онлайн, стримінг, кінотеатр онлайн, відеоплеєр, streaming service, watch movies, media player', 'entertainment', 'streaming-video', 1.0],
+    ['соцмережа, соціальна мережа, соцмережі, social network, social media app', 'entertainment', 'social-networks', 1.0],
+    ['знайомства, застосунок для знайомств, dating app, online dating', 'entertainment', 'dating', 1.0],
+    ['карта міста, онлайн-карта, навігатор, навігація, офлайн-карти, maps, navigation, gps', 'travel-tourism', 'maps-navigation', 1.0],
+    ['написати музику, музичний редактор, бітмейкінг, аудіостанція, music production, beat making', 'multimedia', 'music-production', 1.0],
     ['слухати музику, музичний сервіс, подкаст, подкасти, music streaming, podcast, podcasts', 'entertainment', 'music-podcasts', 1.0],
     // чутлива підкатегорія (search_only_on_match): лише прямі слова про померлих і пам'ять про них
     ["помер, померла, померли, померлий, померлого, померлої, померлих, покійний, покійна, покійного, загиблий, загиблих, меморіал, меморіальний, поминки, горювання, оживити, оживлення, deceased, died, memorial, griefbot, griefbots, deadbot, deadbots, afterlife, bereavement, bereaved, mourning", 'my-home', 'digital-memory-legacy', 1.0],
