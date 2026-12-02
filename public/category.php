@@ -101,6 +101,8 @@ $subcategoryIcons = [
     'refactoring'        => 'git-branch',
     'code-autocomplete'  => 'braces',
     'web-development'     => 'globe',
+    'code-editors'        => 'square-code',
+    'git-hosting'         => 'git-branch',
     'mobile-development'  => 'smartphone',
     'databases'          => 'database',
     'cloud-services'     => 'cloud',
@@ -129,6 +131,7 @@ $subcategoryIcons = [
     'reports'            => 'file-text',
     // Продуктивність
     'planning'           => 'list-todo',
+    'web-browsers'       => 'app-window',
     'remote-desktop'     => 'monitor-smartphone',
     'file-transfer'      => 'send',
     'office-suites'      => 'file-stack',
@@ -158,6 +161,8 @@ $subcategoryIcons = [
     'ai-search-visibility' => 'bot-message-square',
     // Дизайн та креатив
     'graphic-design'     => 'palette',
+    'stock-media'        => 'images',
+    'fonts-icons'        => 'type',
     'ui-ux'              => 'layout-dashboard',
     'typography'         => 'type',
     'colors'             => 'droplet',
