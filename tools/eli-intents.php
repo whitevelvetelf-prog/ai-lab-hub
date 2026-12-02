@@ -103,6 +103,10 @@ const ELI_INTENTS = [
     ['план, планування, спланувати, plan, planning, planner', 'productivity', 'planning', 1.0],
     ['розклад, календар, schedule, calendar', 'productivity', 'time-management', 0.9],
     ['нотатки, конспект, нотатку, notes, note', 'productivity', 'notes', 1.0],
+    ["відеозв'язок, відеодзвінок, відеоконференція, онлайн-зустріч, video call, video conferencing, online meeting", 'productivity', 'video-calls', 1.0],
+    ["вебінар, вебінари, онлайн-трансляція, стрім, webinar, live streaming", 'productivity', 'webinars', 1.0],
+    ["месенджер, месенджери, messenger, messaging app", 'productivity', 'messengers', 1.0],
+    ["командний чат, корпоративний месенджер, team chat, workplace chat", 'productivity', 'team-chat', 1.0],
     ['презентація, презентацію, слайди, presentation, slides, deck, pitch', 'productivity', 'presentations', 1.0],
     ['таблиця, таблиці, excel, spreadsheet, sheets', 'productivity', 'spreadsheets', 1.0],
     ['проєкт, проект, проєкти, задачі, project, projects, tasks', 'productivity', 'project-management', 0.9],
@@ -135,6 +139,7 @@ const ELI_INTENTS = [
     // --- Фінанси та юридичні
     ['фінанси, гроші, бюджет, витрати, податки, бухгалтерія, finance, money, budget, tax, bookkeeping', 'finance-legal', 'finance', 1.0],
     ['бухгалтерія, бухгалтер, бухоблік, облік витрат, accounting software, bookkeeping, invoicing, expense report', 'finance-legal', 'accounting', 1.0],
+    ['електронний підпис, підписати документ, кеп, ецп, e-signature, esignature, electronic signature', 'finance-legal', 'e-signature', 1.0],
     ['інвестиції, інвестувати, invest, investing, investment', 'finance-legal', 'investments', 1.0],
     ['акції, біржа, трейдинг, stock, stocks, trading', 'finance-legal', 'stock-trading', 1.0],
     ['крипта, криптовалюта, біткоїн, crypto, bitcoin, blockchain', 'finance-legal', 'crypto-web3', 1.0],

@@ -124,6 +124,10 @@ $subcategoryIcons = [
     'reports'            => 'file-text',
     // Продуктивність
     'planning'           => 'list-todo',
+    'video-calls'        => 'video',
+    'webinars'           => 'presentation',
+    'messengers'         => 'message-circle',
+    'team-chat'          => 'messages-square',
     'goal-management'    => 'target',
     'storage'            => 'hard-drive',
     'calendar'           => 'calendar',
@@ -168,6 +172,7 @@ $subcategoryIcons = [
     'payments'           => 'credit-card',
     'legal-services'     => 'scale',
     'documents'          => 'file-text',
+    'e-signature'        => 'signature',
     'data-security'      => 'shield',
     'accounting'         => 'calculator',
     // Здоровʼя та краса
