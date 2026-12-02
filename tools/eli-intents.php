@@ -38,6 +38,12 @@ const ELI_INTENTS = [
     ['переклад, перекласти, перекладач, translate, translation, translator', 'translation-languages', 'translation', 1.0],
     ['мова, мову, мови, англійська, англійську, німецька, німецької, французька, польська, language, english, german, french, spanish', 'translation-languages', null, 1.0],
     ['розпізнавання, диктування, диктувати, speech, dictation', 'translation-languages', 'speech-recognition', 0.8],
+    ["пам'ять перекладів, cat-інструмент, translation memory, cat tool", 'translation-languages', 'cat-tools', 1.0],
+    ["локалізація, локалізувати, localization, localisation, i18n", 'translation-languages', 'localization', 1.0],
+    ["субтитри, субтитрів, дубляж, subtitles, captions, dubbing", 'translation-languages', 'subtitles', 1.0],
+    ["вивчення мов, вивчити мову, вивчати англійську, language learning, learn english, learn language", 'translation-languages', 'language-learning', 1.0],
+    ["словник, словники, вимова, тлумачення слова, dictionary, pronunciation, thesaurus", 'translation-languages', 'dictionary', 1.0],
+    ["синхронний переклад, усний переклад, перекладач-пристрій, simultaneous interpreting, live translation", 'translation-languages', 'interpreting', 1.0],
 
     // --- Мультимедіа
     ['відео, ролик, ролики, video, videos', 'multimedia', 'video-editing', 1.0],
@@ -108,6 +114,13 @@ const ELI_INTENTS = [
     // --- SEO та контент
     ['seo, пошукова, оптимізація, ключові, трафік, traffic, keywords', 'seo-content', 'seo', 1.0],
     ['тренди, тренд, trends, trending', 'seo-content', 'trends', 1.0],
+    ['підбір ключових слів, семантичне ядро, аналіз конкурентів, keyword research, competitor analysis', 'seo-content', 'keyword-research', 1.0],
+    ['технічне seo, seo-аудит, аудит сайту, індексація сайту, краулер, search console, technical seo, site audit, crawler', 'seo-content', 'technical-seo', 1.0],
+    ['беклінки, зворотні посилання, лінкбілдинг, backlinks, link building', 'seo-content', 'backlinks', 1.0],
+    ['seo-текст, seo-статті, контент-бриф, seo content, content brief, content optimization', 'seo-content', 'content-optimization', 1.0],
+    ['позиції сайту, відстеження позицій, rank tracker, rank tracking, serp checker', 'seo-content', 'rank-tracking', 1.0],
+    ['локальне seo, google maps, профіль компанії в google, google business profile, local seo', 'seo-content', 'local-seo', 1.0],
+    ['видимість в ai, видимість у chatgpt, ai visibility, generative engine optimization, answer engine optimization', 'seo-content', 'ai-search-visibility', 1.0],
 
     // --- Дизайн та креатив
     ['дизайн, design, designer', 'design-creative', null, 1.0],
