@@ -88,6 +88,7 @@ $subcategoryIcons = [
     'audio'              => 'volume-2',
     'photography'        => 'camera',
     'video-editing'      => 'clapperboard',
+    'screen-recording'   => 'screen-share',
     'music'              => 'music',
     '3d-animation'       => 'box',
     // Текст та Чат-боти
@@ -128,6 +129,10 @@ $subcategoryIcons = [
     'reports'            => 'file-text',
     // Продуктивність
     'planning'           => 'list-todo',
+    'remote-desktop'     => 'monitor-smartphone',
+    'file-transfer'      => 'send',
+    'office-suites'      => 'file-stack',
+    'system-utilities'   => 'wrench',
     'email-clients'      => 'inbox',
     'cloud-storage'      => 'cloud-upload',
     'scheduling'         => 'calendar-clock',
@@ -204,6 +209,7 @@ $subcategoryIcons = [
     'password-managers'   => 'key-round',
     'vpn-privacy'         => 'lock',
     'device-protection'   => 'shield-check',
+    'backup'              => 'database-backup',
     'identity-protection' => 'user-lock',
     'business-security'   => 'building-2',
     'appsec'              => 'bug',
