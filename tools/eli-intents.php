@@ -89,6 +89,9 @@ const ELI_INTENTS = [
     ['аналітика, статистика, analytics', 'business-marketing', 'analytics', 1.0],
     ['рекрутинг, найм, кандидатів, recruiting, hiring, hr', 'business-marketing', 'hr-recruiting', 1.0],
     ['ліди, лідогенерація, leads', 'business-marketing', 'lead-generation', 1.0],
+    ['інтернет-магазин, онлайн-магазин, e-commerce, ecommerce, дропшипінг, dropshipping, online store, print on demand', 'business-marketing', 'e-commerce', 1.0],
+    ['рекламний кабінет, таргетована реклама, контекстна реклама, ppc, google ads, facebook ads, meta ads, ad creative', 'business-marketing', 'advertising', 1.0],
+    ['опитування, анкета, анкети, квіз, форма опитування, survey, surveys, form builder, questionnaire, poll', 'business-marketing', 'forms-surveys', 1.0],
 
     // --- Продуктивність
     ['план, планування, спланувати, plan, planning, planner', 'productivity', 'planning', 1.0],
@@ -118,6 +121,7 @@ const ELI_INTENTS = [
 
     // --- Фінанси та юридичні
     ['фінанси, гроші, бюджет, витрати, податки, бухгалтерія, finance, money, budget, tax, bookkeeping', 'finance-legal', 'finance', 1.0],
+    ['бухгалтерія, бухгалтер, бухоблік, облік витрат, accounting software, bookkeeping, invoicing, expense report', 'finance-legal', 'accounting', 1.0],
     ['інвестиції, інвестувати, invest, investing, investment', 'finance-legal', 'investments', 1.0],
     ['акції, біржа, трейдинг, stock, stocks, trading', 'finance-legal', 'stock-trading', 1.0],
     ['крипта, криптовалюта, біткоїн, crypto, bitcoin, blockchain', 'finance-legal', 'crypto-web3', 1.0],

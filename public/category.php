@@ -117,6 +117,7 @@ $subcategoryIcons = [
     'email-marketing'    => 'mail',
     'e-commerce'         => 'shopping-cart',
     'crm'                => 'users',
+    'forms-surveys'      => 'clipboard-list',
     // Дані та аналітика
     'sql-queries'        => 'table',
     'data-visualization' => 'pie-chart',
@@ -157,6 +158,7 @@ $subcategoryIcons = [
     'legal-services'     => 'scale',
     'documents'          => 'file-text',
     'data-security'      => 'shield',
+    'accounting'         => 'calculator',
     // Здоровʼя та краса
     'medicine'           => 'stethoscope',
     'beauty-style'       => 'sparkles',
