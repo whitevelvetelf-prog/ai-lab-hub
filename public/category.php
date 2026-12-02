@@ -119,6 +119,8 @@ $subcategoryIcons = [
     'email-marketing'    => 'mail',
     'e-commerce'         => 'shopping-cart',
     'crm'                => 'users',
+    'telephony'          => 'phone-call',
+    'sms-marketing'      => 'message-square-text',
     'forms-surveys'      => 'clipboard-list',
     // Дані та аналітика
     'sql-queries'        => 'table',
@@ -126,6 +128,7 @@ $subcategoryIcons = [
     'reports'            => 'file-text',
     // Продуктивність
     'planning'           => 'list-todo',
+    'email-clients'      => 'inbox',
     'cloud-storage'      => 'cloud-upload',
     'scheduling'         => 'calendar-clock',
     'video-calls'        => 'video',

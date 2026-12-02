@@ -93,6 +93,8 @@ const ELI_INTENTS = [
     ['клієнти, клієнтів, підтримка, customer, support', 'business-marketing', 'customer-support', 0.9],
     ['crm', 'business-marketing', 'crm', 1.0],
     ['розсилка, розсилку, newsletter', 'business-marketing', 'email-marketing', 1.0],
+    ['ip-телефонія, телефонія для бізнесу, віртуальна атс, колтрекінг, call tracking, business phone, voip', 'business-marketing', 'telephony', 1.0],
+    ['sms-розсилка, смс-розсилка, viber-розсилка, sms marketing, bulk sms', 'business-marketing', 'sms-marketing', 1.0],
     ['аналітика, статистика, analytics', 'business-marketing', 'analytics', 1.0],
     ['аналітика сайту, відвідуваність сайту, теплова карта, web analytics, website analytics, heatmap', 'business-marketing', 'web-analytics', 1.0],
     ['рекрутинг, найм, кандидатів, recruiting, hiring, hr', 'business-marketing', 'hr-recruiting', 1.0],
@@ -116,6 +118,7 @@ const ELI_INTENTS = [
     ['проєкт, проект, проєкти, задачі, project, projects, tasks', 'productivity', 'project-management', 0.9],
     ['подорож, поїздка, поїздку, мандрівка, відпустка, туризм, маршрут, trip, travel, vacation, itinerary', 'productivity', 'travel', 1.0],
     ['пошта, лист, листи, email, mail, inbox', 'productivity', 'email-assistants', 0.9],
+    ['поштовий клієнт, поштова скринька, електронна пошта, email client, email provider', 'productivity', 'email-clients', 1.0],
     ['асистент, помічник, assistant', 'productivity', 'ai-assistants', 0.7],
     ['браузер, browser', 'productivity', 'ai-browsers', 1.0],
 
