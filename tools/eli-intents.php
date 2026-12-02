@@ -200,6 +200,10 @@ const ELI_INTENTS = [
     ['соцмережа, соціальна мережа, соцмережі, social network, social media app', 'entertainment', 'social-networks', 1.0],
     ['знайомства, застосунок для знайомств, dating app, online dating', 'entertainment', 'dating', 1.0],
     ['карта міста, онлайн-карта, навігатор, навігація, офлайн-карти, maps, navigation, gps', 'travel-tourism', 'maps-navigation', 1.0],
+    ['таксі, викликати таксі, електросамокат, оренда самоката, taxi, ride hailing, e-scooter', 'travel-tourism', 'taxi-scooters', 1.0],
+    ['доставка їжі, замовити їжу, доставка з ресторану, food delivery, order food', 'my-home', 'food-delivery', 1.0],
+    ['свіжі новини, читати новини, новини дня, агрегатор новин, news app, world news, breaking news', 'education-knowledge', 'news-apps', 1.0],
+    ['необанк, переказ за кордон, грошовий переказ, мультивалютний рахунок, neobank, money transfer, send money abroad', 'finance-legal', 'neobanks-transfers', 1.0],
     ['написати музику, музичний редактор, бітмейкінг, аудіостанція, music production, beat making', 'multimedia', 'music-production', 1.0],
     ['слухати музику, музичний сервіс, подкаст, подкасти, music streaming, podcast, podcasts', 'entertainment', 'music-podcasts', 1.0],
     // чутлива підкатегорія (search_only_on_match): лише прямі слова про померлих і пам'ять про них

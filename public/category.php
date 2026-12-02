@@ -174,6 +174,7 @@ $subcategoryIcons = [
     'mentorship'         => 'user-check',
     'library'            => 'library',
     'reading-apps'       => 'book-open',
+    'news-apps'          => 'newspaper',
     'tests'              => 'clipboard-check',
     'detectors'          => 'scan-search',
     // Переклад та мови
@@ -188,6 +189,7 @@ $subcategoryIcons = [
     // Фінанси та юридичні
     'finance'            => 'wallet',
     'investments'        => 'trending-up',
+    'neobanks-transfers' => 'arrow-left-right',
     'payments'           => 'credit-card',
     'legal-services'     => 'scale',
     'documents'          => 'file-text',
@@ -314,6 +316,7 @@ $subcategoryIcons = [
     'flights'                => 'plane-takeoff',
     'ground-transport'       => 'train-front',
     'maps-navigation'        => 'map',
+    'taxi-scooters'          => 'car-taxi-front',
     'tours-activities'       => 'ticket',
     'trip-planners'          => 'map-pinned',
     // Розробка та IT: LLM-інструменти
@@ -370,6 +373,7 @@ $subcategoryIcons = [
     'shopping'           => 'shopping-bag',
     'smart-home'         => 'lightbulb',
     'weather'            => 'cloud-sun',
+    'food-delivery'      => 'utensils-crossed',
     'home-security'      => 'shield-check',
     'renovation'         => 'hammer',
     'real-estate'        => 'building-2',
