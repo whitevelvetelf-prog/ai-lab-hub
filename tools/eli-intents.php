@@ -211,7 +211,11 @@ const ELI_INTENTS = [
     ['ci/cd, безперервна інтеграція, безперервна доставка, інфраструктура як код, continuous integration, continuous delivery, devops, infrastructure as code', 'development-it', 'ci-cd-devops', 1.0],
     ['скоротити посилання, коротке посилання, скорочувач посилань, qr-код, qr код, посилання в біо, url shortener, short link, qr code generator, link in bio', 'business-marketing', 'link-management', 1.0],
     ['трекер звичок, корисні звички, сформувати звичку, трекер цілей, habit tracker, build habits, goal tracker', 'productivity', 'habit-trackers', 1.0],
-    ['менеджер закладок, прочитати пізніше, зберегти статтю, bookmark manager, read later, save articles', 'productivity', 'read-later', 1.0],
+    ['менеджер закладок, прочитати пізніше, зберегти статтю, bookmark manager, read later, save articles', 'productivity', 'read-later', 1.0],
+    ['mind map, ментальна карта, інтелект-карта, блок-схема, схема процесу, uml, mind mapping, flowchart', 'productivity', 'mind-maps-diagrams', 1.0],
+    ['облік часу, облік робочого часу, трекер часу, табель, timesheet, time tracker, time tracking, billable hours', 'productivity', 'time-tracking', 1.0],
+    ['медитація, медитувати, дихальні вправи, дихальна практика, уважність, mindfulness, breathwork, breathing exercises, meditation app', 'health-beauty', 'meditation-breathing', 1.0],
+    ['особистий бюджет, сімейний бюджет, облік витрат, трекер витрат, budget app, expense tracker, personal budget, budgeting', 'finance-legal', 'personal-budget', 1.0],
     ['написати музику, музичний редактор, бітмейкінг, аудіостанція, music production, beat making', 'multimedia', 'music-production', 1.0],
     ['слухати музику, музичний сервіс, подкаст, подкасти, music streaming, podcast, podcasts', 'entertainment', 'music-podcasts', 1.0],
     // чутлива підкатегорія (search_only_on_match): лише прямі слова про померлих і пам'ять про них
