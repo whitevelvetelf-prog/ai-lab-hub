@@ -229,11 +229,12 @@
             symbols: '👀 🙈 💤 🆗 🆕 🆓 🔝 ➡️ ⬅️ ⬆️ ⬇️ 🔄 ✔️ ☑️ ➕ ➖ ✖️ 💲 ⭕ 🚫 ⛔ 🟢 🟡 🔴 ⚪ ⚫ 🔵 🟣'
         };
         var LS = 'alh_emoji_recent';
-        var stickers = Array.isArray(labels.stickerList) && labels.stickerDir ? labels.stickerList : [];
+        // Одна вкладка «Стікери з Елею»: спершу анімовані (WebP), за ними звичайні PNG.
         var animated = Array.isArray(labels.stickerAnim) && labels.stickerDir ? labels.stickerAnim : [];
-        var packs = { stickers: stickers, animated: animated };
-        var order = ['recent', 'stickers', 'animated', 'smileys', 'gestures', 'hearts', 'work', 'symbols'];
-        var icons = { recent: '🕘', stickers: '🐱', animated: '✨', smileys: '😊', gestures: '👍', hearts: '❤️', work: '💼', symbols: '✔️' };
+        var stickers = animated.concat(Array.isArray(labels.stickerList) && labels.stickerDir ? labels.stickerList : []);
+        var packs = { stickers: stickers };
+        var order = ['recent', 'stickers', 'smileys', 'gestures', 'hearts', 'work', 'symbols'];
+        var icons = { recent: '🕘', stickers: '🐱', smileys: '😊', gestures: '👍', hearts: '❤️', work: '💼', symbols: '✔️' };
         var recent = [];
         try { recent = JSON.parse(window.localStorage.getItem(LS) || '[]'); } catch (e) { recent = []; }
         if (!Array.isArray(recent)) { recent = []; }
