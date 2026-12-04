@@ -135,14 +135,26 @@ try {
         $okFiles += ($size !== false && $size[0] === 512 && $size[1] === 512 && $r['code'] === 200 && stripos($r['headers'], 'Content-Type: image/png') !== false) ? 1 : 0;
     }
     check($okFiles === 18 && count(MSG_STICKERS) === 18, '18 PNG 512×512, віддаються як image/png');
+    $okAnim = 0;
+    foreach (MSG_STICKERS_ANIM as $id) {
+        $abs = __DIR__ . '/../public' . MSG_STICKER_DIR . $id;
+        $w = is_file("$abs.webp") ? @getimagesize("$abs.webp") : false;
+        $p = is_file("$abs.png") ? @getimagesize("$abs.png") : false;
+        $t = is_file("$abs.thumb.png") ? @getimagesize("$abs.thumb.png") : false;
+        $r = http($jB, $base . msg_sticker_src($id));
+        $okAnim += ($w !== false && $w[0] === 320 && $p !== false && $t !== false && $t[0] === 144 && filesize("$abs.webp") < 450000
+            && $r['code'] === 200 && stripos($r['headers'], 'Content-Type: image/webp') !== false) ? 1 : 0;
+    }
+    check($okAnim === 14 && count(MSG_STICKERS_ANIM) === 14, '14 анімованих WebP 320×320 (< 450 КБ) + постер + мініатюра, image/webp');
     $en = $pdo->query("SELECT COUNT(*) FROM ui_translations WHERE lang = 'en' AND key_name LIKE 'msg\\_sticker%'")->fetchColumn();
-    check((int) $en === 25, 'EN-підписи в ui_translations (25)');
+    check((int) $en === 40, 'EN-підписи в ui_translations (25 + 15 анімованих)');
 
     check(login($jB, $base, $buyer['email'], $pass) && login($jS, $base, $seller['email'], $pass), 'вхід тестових користувачів');
 
     echo "2. Надсилання стікера\n";
     $f = http($jB, "$base/mp-thread.php?listing=$lid");
-    check(str_contains($f['body'], 'stickerList') && substr_count(html_entity_decode($f['body']), '{"id":"') === 18, 'форма першого повідомлення: 18 стікерів у data-emoji');
+    check(str_contains($f['body'], 'stickerList') && substr_count(html_entity_decode($f['body']), '{"id":"') === 32 && str_contains($f['body'], 'stickerAnim'),
+        'форма першого повідомлення: 18 + 14 анімованих стікерів у data-emoji');
     $r = http($jB, "$base/mp-thread.php", ['csrf' => csrf_of($f['body']), 'action' => 'start', 'listing' => $lid, 'body' => msg_sticker_body('hello')]);
     preg_match('/[?&]c=(\d+)/', $r['loc'], $m);
     $conv = (int) ($m[1] ?? 0);
@@ -157,18 +169,23 @@ try {
     $st = $pdo->prepare('SELECT body FROM mp_messages WHERE conversation_id = :c ORDER BY id DESC LIMIT 1');
     $st->execute([':c' => $conv]);
     check($st->fetchColumn() === '[[sticker:elya/thanks]]', 'у БД — маркер [[sticker:elya/thanks]]');
+    $j = $send($jB, $pg, $conv, msg_sticker_body('hello_ua_silver'));
+    $row = last_row($j);
+    check(($j['ok'] ?? false) === true && str_contains($row, MSG_STICKER_DIR . 'hello_ua_silver.webp')
+        && str_contains($row, 'data-sticker-png="' . MSG_STICKER_DIR . 'hello_ua_silver.png"') && str_contains($row, 'elya-hello-ua-silver.webp')
+        && str_contains($row, 'Вітаю!'), 'анімований стікер: WebP у розмові, PNG-постер для копіювання');
 
     echo "3. Показ у співрозмовника\n";
     $sp = http($jS, "$base/mp-messages.php?c=$conv")['body'];
-    check(substr_count($sp, 'class="msg-sticker"') === 2 && str_contains($sp, 'alt="Стікер Елі: Привіт!"'), 'автор бачить обидва стікери з alt');
-    check(str_contains($sp, '🐱 Дякую!'), 'превʼю в списку розмов: «🐱 Дякую!»');
+    check(substr_count($sp, 'class="msg-sticker"') === 3 && str_contains($sp, 'alt="Стікер Елі: Привіт!"'), 'співрозмовник бачить усі три стікери з alt');
+    check(str_contains($sp, '🐱 Вітаю!'), 'превʼю в списку розмов: «🐱 Вітаю!»');
     $r = http($jS, "$base/mp-messages.php?c=$conv&lang=en");
     $spEn = in_array($r['code'], [301, 302, 303], true) ? http($jS, "$base/mp-messages.php?c=$conv")['body'] : $r['body'];
     check(str_contains($spEn, '>Thank you!<') && str_contains($spEn, '> Copy<'), 'англійська сторінка: підпис «Thank you!», кнопка «Copy»');
     http($jS, "$base/mp-messages.php?lang=uk");
 
     echo "4. Не стікер — звичайний текст\n";
-    foreach (['[[sticker:elya/nope]]' => 'невідомий id', '[[sticker:elya/hello]] ок' => 'маркер + текст', '[[sticker:elya/<b>x</b>]]' => 'шкідливий маркер'] as $body => $label) {
+    foreach (['[[sticker:elya/nope]]' => 'невідомий id', '[[sticker:elya/hello]] ок' => 'маркер + текст', '[[sticker:elya/<b>x</b>]]' => 'шкідливий маркер', '[[sticker:elya/ok_ua_silver]]' => 'неіснуючий анімований id'] as $body => $label) {
         $row = last_row($j = $send($jB, $pg, $conv, $body));
         check(($j['ok'] ?? false) === true && !str_contains($row, 'msg-sticker') && str_contains($row, htmlspecialchars($body, ENT_QUOTES)), $label . ' → екранований текст');
     }
