@@ -117,6 +117,7 @@ $subcategoryIcons = [
     'advertising'        => 'megaphone',
     'meeting-summaries'  => 'clipboard-list',
     'smm'                => 'share-2',
+    'link-management'    => 'link-2',
     'analytics'          => 'line-chart',
     'web-analytics'      => 'chart-line',
     'lead-generation'    => 'user-plus',
@@ -133,6 +134,8 @@ $subcategoryIcons = [
     // Продуктивність
     'planning'           => 'list-todo',
     'web-browsers'       => 'app-window',
+    'habit-trackers'     => 'calendar-check-2',
+    'read-later'         => 'bookmark',
     'remote-desktop'     => 'monitor-smartphone',
     'file-transfer'      => 'send',
     'office-suites'      => 'file-stack',
@@ -328,6 +331,7 @@ $subcategoryIcons = [
     'llm-frameworks'     => 'blocks',
     'llmops'             => 'activity',
     'monitoring-observability' => 'gauge',
+    'ci-cd-devops'       => 'git-merge',
     'vector-databases'   => 'database-zap',
     'mental-health-eating-behavior' => 'heart-handshake',
     // Релігія

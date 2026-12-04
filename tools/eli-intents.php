@@ -208,6 +208,10 @@ const ELI_INTENTS = [
     ['краудфандинг, збір коштів, донати, благодійний збір, crowdfunding, fundraising, donations', 'finance-legal', 'crowdfunding-donations', 1.0],
     ['моніторинг сайту, аптайм, моніторинг серверів, інциденти, uptime monitoring, observability, incident management', 'development-it', 'monitoring-observability', 1.0],
     ['сапр, креслення, 3d-моделювання, 3д модель, cad, 3d modeling, 3d printing model', 'design-creative', 'cad-3d-modeling', 1.0],
+    ['ci/cd, безперервна інтеграція, безперервна доставка, інфраструктура як код, continuous integration, continuous delivery, devops, infrastructure as code', 'development-it', 'ci-cd-devops', 1.0],
+    ['скоротити посилання, коротке посилання, скорочувач посилань, qr-код, qr код, посилання в біо, url shortener, short link, qr code generator, link in bio', 'business-marketing', 'link-management', 1.0],
+    ['трекер звичок, корисні звички, сформувати звичку, трекер цілей, habit tracker, build habits, goal tracker', 'productivity', 'habit-trackers', 1.0],
+    ['менеджер закладок, прочитати пізніше, зберегти статтю, bookmark manager, read later, save articles', 'productivity', 'read-later', 1.0],
     ['написати музику, музичний редактор, бітмейкінг, аудіостанція, music production, beat making', 'multimedia', 'music-production', 1.0],
     ['слухати музику, музичний сервіс, подкаст, подкасти, music streaming, podcast, podcasts', 'entertainment', 'music-podcasts', 1.0],
     // чутлива підкатегорія (search_only_on_match): лише прямі слова про померлих і пам'ять про них
