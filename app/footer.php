@@ -20,6 +20,10 @@ require_once __DIR__ . '/marketplace.php';
 require_once __DIR__ . '/mp-legal-i18n.php';   // «Правила Marketplace» у підвалі
 require_once __DIR__ . '/ai-statement.php';   // «Як ми використовуємо АІ»: посилання лише без маркерів [ПІДТВЕРДИТИ]
 
+// Компактна шапка (один рядок 56 px: назад, лого, Еля, пошук-лупа, поділитися, меню): телефони (≤ 768px)
+// і низькі вікна (висота ≤ 800px) — бюджет висоти закріплених шапки й підвалу. Ті самі межі — у JS нижче й у pwa-install.js.
+$hdrMq = '(max-width: 768px), (max-height: 800px)';
+
 ?>
 <style>
     /* ===== Закріплена стрілка «назад» (на всіх сторінках) =====
@@ -286,7 +290,7 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
 
     /* ≤ 768px: довгий підпис із розмітки ховається (font-size: 0), текст показує ::after —
        тут ту саму специфічність, що й у правила вище, інакше підпис подвоївся б. */
-    @media (max-width: 768px) {
+    @media <?= $hdrMq ?> {
         .site-header .site-nav__link--cta.site-header__cta {
             font-size: 0;
         }
@@ -532,7 +536,7 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
         }
     }
 
-    @media (max-width: 768px) {
+    @media <?= $hdrMq ?> {
         .site-header {
             justify-content: flex-start;
         }
@@ -856,7 +860,7 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
     /* Мобільний — поле на всю ширину рядка (немає сенсу тримати 65%-обмеження
        на вузькому екрані), трохи більший розмір торкання. Рядок 1 (лого,
        кнопка Елі, гамбургер) цей блок не займає — лишається компактним. */
-    @media (max-width: 768px) {
+    @media <?= $hdrMq ?> {
         .site-search__inner {
             width: 100%;
             max-width: none;
@@ -1120,7 +1124,7 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
         display: none;
     }
 
-    @media (max-width: 768px) {
+    @media <?= $hdrMq ?> {
         html {
             scroll-padding-top: 72px;
         }
@@ -1418,6 +1422,10 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
             max-height: calc(100dvh - 80px - env(safe-area-inset-top, 0px));
         }
 
+    }
+
+    /* Телефони (≤ 768px): підвал у потоці документа. Низькі вікна ПК — компактний закріплений підвал (нижче). */
+    @media (max-width: 768px) {
         /* Підвал у потоці документа, лише прокрутка сторінки. */
         body {
             display: flex;
@@ -1492,7 +1500,7 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
         }
     }
 
-    @media (max-width: 768px) and (prefers-reduced-motion: reduce) {
+    @media (max-width: 768px) and (prefers-reduced-motion: reduce), (max-height: 800px) and (prefers-reduced-motion: reduce) {
         .site-header {
             transition: none;
         }
@@ -1569,6 +1577,156 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
         .site-footer__social-link {
             width: 40px;
             height: 40px;
+        }
+    }
+
+    /* ===== Бюджет висоти закріплених шапки й підвалу =====
+       Висоти задає CSS (медіа-запити по висоті вікна), не JS: --hdr-h / --ftr-h — для розкладок
+       «на всю висоту» (Повідомлення тощо). Повний вигляд (вікна вище 800px) — висоти змінні, тож
+       беремо виміряні --header-h / --footer-h (їх пише скрипт нижче; він потрібен стрілці «назад»,
+       кнопці «Додаток» і схованню підвалу при екранній клавіатурі). */
+    :root {
+        --hdr-h: var(--header-h, 151px);
+        --ftr-h: var(--footer-h, 143px);
+    }
+
+    @media <?= $hdrMq ?> {
+        :root {
+            --hdr-h: calc(56px + env(safe-area-inset-top, 0px));
+        }
+    }
+
+    @media (max-width: 768px) {
+        :root {
+            --ftr-h: 0px;   /* підвал у потоці документа */
+        }
+    }
+
+    /* ===== Низькі вікна ПК (ширина > 768px, висота ≤ 800px) =====
+       Шапка — той самий рядок 56px, що й на телефоні, але кнопка Елі — лише іконка (назва —
+       у підказці title, її ставить скрипт), а меню — панель праворуч, а не на всю ширину.
+       Підвал — один рядок 44px: посилання в рядок із горизонтальною прокруткою, соцмережі,
+       «Підтримати проєкт» і «▲ Підписатись» (розсилка й дисклеймер розгортаються вгору). */
+    @media (min-width: 769px) and (max-height: 800px) {
+        :root {
+            --ftr-h: 44px;
+        }
+
+        html {
+            scroll-padding-top: 72px;
+        }
+
+        .site-header {
+            padding-left: 16px;
+            padding-right: 16px;
+            gap: 10px;
+        }
+
+        .site-header .site-nav__link--cta.site-header__cta {
+            flex: 0 0 auto;
+            width: 44px;
+            justify-content: center;
+            padding: 0;
+        }
+
+        .site-header .site-nav__link--cta.site-header__cta::after {
+            content: none;
+        }
+
+        .site-header .site-nav,
+        .site-header .site-nav.is-open {
+            left: auto;
+            right: 12px;
+            width: 320px;
+            max-height: calc(100dvh - 56px - 44px - 16px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 0 0 14px 14px;
+        }
+
+        .site-header.is-search-open > .site-search {
+            justify-content: center;
+        }
+
+        .site-header.is-search-open .site-search__inner {
+            flex: 0 1 720px;
+        }
+
+        body {
+            padding-bottom: 44px;
+        }
+
+        .site-footer {
+            padding: 0 16px;
+            max-height: calc(100dvh - 56px);
+        }
+
+        .site-footer__inner {
+            max-width: none;
+            height: 43px;   /* + 1px рамка зверху = 44px */
+            flex-wrap: nowrap;
+            gap: 12px;
+        }
+
+        /* Посилання — один рядок із прокруткою вбік (колесо миші теж гортає вбік — скрипт нижче);
+           правий край м'яко згасає, щоб було видно, що є продовження. */
+        .site-footer__links {
+            flex: 1 1 auto;
+            min-width: 0;
+            flex-wrap: nowrap;
+            gap: 18px;
+            overflow-x: auto;
+            overflow-y: hidden;
+            scrollbar-width: none;
+            white-space: nowrap;
+            padding-right: 24px;
+            -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+            mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+        }
+
+        .site-footer__links::-webkit-scrollbar {
+            display: none;
+        }
+
+        .site-footer__links a {
+            display: block;
+            padding: 6px 0;
+            font-size: 0.85rem;
+            line-height: 1.2;
+        }
+
+        .site-footer__social {
+            flex: 0 0 auto;
+            gap: 6px;
+        }
+
+        .site-footer__social-link {
+            width: 30px;
+            height: 30px;
+        }
+
+        .site-footer__social-link svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        .site-footer__support,
+        .site-footer__toggle {
+            flex: 0 0 auto;
+            box-sizing: border-box;
+            height: 32px;
+            padding: 0 14px;
+            font-size: 0.82rem;
+            white-space: nowrap;
+            box-shadow: none;
+        }
+
+        .site-footer__toggle {
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .site-footer__more {
+            padding: 10px 0 4px;
         }
     }
 </style>
@@ -1785,7 +1943,7 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
 </script>
 <script src="/assets/js/site-search.js?v=<?= (int) @filemtime(__DIR__ . '/../public/assets/js/site-search.js') ?>"></script>
 <script>
-    /* Мобільна шапка (≤ 768px): іконка пошуку розкриває наявне поле .site-search на всю
+    /* Компактна шапка (≤ 768px або висота вікна ≤ 800px): іконка пошуку розкриває наявне поле .site-search на всю
        ширину рядка шапки (клас .is-search-open), стрілка або Esc — закривають. Логіка пошуку
        (site-search.js) не змінюється. На десктопі обидві кнопки сховані CSS. */
     (function () {
@@ -1851,9 +2009,9 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
                 close(true);
             }
         });
-        // Перехід на десктопну ширину — поле знову звичайним рядком.
+        // Перехід на повну шапку (широке й високе вікно) — поле знову звичайним рядком.
         if (window.matchMedia) {
-            var mq = window.matchMedia('(max-width: 768px)');
+            var mq = window.matchMedia(<?= json_encode($hdrMq) ?>);
             if (mq.addEventListener) {
                 mq.addEventListener('change', function () {
                     if (!mq.matches) {
@@ -1916,6 +2074,28 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
                 header.classList.remove('is-scrolled-away');
             }
         });
+    })();
+</script>
+
+<script>
+    /* Компактна шапка на ПК: кнопка Елі — лише іконка, тож назва — у підказці (title).
+       Компактний підвал: посилання в один рядок — вертикальне колесо миші гортає їх вбік. */
+    (function () {
+        var cta = document.querySelector('.site-header .site-header__cta');
+        if (cta && !cta.title) {
+            cta.title = cta.textContent.replace(/\s+/g, ' ').trim();
+        }
+        var links = document.querySelector('.site-footer__links');
+        if (!links) {
+            return;
+        }
+        links.addEventListener('wheel', function (e) {
+            if (links.scrollWidth <= links.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+                return;
+            }
+            links.scrollLeft += e.deltaY;
+            e.preventDefault();
+        }, { passive: false });
     })();
 </script>
 

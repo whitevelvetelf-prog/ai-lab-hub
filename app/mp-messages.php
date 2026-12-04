@@ -948,7 +948,7 @@ function msg_emoji_attr(): string
     $labels = [];
     foreach (['msg_emoji' => 'button', 'msg_emoji_recent' => 'recent', 'msg_emoji_smileys' => 'smileys', 'msg_emoji_gestures' => 'gestures',
                  'msg_emoji_hearts' => 'hearts', 'msg_emoji_work' => 'work', 'msg_emoji_symbols' => 'symbols', 'msg_stickers' => 'stickers',
-                 'msg_sticker_send' => 'stickerSend', 'msg_stickers_anim' => 'animated'] as $key => $id) {
+                 'msg_sticker_send' => 'stickerSend', 'msg_stickers_anim' => 'animated', 'pwa_close' => 'close'] as $key => $id) {
         $labels[$id] = t($key);
     }
     $item = static fn(string $id): array => ['id' => $id, 'label' => msg_sticker_label($id), 'src' => msg_sticker_thumb($id)];

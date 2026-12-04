@@ -262,7 +262,18 @@
         var grid = document.createElement('div');
         grid.className = 'msg-emoji__grid';
         grid.setAttribute('role', 'tabpanel');
-        panel.appendChild(tabs);
+        // Рядок вкладок + кнопка ✕ (завжди видима; ще закривають Esc, повторний 😊 і клік поза панеллю).
+        var bar = document.createElement('div');
+        bar.className = 'msg-emoji__bar';
+        var closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'msg-emoji__close';
+        closeBtn.textContent = '✕';
+        closeBtn.setAttribute('aria-label', labels.close || '✕');
+        closeBtn.title = labels.close || '';
+        bar.appendChild(tabs);
+        bar.appendChild(closeBtn);
+        panel.appendChild(bar);
         panel.appendChild(grid);
         form.appendChild(panel);
         var current = recent.length ? 'recent' : (stickers.length ? 'stickers' : 'smileys');
@@ -349,6 +360,7 @@
         }
 
         btn.addEventListener('click', function () { if (panel.hidden) { open(); } else { close(false); } });
+        closeBtn.addEventListener('click', function () { close(true); });
         tabs.addEventListener('click', function (e) {
             var t = e.target.closest('[data-set]');
             if (!t) { return; }
