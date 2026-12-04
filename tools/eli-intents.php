@@ -216,6 +216,10 @@ const ELI_INTENTS = [
     ['облік часу, облік робочого часу, трекер часу, табель, timesheet, time tracker, time tracking, billable hours', 'productivity', 'time-tracking', 1.0],
     ['медитація, медитувати, дихальні вправи, дихальна практика, уважність, mindfulness, breathwork, breathing exercises, meditation app', 'health-beauty', 'meditation-breathing', 1.0],
     ['особистий бюджет, сімейний бюджет, облік витрат, трекер витрат, budget app, expense tracker, personal budget, budgeting', 'finance-legal', 'personal-budget', 1.0],
+    ['подкаст хостинг, хостинг подкастів, опублікувати подкаст, запустити подкаст, podcast hosting, publish podcast, start a podcast', 'multimedia', 'podcast-hosting', 1.0],
+    ['флешкартки, флеш-картки, картки для запам’ятовування, інтервальне повторення, flashcards, flash cards, spaced repetition', 'education-knowledge', 'flashcards', 1.0],
+    ['помодоро, таймер фокусу, блокувальник сайтів, відволікання, екранний час, pomodoro, focus timer, website blocker, screen time', 'productivity', 'focus-timers', 1.0],
+    ['pdf, пдф, об’єднати pdf, стиснути pdf, редагувати pdf, конвертувати pdf, pdf editor, merge pdf, compress pdf', 'productivity', 'pdf-tools', 1.0],
     ['написати музику, музичний редактор, бітмейкінг, аудіостанція, music production, beat making', 'multimedia', 'music-production', 1.0],
     ['слухати музику, музичний сервіс, подкаст, подкасти, music streaming, podcast, podcasts', 'entertainment', 'music-podcasts', 1.0],
     // чутлива підкатегорія (search_only_on_match): лише прямі слова про померлих і пам'ять про них
