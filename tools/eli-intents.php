@@ -225,6 +225,12 @@ const ELI_INTENTS = [
     ['feature flag, feature flags, фіче-флаг, фіче флаги, feature toggle, experimentation platform', 'development-it', 'feature-flags', 1.0],
     ['сліпий друк, сліпого друку, швидкість друку, клавіатурний тренажер, тренажер друку, touch typing, typing test, typing tutor, wpm', 'education-knowledge', 'typing-tutors', 1.0],
     ['pos система, pos-система, касова програма, касовий апарат, прро, програмний рро, каса для кафе, point of sale, pos system, cash register', 'business-marketing', 'pos-systems', 1.0],
+    ['термінал для розробника, емулятор термінала, ssh клієнт, ssh-клієнт, terminal emulator, ssh client, командний рядок', 'development-it', 'terminals', 1.0],
+    ['програмування для дітей, програмування дітям, курси програмування для дітей, scratch, coding for kids, kids coding', 'education-knowledge', 'coding-for-kids', 1.0],
+    ['комікси, комікс, манга онлайн, читати мангу, манхва, вебтун, вебтуни, comics, manga, manhwa, webtoon', 'entertainment', 'comics-manga', 1.0],
+    ['партнерська програма, партнерські програми, affiliate, афіліат, реферальна програма, affiliate program, referral program', 'business-marketing', 'affiliate-marketing', 1.0],
+    ['інфлюенсер, інфлюенсери, блогери для реклами, реклама у блогерів, influencer marketing, influencers', 'business-marketing', 'influencer-marketing', 1.0],
+    ['календар, календарі, календар зустрічей, спільний календар, calendar app, calendar', 'productivity', 'calendar-apps', 1.0],
     ['написати музику, музичний редактор, бітмейкінг, аудіостанція, music production, beat making', 'multimedia', 'music-production', 1.0],
     ['слухати музику, музичний сервіс, подкаст, подкасти, music streaming, podcast, podcasts', 'entertainment', 'music-podcasts', 1.0],
     // чутлива підкатегорія (search_only_on_match): лише прямі слова про померлих і пам'ять про них
