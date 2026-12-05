@@ -231,6 +231,12 @@ const ELI_INTENTS = [
     ['партнерська програма, партнерські програми, affiliate, афіліат, реферальна програма, affiliate program, referral program', 'business-marketing', 'affiliate-marketing', 1.0],
     ['інфлюенсер, інфлюенсери, блогери для реклами, реклама у блогерів, influencer marketing, influencers', 'business-marketing', 'influencer-marketing', 1.0],
     ['календар, календарі, календар зустрічей, спільний календар, calendar app, calendar', 'productivity', 'calendar-apps', 1.0],
+    ['документація, база знань, бази знань, вікі для команди, технічна документація, documentation site, docs platform, knowledge base, wiki, api docs', 'development-it', 'documentation', 1.0],
+    ['цифровий живопис, малювати на планшеті, програма для малювання, діджитал арт, digital painting, drawing app, painting app', 'design-creative', 'digital-painting', 1.0],
+    ['астрономія, зоряне небо, карта зоряного неба, сузір’я, сузіря, телескоп, планетарій, astronomy, stargazing, star map, telescope', 'education-knowledge', 'astronomy', 1.0],
+    ['генеалогія, родовід, родовідне дерево, генеалогічне дерево, пошук предків, предки, genealogy, family tree, ancestors', 'my-home', 'genealogy', 1.0],
+    ['визначити птаха, визначник птахів, голоси птахів, спостереження за птахами, визначити рослину, bird id, birdwatching, bird sounds, plant identification', 'education-knowledge', 'nature-id', 1.0],
+    ['графічний калькулятор, розв’язати рівняння, розвязати рівняння, математичний калькулятор, тренажер з математики, geometry, graphing calculator, math solver, algebra', 'education-knowledge', 'math-tools', 1.0],
     ['написати музику, музичний редактор, бітмейкінг, аудіостанція, music production, beat making', 'multimedia', 'music-production', 1.0],
     ['слухати музику, музичний сервіс, подкаст, подкасти, music streaming, podcast, podcasts', 'entertainment', 'music-podcasts', 1.0],
     // чутлива підкатегорія (search_only_on_match): лише прямі слова про померлих і пам'ять про них
