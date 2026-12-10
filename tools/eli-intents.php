@@ -237,6 +237,13 @@ const ELI_INTENTS = [
     ['генеалогія, родовід, родовідне дерево, генеалогічне дерево, пошук предків, предки, genealogy, family tree, ancestors', 'my-home', 'genealogy', 1.0],
     ['визначити птаха, визначник птахів, голоси птахів, спостереження за птахами, визначити рослину, bird id, birdwatching, bird sounds, plant identification', 'education-knowledge', 'nature-id', 1.0],
     ['графічний калькулятор, розв’язати рівняння, розвязати рівняння, математичний калькулятор, тренажер з математики, geometry, graphing calculator, math solver, algebra', 'education-knowledge', 'math-tools', 1.0],
+    ['пошук по сайту, пошук на сайті, пошуковий рушій для сайту, повнотекстовий пошук, site search, search engine for website, full-text search, elasticsearch alternative', 'development-it', 'site-search', 1.0],
+    ['etl, elt, дата-пайплайн, пайплайн даних, конвеєр даних, інтеграція даних, оркестрація даних, data pipeline, data integration, data orchestration', 'development-it', 'data-pipelines', 1.0],
+    ['email api, транзакційні листи, сервіс розсилки для розробників, smtp, transactional email, email delivery api, email sending api', 'development-it', 'email-api', 1.0],
+    ['фідбек користувачів, відгуки користувачів про продукт, дорожня карта продукту, публічна дорожня карта, ux-дослідження, юзабіліті-тестування, product feedback, feature requests, product roadmap, user research, usability testing', 'business-marketing', 'product-feedback', 1.0],
+    ['нагадування про ліки, прийом ліків, таблетки, діабет, глюкоза, глюкометр, артеріальний тиск, тонометр, хронічна хвороба, хронічний біль, головний біль, medication reminder, pill reminder, diabetes, glucose, blood pressure, chronic illness, chronic pain, migraine', 'health-beauty', 'chronic-conditions', 1.0],
+    ['розвивальні ігри для дітей, навчальні ігри для дітей, застосунок для дошкільнят, дошкільнята, вчити букви, абетка для дітей, educational games for kids, preschool, kids learning app, phonics', 'education-knowledge', 'kids-learning', 1.0],
+    ['туристичний похід, піший похід, туристичні маршрути, гірські маршрути, хайкінг, скелелазіння, hiking, hiking trails, trail map, rock climbing', 'travel-tourism', 'hiking-outdoor', 1.0],
     ['написати музику, музичний редактор, бітмейкінг, аудіостанція, music production, beat making', 'multimedia', 'music-production', 1.0],
     ['слухати музику, музичний сервіс, подкаст, подкасти, music streaming, podcast, podcasts', 'entertainment', 'music-podcasts', 1.0],
     // чутлива підкатегорія (search_only_on_match): лише прямі слова про померлих і пам'ять про них
