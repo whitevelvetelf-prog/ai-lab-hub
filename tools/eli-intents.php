@@ -244,6 +244,13 @@ const ELI_INTENTS = [
     ['нагадування про ліки, прийом ліків, таблетки, діабет, глюкоза, глюкометр, артеріальний тиск, тонометр, хронічна хвороба, хронічний біль, головний біль, medication reminder, pill reminder, diabetes, glucose, blood pressure, chronic illness, chronic pain, migraine', 'health-beauty', 'chronic-conditions', 1.0],
     ['розвивальні ігри для дітей, навчальні ігри для дітей, застосунок для дошкільнят, дошкільнята, вчити букви, абетка для дітей, educational games for kids, preschool, kids learning app, phonics', 'education-knowledge', 'kids-learning', 1.0],
     ['туристичний похід, піший похід, туристичні маршрути, гірські маршрути, хайкінг, скелелазіння, hiking, hiking trails, trail map, rock climbing', 'travel-tourism', 'hiking-outdoor', 1.0],
+    ['батьківський контроль, дитячий телефон, екранний час дитини, обмежити телефон дитині, parental control, parental controls, screen time for kids', 'cybersecurity', 'parental-control', 1.0],
+    ['облік складу, складський облік, облік товарів, залишки на складі, інвентаризація, inventory management, stock control, warehouse management', 'business-marketing', 'inventory-management', 1.0],
+    ['адмін-панель, адмінка, внутрішні інструменти, внутрішній застосунок, internal tools, admin panel, low-code internal apps', 'development-it', 'internal-tools', 1.0],
+    ['генератор статичних сайтів, статичний сайт, static site generator, static site, jamstack', 'development-it', 'static-site-generators', 1.0],
+    ['черга повідомлень, брокер повідомлень, фонові задачі, message queue, message broker, event streaming, background jobs, pub/sub, mqtt', 'development-it', 'message-queues', 1.0],
+    ['залученість працівників, оцінка ефективності, performance review, опитування працівників, okr, цілі команди, employee engagement, employee survey', 'business-marketing', 'employee-engagement', 1.0],
+    ['доставка для інтернет-магазину, етикетки доставки, фулфілмент, відстеження посилок, shipping software, shipping labels, fulfillment, parcel tracking', 'business-marketing', 'shipping-fulfillment', 1.0],
     ['написати музику, музичний редактор, бітмейкінг, аудіостанція, music production, beat making', 'multimedia', 'music-production', 1.0],
     ['слухати музику, музичний сервіс, подкаст, подкасти, music streaming, podcast, podcasts', 'entertainment', 'music-podcasts', 1.0],
     // чутлива підкатегорія (search_only_on_match): лише прямі слова про померлих і пам'ять про них
