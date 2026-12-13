@@ -9,7 +9,7 @@ declare(strict_types=1);
  * Гість: user_id = null; спроба прив'язана до session_hash = sha256(випадковий ключ гостя з $_SESSION['bv_guest']),
  * а не до id сесії PHP (він змінюється при вході — інакше після входу не вийде зарахувати сеанс).
  * Нагороди (XP, зірки, монети…) рахує лише сервер; бали тут попередні: 100 / 0, зірки 3 / 0 — правила з основного завдання.
- * DELETE гри лише два: bv_cleanup_guest_attempts() (гостьові незараховані спроби, старші за 24 год) і
+ * DELETE гри лише два: bv_cleanup_guest_attempts() (гостьові незараховані спроби, старші за 24 год; спроби «Апаратів» bv_runs — за 72 год) і
  * bv_delete_player_data() у bv-player.php (усі дані акаунта на запит гравця).
  */
 
@@ -345,6 +345,16 @@ function bv_cleanup_guest_attempts(PDO $pdo): int
     $hours = max(24, (int) bv_cfg('bugville_guest_attempt_keep_hours'));
     $st = $pdo->prepare('DELETE FROM bv_attempts WHERE user_id IS NULL AND credited = 0 AND started_at < :t');
     $st->execute([':t' => bv_now(-3600 * $hours)]);
+    $n = $st->rowCount();
+    // «Апарати» (bv_runs, міграція № 46): гостьові незараховані спроби — той самий вид прибирання, свій строк
+    try {
+        $keep = max(24, (int) (bv_cfg('play_guest_keep_hours') ?? 72));
+        $st = $pdo->prepare('DELETE FROM bv_runs WHERE user_id IS NULL AND credited = 0 AND created_at < :t');
+        $st->execute([':t' => bv_now(-3600 * $keep)]);
+        $n += $st->rowCount();
+    } catch (PDOException) {
+        // таблиці ще немає
+    }
 
-    return $st->rowCount();
+    return $n;
 }

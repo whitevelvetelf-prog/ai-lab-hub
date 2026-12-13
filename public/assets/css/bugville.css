@@ -1093,3 +1093,15 @@ body.bv-home .bv-foot a { color: var(--lemon); }
 @media (prefers-reduced-motion: reduce) {
     .bvs-state__now.is-moved { animation: none; }
 }
+
+/* Режими «Апаратів» на головній (bugville.php → bugville-play.php): темні плитки, білий текст */
+.bvh-modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin: 0 0 14px; }
+.bvh-mode {
+    display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center;
+    min-height: 64px; padding: 10px 14px; border-radius: var(--bv-radius); background: var(--bv-ink); color: #fff; text-decoration: none;
+    border: 2px solid var(--bv-ink);
+}
+.bvh-mode:hover, .bvh-mode:focus-visible { background: var(--bv-brand); border-color: #fff; color: #fff; }
+.bvh-mode__i { grid-row: span 2; font-size: 26px; }
+.bvh-mode b { font-size: 1.05rem; }
+.bvh-mode small { color: rgba(255, 255, 255, .85); font-size: .86rem; line-height: 1.35; }

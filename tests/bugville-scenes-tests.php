@@ -228,7 +228,10 @@ try {
         bv_scene_act($pdo, $st2['token'], 'buy', $in, $ctx);
     }
     $fin3 = bv_scene_finish($pdo, $st2['token'], $ctx);
-    check($fin3['stars'] === 2 && ($fin3['earned']['xp'] ?? -1) === 0, 'друга спроба з підказкою — 2 зірки; нагорода лише за покращення (0)');
+    // Повтор місії: зірки й монети — лише за покращення; XP — за коефіцієнтом повтору (bvp_repeat_coef, 2-й прохід 60 %).
+    $xpRe = (int) round(bv_reward_for(2)['xp'] * bvp_repeat_coef(2) / 100);
+    check($fin3['stars'] === 2 && ($fin3['earned']['xp'] ?? -1) === $xpRe && ($fin3['earned']['coins'] ?? 0) === 0,
+        "друга спроба з підказкою — 2 зірки; XP за повтор {$xpRe} (60 %), монет 0");
 
     $st3 = bv_attempt_start($pdo, 102, $ctx);
     for ($i = 0; $i < bv_scene_max_actions(); $i++) {

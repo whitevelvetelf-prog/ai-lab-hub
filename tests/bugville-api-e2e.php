@@ -175,16 +175,20 @@ try {
     $s2 = $api(['action' => 'state'], $csrf)['json'];
     check(!isset($s2['credited']) && ($s2['totals']['xp'] ?? 0) === 20, 'повторний запит нічого не зараховує вдруге');
     $c3 = $api(['action' => 'check', 'token' => $g3, 'answer' => $answerFor($g3, true)], $csrf)['json'];
-    check(($c3['saved'] ?? null) === true && ($c3['stars'] ?? 0) === 1 && ($c3['earned']['xp'] ?? -1) === 0 && ($c3['totals']['xp'] ?? 0) === 20
-        && (int) $attempt($g3)['user_id'] === $u['id'], 'незавершена гостьова — зарахована при перевірці; третя спроба = 1 зірка, гірше за найкращий результат — +0');
+    // Повтор місії: зірки/монети — лише за покращення, XP — за коефіцієнтом повтору (bvp_repeat_coef: 100/60/40/25 %).
+    $x3 = (int) ($c3['earned']['xp'] ?? -1);
+    check(($c3['saved'] ?? null) === true && ($c3['stars'] ?? 0) === 1 && $x3 > 0 && ($c3['earned']['coins'] ?? 0) === 0 && ($c3['totals']['xp'] ?? 0) === 20 + $x3
+        && (int) $attempt($g3)['user_id'] === $u['id'], "незавершена гостьова — зарахована при перевірці; 1 зірка — повтор: +{$x3} XP за коефіцієнтом, монет 0");
     $tokens[] = $u1 = (string) ($api(['action' => 'start', 'mission' => BV_DEMO_MISSION], $csrf)['json']['token'] ?? '');
     check((int) $attempt($u1)['user_id'] === $u['id'] && $attempt($u1)['session_hash'] === null, 'нова спроба акаунта — одразу на акаунті');
     $c4 = $api(['action' => 'check', 'token' => $u1, 'answer' => $answerFor($u1, true)], $csrf)['json'];
     $c4b = $api(['action' => 'check', 'token' => $u1, 'answer' => $answerFor($u1, true)], $csrf)['json'];
-    check(($c4['totals']['xp'] ?? 0) === 20 && ($c4b['repeat'] ?? null) === true && ($c4b['totals']['xp'] ?? 0) === 20, 'повтор місії й повтор токена не накручують XP');
+    $x4 = (int) ($c4['earned']['xp'] ?? -1);
+    check($x4 > 0 && ($c4['totals']['xp'] ?? 0) === 20 + $x3 + $x4 && ($c4b['repeat'] ?? null) === true && ($c4b['totals']['xp'] ?? 0) === 20 + $x3 + $x4,
+        "повтор місії: +{$x4} XP за коефіцієнтом; повтор того самого токена не накручує XP");
     $log = $pdo->prepare('SELECT COUNT(*) FROM bv_xp_log WHERE user_id = :u');
     $log->execute([':u' => $u['id']]);
-    check((int) $log->fetchColumn() === 1, 'у журналі нагород 1 запис — лише перше (найкраще) проходження');
+    check((int) $log->fetchColumn() === 3, 'у журналі нагород 3 записи — перше проходження і два повтори (по одному на спробу)');
 
     echo "5. Функції зарахування: два акаунти, ліміти\n";
     $_SESSION = [];
@@ -258,7 +262,8 @@ try {
     $r = $play($x, true, true);
     check($r['stars'] === 2 && $r['earned'] === ['xp' => 15, 'stars' => 2, 'coins' => 5], 'перша спроба з підказкою: 2 зірки, 15 XP, 5 монет');
     $r = $play($x, true);
-    check($r['stars'] === 2 && $r['earned'] === ['xp' => 0, 'stars' => 0, 'coins' => 0], 'друга спроба: 2 зірки — не краще, нагорода 0');
+    $xpRe = (int) round(15 * bvp_repeat_coef(2) / 100);
+    check($r['stars'] === 2 && $r['earned'] === ['xp' => $xpRe, 'stars' => 0, 'coins' => 0], "друга спроба: 2 зірки — не краще: зірок і монет 0, XP за повтор {$xpRe} (60 %)");
     $play($y, false);
     $r = $play($y, true);
     check($r['stars'] === 2 && ($r['earned']['xp'] ?? 0) === 15, 'спершу помилка, потім правильно (друга спроба): 2 зірки, 15 XP');
@@ -266,7 +271,7 @@ try {
     $play($z, false);
     $r = $play($z, true);
     check($r['stars'] === 1 && $r['earned'] === ['xp' => 10, 'stars' => 1, 'coins' => 5], 'третя спроба: 1 зірка, 10 XP, 5 монет');
-    check(bv_totals($pdo, $x['id']) === ['xp' => 15, 'stars' => 2, 'coins' => 5], 'підсумки: найкращий результат місії, без подвоєння');
+    check(bv_totals($pdo, $x['id']) === ['xp' => 15 + $xpRe, 'stars' => 2, 'coins' => 5], 'підсумки: зірки й монети — найкращий результат, без подвоєння; XP + повтор');
     $GLOBALS['bv_cfg_override'] = ['bugville_reward_improvement_only' => false];
     $r = $play($x, true);
     check(($r['earned']['xp'] ?? 0) === 10, 'з improvement_only = false повтор знову дає нагороду (перемикач у config працює)');

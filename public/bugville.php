@@ -319,6 +319,21 @@ bv_page_start('Місто', ['user' => $account, 'back' => '/', 'next' => 'bugvi
     <?= bvh_tabs('city') ?>
     <?= $barHtml ?>
 
+    <?php /* «Апарати» (bugville-play.php): чотири режими. Тексти — обома мовами вручну (translate="no"). */
+    $bvpL = bv_tr_lang() === 'en' ? 'en' : 'uk';
+    $bvpModes = [
+        ['campaign', '🗺️', ['Кампанія', 'Campaign'], ['18 апаратів по черзі: автомати, каси, банкомат, ліфт, форма на сайті.', '18 machines in a row: vending, tills, ATM, lift, a website form.']],
+        ['free', '🎲', ['Вільна гра', 'Free play'], ['Обирай апарат і шукай поломки скільки хочеш — щоразу нові.', 'Pick a machine and hunt for bugs as long as you like — new every time.']],
+        ['marathon', '🏃', ['Марафон', 'Marathon'], ['Апарат за апаратом, серія множить очки, три помилки — фініш.', 'Machine after machine, streaks multiply points, three mistakes — finish.']],
+        ['me', '📈', ['Мій прогрес', 'My progress'], ['Бали, звання, найкраща серія і пройдені рівні.', 'Points, rank, best streak and completed levels.']],
+    ]; ?>
+    <nav class="bvh-modes" aria-label="<?= $bvpL === 'en' ? 'Game modes' : 'Режими гри' ?>" translate="no" lang="<?= $bvpL ?>">
+        <?php foreach ($bvpModes as [$k, $ico, $t, $d]): ?>
+            <a class="bvh-mode" href="bugville-play.php?mode=<?= $k ?>"><span class="bvh-mode__i" aria-hidden="true"><?= $ico ?></span>
+                <b><?= bv_h($t[$bvpL === 'en' ? 1 : 0]) ?></b><small><?= bv_h($d[$bvpL === 'en' ? 1 : 0]) ?></small></a>
+        <?php endforeach; ?>
+    </nav>
+
     <section class="bvh-town" aria-label="Місто Багвіль">
         <svg class="bvh-sky" viewBox="0 0 400 160" preserveAspectRatio="none" aria-hidden="true" focusable="false"><g fill="#fff" opacity=".9"><circle cx="30" cy="30" r="1.6"/><circle cx="90" cy="70" r="1.2"/><circle cx="150" cy="22" r="1.8"/><circle cx="240" cy="55" r="1.3"/><circle cx="310" cy="25" r="1.7"/><circle cx="370" cy="75" r="1.2"/><circle cx="200" cy="100" r="1"/><circle cx="60" cy="120" r="1.1"/><circle cx="270" cy="110" r="1.3"/></g></svg>
         <div class="bvh-moon" aria-hidden="true"></div>
