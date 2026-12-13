@@ -1,8 +1,8 @@
 ---
 title: "Bugville: a free game where you learn software testing by hunting bugs across a whole town"
-description: "Bugville is a free browser game about software testing: boundary values, bug reports, test cases, smoke and regression testing decision tables and test plans through a vending machine, a post office, a railway station, a port and a bridge. 60 missions, exams, a Junior certificate, no ads and no sign-up."
+description: "Bugville is a free browser game about software testing: boundary values, bug reports, test cases, smoke and regression testing decision tables and test plans through a vending machine, a post office, a railway station, a port and a bridge. 60 missions, 8 machines for endless play, exams, a Junior certificate, no ads and no sign-up."
 date: "2026-12-01"
-updated: "2026-12-01"
+updated: "2026-12-13"
 ---
 
 # Bugville: learn software testing by hunting bugs
@@ -16,7 +16,7 @@ You can [open Bugville](/bugville.php) right now without signing up (switch the 
 ## Bugville at a glance
 
 - **What it is:** a browser game about finding bugs in software, in Ukrainian and English. It works on phones and computers, with nothing to install.
-- **How big:** four chapters are open now, the whole Junior path and the first Middle chapter: 12 buildings and 60 missions. Three more chapters are in progress.
+- **How big:** four chapters are open now, the whole Junior path and the first Middle chapter: 12 buildings and 60 missions. Three more chapters are in progress. The Machines mode adds 8 machines, 18 levels, free play and a marathon for endless bug hunting.
 - **Price:** free, with no ads and no real-money purchases.
 - **Who it is for:** anyone curious about QA, career changers moving into IT, teenagers and adults. Children can play as guests.
 - **What it teaches:** boundary values and equivalence classes, testing forms and tables, bug reports, severity and priority, test cases, checklists, smoke and regression testing, release decisions, and on the Middle path decision tables, state transitions, pairwise testing, risks, estimates, test plans, exit criteria, unit, integration and acceptance testing, performance and usability.
@@ -69,13 +69,40 @@ Most missions are small interactive scenes: a vending machine with a keypad, a p
 
 Every player gets **their own variants**: prices, limits, dates, names and bug locations change every time, and the server checks everything. Copying a friend's answers simply doesn't work.
 
+## Machines: hunt for bugs as long as you like
+
+Besides the town story, Bugville has **Machines**, a mode where you simply hunt for bugs as long as you like, with no chapters and no waiting. There are eight machines, each with its own drawing:
+
+- a **coffee machine**: drink choice, price, change, cup;
+- a **snack machine**: slot codes, coins, an empty slot;
+- a **shop checkout**: scanning, item count, discount, change, receipt;
+- a **card payment terminal**: amount, PIN entry, the bank's decision, receipt;
+- an **ATM**: balance, withdrawal, banknotes, limits, error messages;
+- a **parking meter**: entry time, tariff, rounding, exit ticket;
+- a **lift**: floor buttons, doors, arrow, display, overload;
+- a **website form**: sign-up and ordering, for the harder levels.
+
+You go through a machine step by step and at each step decide: **"✔ All correct"** or **"🐞 There is a bug"**. Right after you answer you see whether you were right and **why**: what should have happened, what actually happened, and the professional term, such as *Expected result* or *False positive*. If you flag something that works correctly, the game explains why it is meant to work that way. The summary of each run lists what you missed, how many bugs you found, your time, points and new words.
+
+The bugs change every time: a wrong total or change, a counter that did not update, a button that does nothing, a freeze, bad rounding, steps in the wrong order, a typo or a translation slip, a visible PIN. Amounts, drink names, floors and texts change too, so answers cannot be passed around. And sometimes there are no bugs at all: an honest "everything works" is the right answer, which teaches you not to press "bug" on everything.
+
+There are three modes:
+
+- **Campaign**: 18 levels in a row, six each at Junior, Middle and Senior. At Junior you only say whether there is a bug; at Middle you also show **where**; at Senior you also name **what kind** of bug it is. To pass a level, find at least 60% of the bugs with no more than two false alarms. The next level opens after your first pass, and finished levels can be replayed with new variants; replays never lock or reset anything.
+- **Free play**: pick a machine (or "random") and an open difficulty, then play run after run with one click on "Next run".
+- **Marathon**: machine after machine without a break. A streak of right answers raises the points multiplier (up to ×3), a false alarm costs points, and three mistakes end the marathon. Your best streak is saved.
+
+Machines give points **for every completed run**, not just the first: the first pass of a level earns 100% of the points, the second 60%, the third 40% and every later one 25%, never zero. Story missions now give XP for replays the same way (stars and coins are still awarded only for a better result). Points count towards ranks and the leaderboard; guests see what they would have earned and can keep their progress by signing up.
+
+[Open Machines](/bugville-play.php?mode=campaign) · [Free play](/bugville-play.php?mode=free) · [Marathon](/bugville-play.php?mode=marathon)
+
 ## Magic words: the tester's English
 
 After each mission Master Gaika gives you a "magic word", a professional English term with a pronunciation guide and an example sentence: bug, boundary, expected and actual, reproduce, severity and priority, retest, test case, smoke, regression, blocker, decision table, risk, test plan and 47 more. They collect in the Book of Magic Words, where account holders can practise them.
 
 ## Ranks, badges, the Bug of the Day and the Workshop
 
-- **Stars and XP** raise your rank from "Apprentice Bug Hunter" to "Chief Master of Bugville".
+- **Stars and XP** (XP also comes from replayed missions and Machines, at a reduced rate) raise your rank from "Apprentice Bug Hunter" to "Chief Master of Bugville".
 - **Badges** for your first bug, three stars, finished levels, learned words, exams and daily streaks.
 - **Bug of the Day**: one short scene a day, the same for everyone. Find at least two of three bugs to keep your streak.
 - **The Workshop**, where game coins (never real money) buy frames, stickers and map backgrounds. Decorations give no advantage.
@@ -101,7 +128,7 @@ Chapters 1–3 make up the Junior path, and Chapter 4 "Planning tests" opens the
 1. Open [Bugville](/bugville.php) and switch to EN at the top.
 2. Play mission 1.1: buy a bottle, count the change yourself and catch the machine's mistake.
 3. Look up your first magic word in the [Book of Magic Words](/bugville-words.php).
-4. Play the [Bug of the Day](/bugville-daily.php) to start your streak.
+4. Play the [Bug of the Day](/bugville-daily.php) to start your streak, and if you want more, open [Machines](/bugville-play.php?mode=free) and hunt for bugs as long as you like.
 5. [Create an account](/register.php) to save progress, take exams and join the leaderboard.
 
 ## FAQ
@@ -112,7 +139,10 @@ Yes. No ads, no subscriptions, no purchases.
 **Do I need IT experience?**
 No. The first chapter starts with a vending machine and change from a banknote.
 
+**Can I play endlessly?**
+Yes. Free play in Machines never runs out: every run has a different set of bugs, amounts and texts, and sometimes no bugs at all. The marathon keeps your best streak.
+
 **Will the game get me a testing job?**
 Not by itself, but it gives you the basics, practised hands-on. After that, practise on the training sites listed in [Practice sites for testers](blog-post.php?slug=qa-practice-sites).
 
-*This description reflects the game as of 1 December 2026. Bugville keeps growing: new chapters, missions and decorations will appear on the town map.*
+*This description reflects the game as of 13 December 2026. Bugville keeps growing: new chapters, missions and decorations will appear on the town map.*
