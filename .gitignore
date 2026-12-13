@@ -3,6 +3,7 @@
 /node_modules
 /config/database.php
 /config/translation.php
+/config/gemini.php
 /config/ai-assistant.php
 /config/oauth.php
 

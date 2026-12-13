@@ -84,8 +84,8 @@ function mpf_count(string $key, int $n): string
 {
     $forms = explode('|', mpf_tr($key, $n, $n, $n));
     $lang = function_exists('current_lang') ? current_lang() : 'uk';
-    if ($lang === 'en') {
-        $i = $n === 1 ? 0 : 1;
+    if ($lang !== 'uk') {
+        $i = $n === 1 ? 0 : 1;   // en та інші мови: «одна|багато»
     } else {
         $m10 = $n % 10;
         $m100 = $n % 100;
@@ -102,7 +102,7 @@ function mpf_tr(string $key, mixed ...$args): string
         return $key;
     }
     $lang = function_exists('current_lang') ? current_lang() : 'uk';
-    $txt = $lang === 'en' ? $pair[1] : $pair[0];
+    $txt = function_exists('tr_pair') ? tr_pair($pair, $lang) : ($lang === 'en' ? $pair[1] : $pair[0]);
 
     return $args === [] ? $txt : vsprintf($txt, $args);
 }

@@ -269,7 +269,7 @@ function lst_tr(string $key, mixed ...$args): string
     if ($pair === null) {
         return $key;
     }
-    $txt = lst_lang() === 'en' ? $pair[1] : $pair[0];
+    $txt = function_exists('tr_pair') ? tr_pair($pair, (function_exists('current_lang') ? current_lang() : 'uk')) : (lst_lang() === 'en' ? $pair[1] : $pair[0]);
 
     return $args === [] ? $txt : vsprintf($txt, $args);
 }
@@ -281,7 +281,7 @@ function lst_tr_lang(string $key, string $lang, array $vars = []): string
     if ($pair === null) {
         return $key;
     }
-    $txt = $lang === 'en' ? $pair[1] : $pair[0];
+    $txt = function_exists('tr_pair') ? tr_pair($pair, $lang) : ($lang === 'en' ? $pair[1] : $pair[0]);
     $repl = [];
     foreach ($vars as $k => $v) {
         $repl['{' . $k . '}'] = (string) $v;

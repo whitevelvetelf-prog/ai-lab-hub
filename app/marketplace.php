@@ -853,11 +853,11 @@ function mp_translate_platform(PDO $pdo, string $platform, string $lang): string
 const MP_SOLUTION_TEXT_FIELDS = ['title', 'short_desc', 'full_desc', 'features', 'for_whom'];
 
 /**
- * Автопереклад пропозицій / оголошень мовою інтерфейсу (Google Translate, app/translation-cache.php).
- * Рядки, де тексту мовою $lang ще немає (text_lang ≠ $lang), перекладаються одним запитом
- * на кожну мову оригіналу; переклад зберігається в mp_listing_translations з is_auto = 1
- * (наступні перегляди — з бази) і підставляється в рядки ($fields, text_lang, text_is_auto).
- * Не вдалося (немає ключа, мережа) — рядки лишаються мовою оригіналу.
+ * Автопереклад пропозицій / оголошень мовою інтерфейсу — через чергу (app/translate-engine.php), без очікування API.
+ * Рядки, де тексту мовою $lang ще немає (text_lang ≠ $lang), стають у чергу translation_queue (одним елементом на
+ * оголошення: JSON із полями $fields); cron/translate-queue.php перекладає (Gemini, запасний — Google) і зберігає в
+ * mp_listing_translations з is_auto = 1 — наступні перегляди беруть переклад з бази (mp_public_select).
+ * Поки перекладу нема — рядки лишаються мовою оригіналу (сторінка показує відповідну примітку).
  *
  * @param list<array<string,mixed>> $rows   рядки з text_lang, id і полями $fields
  * @param list<string>              $fields стовпці mp_listing_translations; перший — 'title'
@@ -866,62 +866,21 @@ const MP_SOLUTION_TEXT_FIELDS = ['title', 'short_desc', 'full_desc', 'features',
 function mp_auto_translate(PDO $pdo, array $rows, string $lang, array $fields): array
 {
     $fields = array_values(array_intersect($fields, MP_SOLUTION_TEXT_FIELDS));
-    if ($rows === [] || ($fields[0] ?? '') !== 'title' || !function_exists('google_translate_batch')
+    if ($rows === [] || ($fields[0] ?? '') !== 'title' || !function_exists('tr_enqueue')
         || !in_array($lang, active_lang_codes(), true)) {
         return $rows;
     }
-
-    $bySource = [];
-    foreach ($rows as $i => $r) {
+    foreach ($rows as $r) {
         $src = (string) ($r['text_lang'] ?? '');
         if ($src === '' || $src === $lang || trim((string) ($r['title'] ?? '')) === '') {
             continue;
         }
-        $bySource[$src][] = $i;
-    }
-    if ($bySource === []) {
-        return $rows;
-    }
-
-    $cols = implode(', ', $fields);
-    $marks = implode(', ', array_map(static fn(string $f): string => ':' . $f, $fields));
-    $ins = $pdo->prepare(
-        "INSERT IGNORE INTO mp_listing_translations (listing_id, lang, $cols, is_auto) VALUES (:id, :lang, $marks, 1)"
-    );
-    $per = count($fields);
-    foreach ($bySource as $src => $indexes) {
-        $texts = [];
-        foreach ($indexes as $i) {
-            foreach ($fields as $field) {
-                $texts[] = (string) ($rows[$i][$field] ?? '');
-            }
+        $payload = [];
+        foreach ($fields as $field) {
+            $payload[$field] = (string) ($r[$field] ?? '');
         }
-        // Порожні поля в API не надсилаємо, але зберігаємо їхні позиції.
-        $send = array_values(array_filter($texts, static fn(string $t): bool => trim($t) !== ''));
-        $translated = google_translate_batch($send, $lang, $src);
-        if ($translated === null) {
-            continue;
-        }
-        $k = 0;
-        $out = [];
-        foreach ($texts as $t) {
-            $out[] = trim($t) !== '' ? (string) $translated[$k++] : '';
-        }
-
-        foreach ($indexes as $n => $i) {
-            $values = array_combine($fields, array_slice($out, $n * $per, $per));
-            if (trim($values['title']) === '') {
-                continue;
-            }
-            $params = [':id' => (int) $rows[$i]['id'], ':lang' => $lang];
-            foreach ($values as $field => $text) {
-                $params[':' . $field] = $field === 'title' ? mb_substr($text, 0, 200) : ($text !== '' ? $text : null);
-                $rows[$i][$field] = $text;
-            }
-            $ins->execute($params);
-            $rows[$i]['text_lang'] = $lang;
-            $rows[$i]['text_is_auto'] = 1;
-        }
+        tr_enqueue('mp_listing_translations', ['listing_id' => (int) $r['id']], $lang,
+            (string) json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'text', null, $src);
     }
 
     return $rows;
@@ -942,6 +901,7 @@ function mp_attach_categories(PDO $pdo, array $rows, string $lang): array
     $in = implode(',', array_fill(0, count($ids), '?'));
     $stmt = $pdo->prepare(
         "SELECT lc.listing_id, c.id, COALESCE(NULLIF(tl.name, ''), NULLIF(ts.name, ''), c.slug) AS name,
+                NULLIF(tl.name, '') AS tname, NULLIF(ts.name, '') AS sname,
                 COALESCE(NULLIF(c.icon, ''), NULLIF(pc.icon, ''), '') AS icon
          FROM mp_listing_categories lc
          JOIN mp_categories c ON c.id = lc.category_id AND c.is_active = 1
@@ -954,6 +914,10 @@ function mp_attach_categories(PDO $pdo, array $rows, string $lang): array
     $stmt->execute(array_merge([$lang, mp_source_lang()], $ids));
     $byListing = [];
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        if ($r['tname'] === null && $r['sname'] !== null && function_exists('tr_enqueue')) {
+            // Назви категорії цією мовою ще нема — у чергу (cron/translate-queue.php), поки — мовою оригіналу.
+            tr_enqueue('mp_category_translations', ['category_id' => (int) $r['id']], $lang, (string) $r['sname'], 'text', null, mp_source_lang());
+        }
         $byListing[(int) $r['listing_id']][] = ['id' => (int) $r['id'], 'name' => (string) $r['name'], 'icon' => (string) $r['icon']];
     }
     foreach ($rows as &$row) {

@@ -100,12 +100,12 @@ function product_translations_invalidate(PDO $pdo, int $productId, array $fields
 }
 
 /**
- * Функція перекладу за замовчуванням: google_translate_batch. Лише тести можуть підставити іншу, визначивши
+ * Функція перекладу за замовчуванням: tr_translate_strict (Gemini → запасний Google, app/translate-engine.php). Лише тести можуть підставити іншу, визначивши
  * константу PRODUCT_TRANSLATE_FN до виклику (як AIS_FILE в app/ai-statement.php); на сайті її ніхто не визначає.
  */
 function product_translate_fn(): callable
 {
-    return defined('PRODUCT_TRANSLATE_FN') ? constant('PRODUCT_TRANSLATE_FN') : 'google_translate_batch';
+    return defined('PRODUCT_TRANSLATE_FN') ? constant('PRODUCT_TRANSLATE_FN') : 'tr_translate_strict';
 }
 
 /** Чи можна зараз звертатися до API перекладу для продукту (ліміт PRODUCT_RETRANSLATE_COOLDOWN). */
@@ -147,7 +147,7 @@ function product_retranslate(PDO $pdo, int $productId, array $fields, ?callable 
     if ($fields === [] || !product_retranslate_gate($pdo, $productId)) {
         return 0;
     }
-    $st = $pdo->prepare('SELECT ' . implode(', ', $fields) . ' FROM products WHERE id = :id');
+    $st = $pdo->prepare('SELECT name, ' . implode(', ', $fields) . ' FROM products WHERE id = :id');
     $st->execute([':id' => $productId]);
     $row = $st->fetch(PDO::FETCH_ASSOC);
     if ($row === false) {
@@ -162,11 +162,19 @@ function product_retranslate(PDO $pdo, int $productId, array $fields, ?callable 
     if ($send === []) {
         return 0;
     }
+    $sync = $translate !== null || defined('PRODUCT_TRANSLATE_FN');
     $translate ??= product_translate_fn();
     $src = translation_source_lang();
     $n = 0;
     foreach (active_lang_codes() as $lang) {
         if ($lang === $src) {
+            continue;
+        }
+        // Одразу (у CRM) — лише запасна мова (EN); решта увімкнених мов — через чергу (cron/translate-queue.php).
+        if (!$sync && $lang !== 'en' && function_exists('tr_enqueue')) {
+            foreach ($send as $f => $text) {
+                tr_enqueue('product_translations', ['product_id' => $productId, 'field_name' => $f], $lang, $text, 'text', (string) ($row['name'] ?? '') ?: null);
+            }
             continue;
         }
         $out = $translate(array_values($send), $lang, $src);
@@ -178,7 +186,7 @@ function product_retranslate(PDO $pdo, int $productId, array $fields, ?callable 
             if (trim($text) === '') {
                 continue;
             }
-            translation_store($pdo, 'product_translations', ['product_id' => $productId, 'field_name' => $f], $lang, $text, 'auto');
+            translation_store($pdo, 'product_translations', ['product_id' => $productId, 'field_name' => $f], $lang, $text, 'auto', tr_hash($send[$f]));
             $n++;
         }
     }
@@ -204,7 +212,21 @@ function product_localized_field(PDO $pdo, array $product, string $field, ?strin
     $pid = (int) $product['id'];
     $cached = translation_lookup($pdo, 'product_translations', ['product_id' => $pid, 'field_name' => $field], $lang);
     if ($cached !== null && trim($cached['translated_text']) !== '') {
+        $h = $cached['source_hash'] ?? null;
+        if ($cached['source'] !== 'manual' && $h !== null && $h !== '' && $h !== tr_hash($source)) {
+            tr_enqueue('product_translations', ['product_id' => $pid, 'field_name' => $field], $lang, $source, 'text', (string) ($product['name'] ?? '') ?: null);
+        }
+
         return $cached['translated_text'];
+    }
+    // Сайт: відвідувач не чекає на API — у чергу, а поки запасна мова (EN) або оригінал.
+    // Синхронний переклад лишився лише для тестів (передана $translate / PRODUCT_TRANSLATE_FN).
+    if ($translate === null && !defined('PRODUCT_TRANSLATE_FN')) {
+        tr_enqueue('product_translations', ['product_id' => $pid, 'field_name' => $field], $lang, $source, 'text', (string) ($product['name'] ?? '') ?: null);
+        $fb = tr_fallback_lang($lang);
+        $alt = $fb !== null ? translation_lookup($pdo, 'product_translations', ['product_id' => $pid, 'field_name' => $field], $fb) : null;
+
+        return $alt !== null && trim($alt['translated_text']) !== '' ? $alt['translated_text'] : $source;
     }
     if (!product_retranslate_gate($pdo, $pid)) {
         return $source;
@@ -215,7 +237,7 @@ function product_localized_field(PDO $pdo, array $product, string $field, ?strin
     if (trim($text) === '') {
         return $source;
     }
-    translation_store($pdo, 'product_translations', ['product_id' => $pid, 'field_name' => $field], $lang, $text, 'auto');
+    translation_store($pdo, 'product_translations', ['product_id' => $pid, 'field_name' => $field], $lang, $text, 'auto', tr_hash($source));
 
     return $text;
 }

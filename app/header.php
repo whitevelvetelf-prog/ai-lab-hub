@@ -29,6 +29,14 @@ if (!function_exists('css_asset')) {
     }
 }
 
+// RTL-мова інтерфейсу (ar, he, fa, ur, ps) — dir="rtl" і assets/css/rtl.css (app/lang-switch.php).
+if (!function_exists('lang_switch_rtl_head') && is_file(__DIR__ . '/lang-switch.php')) {
+    require_once __DIR__ . '/lang-switch.php';
+}
+if (function_exists('lang_switch_rtl_head')) {
+    lang_switch_rtl_head();
+}
+
 ?>
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="manifest" href="/manifest.json">

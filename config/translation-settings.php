@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * AI LAB HUB — налаштування автоперекладу сайту (без ключів: файл у Git і викладається на хостинг як є).
+ *
+ * Ключі лежать окремо й у Git не потрапляють:
+ *   config/gemini.php       — ключ Gemini API (Google AI Studio), основний рушій;
+ *   config/translation.php  — ключ Google Cloud Translation API, запасний рушій.
+ *
+ * Модель міняється одним рядком: 'model'. Для окремих мов можна поставити потужнішу — 'model_by_lang'.
+ * Ціни ($ за 1 млн токенів) — лише для звіту в адмінці; звіряйте з ai.google.dev/pricing.
+ */
+return [
+    'gemini' => [
+        'enabled'        => true,
+        'model'          => 'gemini-3.1-flash-lite',
+        'model_by_lang'  => [
+            // 'de' => 'gemini-3-flash',
+        ],
+        'endpoint'       => 'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent',
+        'timeout'        => 60,
+        'retries'        => 1,      // повтор, якщо відповідь не JSON або не та кількість елементів
+        'temperature'    => 0.2,
+        'price_input_per_m'  => 0.25,
+        'price_output_per_m' => 1.50,
+    ],
+    'google' => [
+        'enabled'        => true,   // запасний рушій: Gemini не відповів / помилка
+        'price_per_m_chars' => 20.0,
+    ],
+
+    // Черга (tools/translate-queue.php)
+    'batch_items'        => 40,      // текстів в одному запиті до API
+    'batch_chars'        => 12000,   // символів в одному запиті до API
+    'segment_chars'      => 4000,    // довші тексти (статті блогу) ріжуться на шматки за межами абзаців
+    'run_max_chars'      => 300000,  // ліміт символів за один запуск скрипта
+    'daily_max_chars'    => 2000000, // ліміт символів за добу (усі запуски разом, UTC)
+    'max_attempts'       => 5,       // після стількох невдач рядок черги стає failed
+    'enqueue_per_request'=> 300,     // скільки нових текстів одна сторінка може поставити в чергу
+
+    // Мова, яку показуємо, поки перекладу на обрану мову ще нема (якщо є готова; інакше — оригінал).
+    'fallback_lang'      => 'en',
+    // Скільки увімкнених мов показувати кнопками; більше — компактний список із пошуком.
+    'switch_buttons_max' => 3,
+];

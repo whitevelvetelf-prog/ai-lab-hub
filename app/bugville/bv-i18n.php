@@ -7,7 +7,7 @@ declare(strict_types=1);
  *
  * Джерело всіх текстів гри — українська (шаблони сторінок, згенеровані сцени, рівні, звання, значки, іспити,
  * рейтинг, повідомлення в JS). Переклад — тією ж системою, що й решта сайту (app/translation-cache.php:
- * Google Translation + кеш, ручні виправлення source='manual' не перезаписуються), у таблиці bv_translations
+ * Gemini → запасний Google Translate (app/translate-engine.php) + кеш, ручні виправлення source='manual' не перезаписуються), у таблиці bv_translations
  * (міграція № 43), ключ — sha1 українського тексту.
  *
  *  - Сервер: bv_tr_ob() — перекладає готовий HTML сторінки гри (текстові вузли й атрибути alt/title/aria-label/
@@ -369,7 +369,17 @@ function bv_tr_many(array $texts, ?string $lang = null, bool $api = true): array
                 }
             }
         }
-        if ($want === [] || !$api) {
+        if ($want === []) {
+            return $out;
+        }
+        if (!$api) {
+            // Сторінка не чекає на API: відсутні рядки — у чергу (cron/translate-queue.php → цей самий bv_tr_many з $api).
+            if (function_exists('tr_enqueue')) {
+                foreach ($want as $h => $t) {
+                    tr_enqueue('bv_translations', ['text_hash' => $h], $lang, $t, 'html');
+                }
+            }
+
             return $out;
         }
         $chars = array_sum(array_map('mb_strlen', $want));
@@ -383,7 +393,7 @@ function bv_tr_many(array $texts, ?string $lang = null, bool $api = true): array
                               ON DUPLICATE KEY UPDATE translated_text = IF(source = 'manual', translated_text, VALUES(translated_text)),
                                                       source_text = VALUES(source_text)");
         foreach (array_chunk($want, 100, true) as $chunk) {
-            $res = google_translate_batch(array_map(static fn(string $t): string => bv_tr_is_html($t) ? bv_tr_prepare_html($t) : bv_tr_prepare($t),
+            $res = tr_translate(array_map(static fn(string $t): string => bv_tr_is_html($t) ? bv_tr_prepare_html($t) : bv_tr_prepare($t),
                 array_values($chunk)), $lang, translation_source_lang(), 'html');
             if ($res === null) {
                 break;   // мережа / ключ — показуємо оригінал, наступний запит спробує ще раз
@@ -587,7 +597,8 @@ function bv_tr_html(string $html, ?string $lang = null): array
         }
     }
 
-    $map = bv_tr_many(array_merge($collect, bv_tr_js_literals()), $lang);
+    // Лише з кешу: відсутнє — у чергу, сторінка показує оригінал (відвідувач не чекає на API).
+    $map = bv_tr_many(array_merge($collect, bv_tr_js_literals()), $lang, false);
     $rev = [];
     ksort($plan);
     foreach ($plan as $i => $kind) {

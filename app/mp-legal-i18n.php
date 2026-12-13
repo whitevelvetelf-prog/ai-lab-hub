@@ -280,7 +280,7 @@ function mpl_tr(string $key, mixed ...$args): string
     if ($pair === null) {
         return $key;
     }
-    $s = mpl_lang() === 'uk' ? $pair[0] : $pair[1];
+    $s = function_exists('tr_pair') ? tr_pair($pair, (function_exists('current_lang') ? current_lang() : 'uk')) : (mpl_lang() === 'uk' ? $pair[0] : $pair[1]);
 
     return $args === [] ? $s : vsprintf($s, $args);
 }
@@ -289,7 +289,7 @@ function mpl_tr(string $key, mixed ...$args): string
 function mpl_tr_lang(string $key, string $lang, array $vars = []): string
 {
     $pair = MPL_I18N[$key] ?? [$key, $key];
-    $s = $lang === 'uk' ? $pair[0] : $pair[1];
+    $s = function_exists('tr_pair') ? tr_pair($pair, $lang) : ($lang === 'uk' ? $pair[0] : $pair[1]);
     foreach ($vars as $k => $v) {
         $s = str_replace('{' . $k . '}', (string) $v, $s);
     }

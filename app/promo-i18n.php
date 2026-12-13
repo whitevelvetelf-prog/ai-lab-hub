@@ -542,7 +542,8 @@ function promo_tr(string $key, mixed ...$args): string
     if ($pair === null) {
         return $key;
     }
-    $txt = promo_lang() === 'en' ? $pair[1] : $pair[0];
+    // uk / en — зі словника; інші мови — автопереклад українського тексту (tr_pair, app/translations.php).
+    $txt = function_exists('tr_pair') ? tr_pair($pair, (function_exists('current_lang') ? current_lang() : 'uk')) : (promo_lang() === 'en' ? $pair[1] : $pair[0]);
 
     return $args === [] ? $txt : vsprintf($txt, $args);
 }

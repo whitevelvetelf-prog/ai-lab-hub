@@ -41,6 +41,44 @@
         }
     }
 
+    // Випадаючий список мов (коли мов багато): пошук за назвою/кодом і закриття кліком поза списком / Esc.
+    document.addEventListener('input', function (e) {
+        var inp = e.target;
+        if (!inp || !inp.matches || !inp.matches('[data-lang-filter]')) {
+            return;
+        }
+        var q = inp.value.trim().toLowerCase();
+        var items = inp.closest('.site-lang__panel').querySelectorAll('li[data-q]');
+        for (var i = 0; i < items.length; i++) {
+            items[i].hidden = q !== '' && items[i].getAttribute('data-q').indexOf(q) === -1;
+        }
+    });
+    document.addEventListener('toggle', function (e) {
+        var d = e.target;
+        if (d && d.classList && d.classList.contains('site-lang__dd') && d.open) {
+            var inp = d.querySelector('[data-lang-filter]');
+            if (inp && window.matchMedia('(pointer: fine)').matches) {
+                inp.focus();
+            }
+        }
+    }, true);
+    function closeMenus(except) {
+        var open = document.querySelectorAll('details.site-lang__dd[open]');
+        for (var i = 0; i < open.length; i++) {
+            if (open[i] !== except) {
+                open[i].removeAttribute('open');
+            }
+        }
+    }
+    document.addEventListener('click', function (e) {
+        closeMenus(e.target && e.target.closest ? e.target.closest('details.site-lang__dd') : null);
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            closeMenus(null);
+        }
+    });
+
     document.addEventListener('click', function (e) {
         var a = e.target && e.target.closest ? e.target.closest('a[data-set-lang]') : null;
         if (!a || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {

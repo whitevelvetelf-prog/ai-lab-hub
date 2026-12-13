@@ -1,0 +1,16 @@
+/*
+ * AI LAB HUB — базові правила для мов, що пишуться справа наліво (ar, he, fa, ur, ps): <html dir="rtl">
+ * (app/lang-switch.php → lang_switch_rtl_head()). Більшість верстки на flex/grid сама дзеркалиться;
+ * тут — лише те, що прив'язане до лівого/правого краю.
+ */
+html[dir="rtl"] body { text-align: right; }
+html[dir="rtl"] input, html[dir="rtl"] textarea, html[dir="rtl"] select { text-align: right; }
+/* Технічні значення, коди, URL і e-mail лишаються зліва направо. */
+html[dir="rtl"] code, html[dir="rtl"] pre, html[dir="rtl"] kbd,
+html[dir="rtl"] input[type="url"], html[dir="rtl"] input[type="email"], html[dir="rtl"] input[type="tel"] { direction: ltr; text-align: left; }
+html[dir="rtl"] ul, html[dir="rtl"] ol { padding-right: 1.5em; padding-left: 0; }
+html[dir="rtl"] blockquote { border-left: 0; border-right: 4px solid #2116ad; padding-left: 0; padding-right: 1em; }
+/* Назви продуктів і бренди латиницею всередині RTL-тексту — без перекидання розділових знаків. */
+html[dir="rtl"] [translate="no"], html[dir="rtl"] [lang="en"] { unicode-bidi: isolate; }
+/* Стрілки «назад/далі», що намальовані символами, дзеркалимо. */
+html[dir="rtl"] .back-button svg, html[dir="rtl"] .bv-back svg { transform: scaleX(-1); }

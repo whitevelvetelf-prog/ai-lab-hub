@@ -211,7 +211,7 @@ function ast_tr(string $key, mixed ...$args): string
     if ($pair === null) {
         return $key;
     }
-    $txt = ast_lang() === 'en' ? $pair[1] : $pair[0];
+    $txt = function_exists('tr_pair') ? tr_pair($pair, (function_exists('current_lang') ? current_lang() : 'uk')) : (ast_lang() === 'en' ? $pair[1] : $pair[0]);
 
     return $args === [] ? $txt : vsprintf($txt, $args);
 }
@@ -228,7 +228,7 @@ function ast_tr_lang(string $key, string $lang, array $vars = []): string
         $repl['{' . $k . '}'] = (string) $v;
     }
 
-    return strtr($lang === 'en' ? $pair[1] : $pair[0], $repl);
+    return strtr(function_exists('tr_pair') ? tr_pair($pair, $lang) : ($lang === 'en' ? $pair[1] : $pair[0]), $repl);
 }
 
 function ast_e(mixed $v): string

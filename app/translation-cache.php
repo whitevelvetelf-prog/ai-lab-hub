@@ -15,8 +15,8 @@ declare(strict_types=1);
  *      шукається й не кешується взагалі, повертається сам оригінал.
  *   2. Є рядок у таблиці перекладів для (сутність, поле, мова) →
  *      повертається він, байдуже — auto чи manual.
- *   3. Нема рядка → переклад через Google Translation API, кешується
- *      з source='auto'.
+ *   3. Нема рядка → текст стає в чергу (app/translate-engine.php, cron/translate-queue.php:
+ *      Gemini, запасний — Google Translate), сторінка показує запасну мову або оригінал.
  *   4. Рядок із source='manual' (вручну вичитаний у CRM) — автопереклад
  *      НІКОЛИ не перезаписує його повторно (INSERT ... ON DUPLICATE KEY
  *      UPDATE нижче лишає manual-рядки недоторканими).
@@ -41,10 +41,20 @@ function translation_source_lang(): string
     return languages_config()['source'];
 }
 
-/** Активні мови інтерфейсу: код => підпис перемикача, у порядку показу. */
+/**
+ * Увімкнені мови інтерфейсу: код => підпис перемикача (UA, EN, DE…), у порядку показу.
+ * Джерело — таблиця languages (прапорець is_enabled, вмикається в адмінці crm-translations.php без зміни коду);
+ * до міграції № 47 — config/languages.php.
+ */
 function active_languages(): array
 {
-    return languages_config()['active'];
+    $out = [];
+    foreach (tr_enabled_languages() as $code => $r) {
+        $label = (string) ($r['switch_label'] ?? '');
+        $out[$code] = $label !== '' ? $label : strtoupper((string) $code);
+    }
+
+    return $out;
 }
 
 /** Коди активних мов (без підписів) — для перевірки/валідації вибору. */
@@ -106,14 +116,19 @@ function google_translate_batch(array $texts, string $targetLang, string $source
         CURLOPT_POST => true,
         CURLOPT_HTTPHEADER => ['Content-Type: application/json; charset=utf-8'],
         CURLOPT_POSTFIELDS => $payload,
-        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_CONNECTTIMEOUT => 10,
         CURLOPT_TIMEOUT => 30,
     ]);
     $body = curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    $curlErr = curl_error($ch);
     curl_close($ch);
 
     if (!is_string($body) || $body === '' || $code >= 400) {
+        // Причина — для журналу витрат (app/translate-engine.php), без ключа.
+        $err = is_string($body) ? (string) (json_decode($body, true)['error']['message'] ?? '') : '';
+        $GLOBALS['google_translate_last_error'] = 'HTTP ' . $code . ($curlErr !== '' ? ' ' . $curlErr : '') . ($err !== '' ? ': ' . str_replace($apiKey, '***', $err) : '');
+
         return null;
     }
 
@@ -154,13 +169,28 @@ function google_translate_text(string $text, string $targetLang, string $sourceL
     return $batch[0];
 }
 
+/** Чи має таблиця перекладів стовпець source_hash (міграція № 47). Один запит на таблицю за запит. */
+function translation_has_hash(PDO $pdo, string $table): bool
+{
+    static $cache = [];
+    if (!isset($cache[$table])) {
+        try {
+            $cache[$table] = $pdo->query("SHOW COLUMNS FROM {$table} LIKE 'source_hash'")->fetch() !== false;
+        } catch (Throwable $e) {
+            $cache[$table] = false;
+        }
+    }
+
+    return $cache[$table];
+}
+
 /**
- * Пошук закешованого перекладу в одній з трьох таблиць перекладу.
+ * Пошук закешованого перекладу в одній з таблиць перекладу.
  *
  * @param array<string, int|string> $keyColumns Стовпці, що ідентифікують
  *        сутність — напр. ['product_id' => 5, 'field_name' => 'short_description']
  *        або ['key_name' => 'nav_home'] для ui_translations.
- * @return array{translated_text: string, source: string}|null
+ * @return array{translated_text: string, source: string, source_hash: ?string}|null
  */
 function translation_lookup(PDO $pdo, string $table, array $keyColumns, string $lang): ?array
 {
@@ -170,9 +200,10 @@ function translation_lookup(PDO $pdo, string $table, array $keyColumns, string $
         $conditions[] = "{$column} = :{$column}";
         $params[":{$column}"] = $value;
     }
+    $hashCol = translation_has_hash($pdo, $table) ? 'source_hash' : 'NULL AS source_hash';
 
     $stmt = $pdo->prepare(
-        "SELECT translated_text, source FROM {$table} WHERE " . implode(' AND ', $conditions) . ' LIMIT 1'
+        "SELECT translated_text, source, {$hashCol} FROM {$table} WHERE " . implode(' AND ', $conditions) . ' LIMIT 1'
     );
     $stmt->execute($params);
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -187,12 +218,16 @@ function translation_lookup(PDO $pdo, string $table, array $keyColumns, string $
  *
  * @param array<string, int|string> $keyColumns Те саме, що й у translation_lookup().
  */
-function translation_store(PDO $pdo, string $table, array $keyColumns, string $lang, string $text, string $source): void
+function translation_store(PDO $pdo, string $table, array $keyColumns, string $lang, string $text, string $source, ?string $sourceHash = null): void
 {
     $columns = $keyColumns;
     $columns['lang'] = $lang;
     $columns['translated_text'] = $text;
     $columns['source'] = $source;
+    $withHash = $sourceHash !== null && translation_has_hash($pdo, $table);
+    if ($withHash) {
+        $columns['source_hash'] = $sourceHash;
+    }
 
     $names = array_keys($columns);
     $placeholders = array_map(static fn (string $name): string => ":{$name}", $names);
@@ -200,6 +235,7 @@ function translation_store(PDO $pdo, string $table, array $keyColumns, string $l
     $sql = "INSERT INTO {$table} (" . implode(', ', $names) . ') VALUES (' . implode(', ', $placeholders) . ') '
         . "ON DUPLICATE KEY UPDATE "
         . "translated_text = IF(source = 'manual', translated_text, VALUES(translated_text)), "
+        . ($withHash ? "source_hash = IF(source = 'manual', source_hash, VALUES(source_hash)), " : '')
         . "source = IF(source = 'manual', source, VALUES(source))";
 
     $params = [];
@@ -211,14 +247,16 @@ function translation_store(PDO $pdo, string $table, array $keyColumns, string $l
 }
 
 /**
- * Головна функція: переклад тексту сутності поточною мовою з кешуванням.
+ * Головна функція: переклад тексту сутності поточною мовою з кешуванням. Відвідувач ніколи не чекає на API.
  *
- * Мова = мова оригіналу → повертає $sourceText без звернення до таблиці.
- * Інакше: кеш → якщо нема, Google Translate й кешування (source='auto').
- * Помилка перекладу (мережа/ключ) — повертає оригінал, нічого не кешує,
- * щоб наступний запит спробував ще раз.
+ * Мова = мова оригіналу → $sourceText без звернення до таблиці.
+ * Є переклад → він (ручний — завжди; автоматичний зі зміненим оригіналом — показується, а текст стає в чергу).
+ * Нема → текст у чергу (cron/translate-queue.php), а показуємо готовий переклад запасною мовою (fallback_lang,
+ * зазвичай EN) або оригінал.
+ *
+ * @param string|null $hint назва продукту тощо — не перекладається (підказка для Gemini)
  */
-function cached_translation(PDO $pdo, string $table, array $keyColumns, string $lang, string $sourceText): string
+function cached_translation(PDO $pdo, string $table, array $keyColumns, string $lang, string $sourceText, string $format = 'text', ?string $hint = null): string
 {
     if ($lang === translation_source_lang() || trim($sourceText) === '') {
         return $sourceText;
@@ -226,15 +264,25 @@ function cached_translation(PDO $pdo, string $table, array $keyColumns, string $
 
     $cached = translation_lookup($pdo, $table, $keyColumns, $lang);
     if ($cached !== null && trim($cached['translated_text']) !== '') {
+        $h = $cached['source_hash'] ?? null;
+        if ($cached['source'] !== 'manual' && $h !== null && $h !== '' && $h !== tr_hash($sourceText)) {
+            tr_enqueue($table, $keyColumns, $lang, $sourceText, $format, $hint);   // оригінал змінився — переклад застарів
+        }
+
         return $cached['translated_text'];
     }
 
-    $translated = google_translate_text($sourceText, $lang, translation_source_lang());
-    if ($translated === null) {
-        return $sourceText;
+    tr_enqueue($table, $keyColumns, $lang, $sourceText, $format, $hint);
+
+    $fb = tr_fallback_lang($lang);
+    if ($fb !== null) {
+        $alt = translation_lookup($pdo, $table, $keyColumns, $fb);
+        if ($alt !== null && trim($alt['translated_text']) !== '') {
+            return $alt['translated_text'];
+        }
     }
 
-    translation_store($pdo, $table, $keyColumns, $lang, $translated, 'auto');
-
-    return $translated;
+    return $sourceText;
 }
+
+require_once __DIR__ . '/translate-engine.php';

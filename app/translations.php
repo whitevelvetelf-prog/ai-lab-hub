@@ -61,6 +61,7 @@ $GLOBALS['TRANSLATIONS'] = [
     'nav_eli_ask'   => 'Спитати Елю',
     'nav_eli_tiny'  => 'Еля',
     'lang_switch'   => 'Мова інтерфейсу',
+    'lang_search'   => 'Пошук мови',
 
     // --- Кнопка «Додаток» (встановлення PWA, assets/js/pwa-install.js) ---
     'pwa_app_button' => 'Додаток',
@@ -575,6 +576,7 @@ $GLOBALS['TRANSLATIONS'] = [
     'account_crm_ads_link'       => 'реклама',
     'account_crm_donations_link' => 'донати',
     'account_crm_search_link' => 'Пошук: індекс, синоніми, запити без результатів',
+    'account_crm_translations_link' => 'Переклад сайту: мови, черга, витрати',
     'account_logout'             => 'Вийти з акаунту',
 
     // --- account.php: акордеон-структура кабінету ---
@@ -1451,16 +1453,69 @@ function translation_pdo(): PDO
  */
 function ui_translations_map(string $lang): array
 {
+    return ui_translations_rows($lang)['text'];
+}
+
+/**
+ * Те саме, що ui_translations_map(), плюс sha1 оригіналу (source_hash) і ручні рядки — щоб помітити застарілий переклад.
+ * @return array{text: array<string, string>, hash: array<string, string>, manual: array<string, true>}
+ */
+function ui_translations_rows(string $lang): array
+{
     static $cache = [];
     if (!isset($cache[$lang])) {
-        $stmt = translation_pdo()->prepare(
-            'SELECT key_name, translated_text FROM ui_translations WHERE lang = :lang'
-        );
+        $pdo = translation_pdo();
+        $hashCol = translation_has_hash($pdo, 'ui_translations') ? 'source_hash' : 'NULL';
+        $stmt = $pdo->prepare("SELECT key_name, translated_text, {$hashCol} AS h, source FROM ui_translations WHERE lang = :lang");
         $stmt->execute([':lang' => $lang]);
-        $cache[$lang] = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+        $rows = ['text' => [], 'hash' => [], 'manual' => []];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $k = (string) $r['key_name'];
+            $rows['text'][$k] = (string) $r['translated_text'];
+            if (!empty($r['h'])) {
+                $rows['hash'][$k] = (string) $r['h'];
+            }
+            if ($r['source'] === 'manual') {
+                $rows['manual'][$k] = true;
+            }
+        }
+        $cache[$lang] = $rows;
     }
 
     return $cache[$lang];
+}
+
+/**
+ * Напис за ключем ui_translations для мови $lang з чергою: є переклад → він (застарілий автоматичний — у чергу);
+ * нема → у чергу, а показуємо $fallback (якщо задано) / запасну мову / оригінал. Без звернень до API.
+ */
+function ui_cached(string $key, string $sourceText, string $lang, ?string $fallback = null): string
+{
+    if ($lang === translation_source_lang() || trim($sourceText) === '') {
+        return $sourceText;
+    }
+    $rows = ui_translations_rows($lang);
+    if (isset($rows['text'][$key]) && $rows['text'][$key] !== '') {
+        $h = $rows['hash'][$key] ?? null;
+        if ($h !== null && !isset($rows['manual'][$key]) && $h !== tr_hash($sourceText)) {
+            tr_enqueue('ui_translations', ['key_name' => $key], $lang, $sourceText);
+        }
+
+        return $rows['text'][$key];
+    }
+    tr_enqueue('ui_translations', ['key_name' => $key], $lang, $sourceText);
+    if ($fallback !== null && $fallback !== '') {
+        return $fallback;
+    }
+    $fb = tr_fallback_lang($lang);
+    if ($fb !== null) {
+        $alt = ui_translations_map($fb)[$key] ?? '';
+        if ($alt !== '') {
+            return $alt;
+        }
+    }
+
+    return $sourceText;
 }
 
 /**
@@ -1469,8 +1524,8 @@ function ui_translations_map(string $lang): array
  * Мова оригіналу → повертає $GLOBALS['TRANSLATIONS'][$key] напряму, без
  * звернення до ui_translations. Інша активна мова → готовий переклад із
  * ui_translations (один запит на все на сторінку); якщо конкретного ключа
- * там ще нема (новий рядок у коді) — автопереклад і кешування «на льоту»
- * через cached_translation() (app/translation-cache.php).
+ * там ще нема (новий рядок у коді) — ключ стає в чергу на переклад, а поки
+ * показується запасна мова (EN) або оригінал (ui_cached()).
  */
 function t(string $key): string
 {
@@ -1481,12 +1536,29 @@ function t(string $key): string
         return $sourceText;
     }
 
-    $map = ui_translations_map($lang);
-    if (isset($map[$key]) && $map[$key] !== '') {
-        return $map[$key];
+    return ui_cached($key, $sourceText, $lang);
+}
+
+/**
+ * Пара «українською / англійською» зі словників розділів (promo-i18n, listing-i18n, asset-i18n, mp-flow-i18n,
+ * mp-legal-i18n): uk → [0], en → [1], будь-яка інша мова → автопереклад українського тексту з черги
+ * (ui_translations, ключ 'tx_' . md5), а поки його нема — англійський текст.
+ *
+ * @param array{0: string, 1?: string} $pair
+ */
+function tr_pair(array $pair, ?string $lang = null): string
+{
+    $lang ??= current_lang();
+    $uk = (string) ($pair[0] ?? '');
+    $en = (string) ($pair[1] ?? $uk);
+    if ($lang === translation_source_lang()) {
+        return $uk;
+    }
+    if ($lang === 'en') {
+        return $en;
     }
 
-    return cached_translation(translation_pdo(), 'ui_translations', ['key_name' => $key], $lang, $sourceText);
+    return ui_cached('tx_' . md5($uk), $uk, $lang, $en);
 }
 
 /**
@@ -1502,11 +1574,18 @@ function t(string $key): string
  */
 function localized_name(array $row): string
 {
-    if (current_lang() !== translation_source_lang() && !empty($row['name_en'])) {
-        return (string) $row['name_en'];
+    $lang = current_lang();
+    $name = (string) $row['name'];
+    if ($lang === translation_source_lang()) {
+        return $name;
+    }
+    $en = trim((string) ($row['name_en'] ?? ''));
+    if ($lang === 'en') {
+        return $en !== '' ? $en : $name;
     }
 
-    return (string) $row['name'];
+    // Інші мови: автопереклад назви з черги (ui_translations, ключ 'cat_' . md5(назва)); поки нема — англійська.
+    return ui_cached('cat_' . md5($name), $name, $lang, $en !== '' ? $en : null);
 }
 
 /**
@@ -1535,55 +1614,73 @@ function localized_field(PDO $pdo, string $table, string $idColumn, array $row, 
         $table,
         [$idColumn => (int) $row['id'], 'field_name' => $field],
         $lang,
-        $sourceText
+        $sourceText,
+        'text',
+        $table === 'product_translations' && !empty($row['name']) ? (string) $row['name'] : null
     );
 }
 
 /**
- * Короткі описи для карток списку продуктів (каталог, «Моя добірка») поточною мовою.
+ * Короткі описи для карток списку продуктів (каталог, підкатегорія, «Моя добірка») поточною мовою.
  *
- * Мова оригіналу → $product['short_description'] як є. Інша мова — без машинного
- * перекладу (у списку можуть бути тисячі карток): одним-двома запитами беремо готовий
- * переклад із product_translations, далі колонку products.short_description_<lang>,
- * а якщо нема й її — лишаємо оригінал (тоді 'fallback' = true, щоб позначити lang).
- * Сторінка продукту сама перекладає й кешує відсутнє, тож прогалини поступово зникають.
+ * Мова оригіналу → $product['short_description'] як є. Інша мова — без звернень до API (у списку можуть бути
+ * тисячі карток): одним-двома запитами беремо готовий переклад із product_translations, далі колонку
+ * products.short_description_<lang>. Чого нема — стає в чергу на переклад (cron/translate-queue.php), а поки
+ * показуємо переклад запасною мовою (EN) або оригінал ('fallback' = true — картка позначається lang).
+ * Застарілий автоматичний переклад (змінився оригінал) показується, а текст теж стає в чергу.
  *
- * @param list<array<string, mixed>> $products Рядки з 'id' і 'short_description'.
+ * @param list<array<string, mixed>> $products Рядки з 'id' і 'short_description' (і, бажано, 'name').
  * @return array<int, array{text: string, fallback: bool}> За id продукту.
  */
 function localized_short_descriptions(PDO $pdo, array $products): array
 {
     $lang = current_lang();
     $result = [];
+    $byId = [];
     foreach ($products as $p) {
         $result[(int) $p['id']] = ['text' => (string) ($p['short_description'] ?? ''), 'fallback' => false];
+        $byId[(int) $p['id']] = $p;
     }
     if ($lang === translation_source_lang() || $result === []) {
         return $result;
     }
 
-    $found = [];
-    $column = 'short_description_' . preg_replace('/[^a-z]/', '', $lang);
+    $fb = tr_fallback_lang($lang);
+    $langs = $fb !== null ? [$lang, $fb] : [$lang];
+    $hashCol = translation_has_hash($pdo, 'product_translations') ? 'source_hash' : 'NULL';
+    $found = [];      // [lang][pid] => text
+    $stale = [];
     foreach (array_chunk(array_keys($result), 1000) as $ids) {
         $in = implode(',', array_map('intval', $ids));
+        $marks = implode(',', array_fill(0, count($langs), '?'));
         $st = $pdo->prepare(
-            "SELECT product_id, translated_text FROM product_translations
-              WHERE field_name = 'short_description' AND lang = :lang AND product_id IN ($in)"
+            "SELECT product_id, lang, translated_text, {$hashCol} AS h, source FROM product_translations
+              WHERE field_name = 'short_description' AND lang IN ($marks) AND product_id IN ($in)"
         );
-        $st->execute([':lang' => $lang]);
-        foreach ($st->fetchAll(PDO::FETCH_NUM) as [$pid, $text]) {
-            if (trim((string) $text) !== '') {
-                $found[(int) $pid] = (string) $text;
+        $st->execute($langs);
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $pid = (int) $r['product_id'];
+            if (trim((string) $r['translated_text']) === '') {
+                continue;
+            }
+            $found[(string) $r['lang']][$pid] = (string) $r['translated_text'];
+            if ($r['lang'] === $lang && !empty($r['h']) && $r['source'] !== 'manual'
+                && $r['h'] !== tr_hash($result[$pid]['text'])) {
+                $stale[$pid] = true;
             }
         }
 
-        $missing = array_values(array_diff($ids, array_keys($found)));
-        if ($missing !== []) {
+        foreach ($langs as $l) {
+            $missing = array_values(array_diff($ids, array_keys($found[$l] ?? [])));
+            if ($missing === []) {
+                continue;
+            }
+            $column = 'short_description_' . preg_replace('/[^a-z]/', '', $l);
             try {
                 $st = $pdo->query("SELECT id, `$column` FROM products WHERE id IN (" . implode(',', array_map('intval', $missing)) . ')');
                 foreach ($st->fetchAll(PDO::FETCH_NUM) as [$pid, $text]) {
                     if (trim((string) $text) !== '') {
-                        $found[(int) $pid] = (string) $text;
+                        $found[$l][(int) $pid] = (string) $text;
                     }
                 }
             } catch (PDOException $e) {
@@ -1593,9 +1690,21 @@ function localized_short_descriptions(PDO $pdo, array $products): array
     }
 
     foreach ($result as $pid => $row) {
-        if (isset($found[$pid])) {
-            $result[$pid] = ['text' => $found[$pid], 'fallback' => false];
-        } elseif ($row['text'] !== '') {
+        $hint = !empty($byId[$pid]['name']) ? (string) $byId[$pid]['name'] : null;
+        if (isset($found[$lang][$pid])) {
+            $result[$pid] = ['text' => $found[$lang][$pid], 'fallback' => false];
+            if (isset($stale[$pid])) {
+                tr_enqueue('product_translations', ['product_id' => $pid, 'field_name' => 'short_description'], $lang, $row['text'], 'text', $hint);
+            }
+            continue;
+        }
+        if ($row['text'] === '') {
+            continue;
+        }
+        tr_enqueue('product_translations', ['product_id' => $pid, 'field_name' => 'short_description'], $lang, $row['text'], 'text', $hint);
+        if ($fb !== null && isset($found[$fb][$pid])) {
+            $result[$pid] = ['text' => $found[$fb][$pid], 'fallback' => false];
+        } else {
             $result[$pid]['fallback'] = true;
         }
     }

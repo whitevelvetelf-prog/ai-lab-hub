@@ -3,7 +3,11 @@
 declare(strict_types=1);
 
 /**
- * AI LAB HUB — перемикач мови UA/EN: ОДИН спільний компонент для всіх шаблонів сайту.
+ * AI LAB HUB — перемикач мови: ОДИН спільний компонент для всіх шаблонів сайту.
+ *
+ * Мови — увімкнені в довіднику languages (адмінка crm-translations.php). До switch_buttons_max мов
+ * (config/translation-settings.php) — кнопки UA / EN / …; більше — компактний випадаючий список із пошуком.
+ * Для RTL-мов (ar, he, fa, ur, ps) — dir="rtl" на <html> і assets/css/rtl.css (lang_switch_rtl_head()).
  *
  *   echo lang_switch_html();          // розмітка (кнопки UA / EN)
  *   lang_switch_assets(true);         // скрипт (+ стилі для сторінок без app/footer.php)
@@ -43,11 +47,34 @@ function lang_switch_html(string $mod = ''): string
 {
     $current = current_lang();
     $label = t('lang_switch');
-    $h = '<div class="site-lang' . ($mod !== '' ? ' ' . htmlspecialchars($mod, ENT_QUOTES) : '') . '" role="group"'
+    $langs = active_languages();
+    $menu = count($langs) > (int) (tr_settings()['switch_buttons_max'] ?? 3);
+    $h = '<div class="site-lang' . ($menu ? ' site-lang--dd' : '') . ($mod !== '' ? ' ' . htmlspecialchars($mod, ENT_QUOTES) : '') . '" role="group"'
         . ' aria-label="' . htmlspecialchars($label, ENT_QUOTES) . '" data-lang-switch'
         . ' data-current="' . htmlspecialchars($current, ENT_QUOTES) . '"'
         . (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' ? ' data-posted' : '') . ' translate="no">';
-    foreach (active_languages() as $code => $name) {
+    if ($menu) {
+        $all = tr_languages();
+        $h .= '<details class="site-lang__dd"><summary class="site-lang__btn is-active" title="' . htmlspecialchars($label, ENT_QUOTES) . '">'
+            . htmlspecialchars((string) ($langs[$current] ?? strtoupper($current)), ENT_QUOTES) . '<span class="site-lang__caret" aria-hidden="true">▾</span></summary>'
+            . '<div class="site-lang__panel"><input type="search" class="site-lang__search" data-lang-filter autocomplete="off"'
+            . ' placeholder="' . htmlspecialchars(t('lang_search'), ENT_QUOTES) . '" aria-label="' . htmlspecialchars(t('lang_search'), ENT_QUOTES) . '">'
+            . '<ul class="site-lang__list">';
+        foreach ($langs as $code => $short) {
+            $code = (string) $code;
+            $native = (string) ($all[$code]['name_native'] ?? $short);
+            $q = mb_strtolower($native . ' ' . ($all[$code]['name_en'] ?? '') . ' ' . $code . ' ' . $short);
+            $on = $code === $current;
+            $h .= '<li data-q="' . htmlspecialchars($q, ENT_QUOTES) . '"><a class="site-lang__opt' . ($on ? ' is-active' : '') . '"'
+                . ' href="' . htmlspecialchars(lang_switch_url($code), ENT_QUOTES) . '" data-set-lang="' . htmlspecialchars($code, ENT_QUOTES) . '"'
+                . ' lang="' . htmlspecialchars($code, ENT_QUOTES) . '" hreflang="' . htmlspecialchars($code, ENT_QUOTES) . '" rel="nofollow"'
+                . ' dir="' . tr_lang_dir($code) . '"' . ($on ? ' aria-current="true"' : '') . '>' . htmlspecialchars($native, ENT_QUOTES)
+                . ' <span class="site-lang__code">' . htmlspecialchars((string) $short, ENT_QUOTES) . '</span></a></li>';
+        }
+
+        return $h . '</ul></div></details></div>';
+    }
+    foreach ($langs as $code => $name) {
         $on = $code === $current;
         $h .= '<a class="site-lang__btn' . ($on ? ' is-active' : '') . '" href="' . htmlspecialchars(lang_switch_url((string) $code), ENT_QUOTES) . '"'
             . ' data-set-lang="' . htmlspecialchars((string) $code, ENT_QUOTES) . '" lang="' . htmlspecialchars((string) $code, ENT_QUOTES) . '"'
@@ -58,10 +85,27 @@ function lang_switch_html(string $mod = ''): string
     return $h . '</div>';
 }
 
+/**
+ * RTL-мова (ar, he, fa, ur, ps): dir="rtl" на <html> ще до показу сторінки + базові правила assets/css/rtl.css.
+ * Викликається з app/header.php (усі звичайні сторінки) і lang_switch_assets() (гра, CRM); один раз на сторінку.
+ */
+function lang_switch_rtl_head(): void
+{
+    static $done = false;
+    if ($done || !function_exists('tr_lang_dir') || tr_lang_dir(current_lang()) !== 'rtl') {
+        return;
+    }
+    $done = true;
+    $f = __DIR__ . '/../public/assets/css/rtl.css';
+    echo '<script>document.documentElement.setAttribute("dir","rtl");</script>' . "\n"
+        . '<link rel="stylesheet" href="/assets/css/rtl.css?v=' . (is_file($f) ? (int) filemtime($f) : 0) . '">' . "\n";
+}
+
 /** Скрипт перемикача (один раз на сторінку); $withCss — ще й стилі (сторінки без app/footer.php). */
 function lang_switch_assets(bool $withCss = false): void
 {
-    static $done = ['js' => false, 'css' => false];
+    static $done = ['js' => false, 'css' => false, 'dd' => false];
+    lang_switch_rtl_head();
     $ver = static function (string $rel): string {
         $f = __DIR__ . '/../public/' . $rel;
 
@@ -70,6 +114,10 @@ function lang_switch_assets(bool $withCss = false): void
     if ($withCss && !$done['css']) {
         $done['css'] = true;
         echo '<link rel="stylesheet" href="' . htmlspecialchars($ver('assets/css/lang-switch.css'), ENT_QUOTES) . '">' . "\n";
+    }
+    if (!$done['dd'] && count(active_languages()) > (int) (tr_settings()['switch_buttons_max'] ?? 3)) {
+        $done['dd'] = true;
+        echo '<link rel="stylesheet" href="' . htmlspecialchars($ver('assets/css/lang-menu.css'), ENT_QUOTES) . '">' . "\n";
     }
     if (!$done['js']) {
         $done['js'] = true;
