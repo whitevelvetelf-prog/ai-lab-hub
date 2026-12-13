@@ -14,3 +14,8 @@ html[dir="rtl"] blockquote { border-left: 0; border-right: 4px solid #2116ad; pa
 html[dir="rtl"] [translate="no"], html[dir="rtl"] [lang="en"] { unicode-bidi: isolate; }
 /* Стрілки «назад/далі», що намальовані символами, дзеркалимо. */
 html[dir="rtl"] .back-button svg, html[dir="rtl"] .bv-back svg { transform: scaleX(-1); }
+/* Абзац визначає напрям за першою літерою: поки перекладу нема й показано англійський текст, розділові знаки
+   стоять на своїх місцях (не «.the right»); арабський / перський текст — справа наліво. */
+html[dir="rtl"] p, html[dir="rtl"] li, html[dir="rtl"] h1, html[dir="rtl"] h2, html[dir="rtl"] h3, html[dir="rtl"] h4,
+html[dir="rtl"] td, html[dir="rtl"] th, html[dir="rtl"] dd, html[dir="rtl"] dt, html[dir="rtl"] figcaption,
+html[dir="rtl"] label, html[dir="rtl"] summary, html[dir="rtl"] blockquote { unicode-bidi: plaintext; }

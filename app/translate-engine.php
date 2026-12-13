@@ -37,6 +37,10 @@ function tr_settings(): array
             'timeout' => 60, 'retries' => 1, 'temperature' => 0.2, 'price_input_per_m' => 0.25, 'price_output_per_m' => 1.5];
         $s['google'] += ['enabled' => true, 'price_per_m_chars' => 20.0];
     }
+    // Лише тести з командного рядка (tests/translate-engine-tests.php): тимчасово інший ключ / вимкнений рушій.
+    if (PHP_SAPI === 'cli' && isset($GLOBALS['tr_test_settings']) && is_array($GLOBALS['tr_test_settings'])) {
+        return array_replace_recursive($s, $GLOBALS['tr_test_settings']);
+    }
 
     return $s;
 }
@@ -150,6 +154,9 @@ function tr_fallback_lang(string $lang): ?string
 /** Ключ Gemini (config/gemini.php) або '' — файлу нема / там заглушка. */
 function tr_gemini_key(): string
 {
+    if (PHP_SAPI === 'cli' && isset($GLOBALS['tr_test_gemini_key']) && is_string($GLOBALS['tr_test_gemini_key'])) {
+        return $GLOBALS['tr_test_gemini_key'];   // лише тести: «зіпсований» ключ
+    }
     static $key = null;
     if ($key === null) {
         $f = __DIR__ . '/../config/gemini.php';
@@ -204,7 +211,7 @@ function tr_system_prompt(string $target, string $source, string $format): strin
         . "Never translate or change: product, company and brand names; \"AI LAB HUB\"; URLs; e-mail addresses; code; placeholders such as {name}, {{x}}, %s, %d, %1\$s, :name, [[sticker:…]]; HTML tags and their attributes.\n"
         . "Keep all HTML markup, entities, line breaks and leading/trailing whitespace exactly as in the input; translate only human-readable text. Text inside elements with translate=\"no\" must stay unchanged.\n"
         . "The game is called \"{$game}\". The site's assistant is called \"{$assistant}\" — never \"Eli\".\n"
-        . "Write \"AI\" for the abbreviation of artificial intelligence (Ukrainian source writes «АІ»).\n"
+        . "The Ukrainian source writes «АІ» for artificial intelligence; use the natural abbreviation of the target language.\n"
         . ($lines !== [] ? "Glossary:\n" . implode("\n", $lines) . "\n" : '')
         . "Each input item may include \"keep\": a list of names to leave untranslated in that item.\n"
         . 'Input is a JSON array of items {"i": index, "text": "…"}' . ($format === 'html' ? ' (texts are HTML fragments)' : '') . ".\n"

@@ -51,5 +51,7 @@
 .site-lang__opt:hover, .site-lang__opt:focus-visible { background: rgba(91, 140, 255, 0.25); outline: none; }
 .site-lang__opt.is-active { color: #00032c; background: linear-gradient(135deg, #5b8cff, #a5c0ff); }
 .site-lang__code { font-size: 0.75em; font-weight: 700; opacity: 0.75; letter-spacing: 0.04em; }
-/* Копія в мобільному меню: список у потоці, на всю ширину. */
-.site-lang--menu .site-lang__panel { position: static; width: auto; margin-top: 6px; box-shadow: none; }
+/* Копія в мобільному меню (flex-колонка з переносом): список поверх пунктів меню, на його ширину — без зсуву пунктів. */
+.site-nav .site-lang--menu.site-lang--dd { align-self: stretch; border: 0; padding: 0; }
+.site-lang--menu .site-lang__dd { width: 100%; }
+.site-lang--menu .site-lang__panel { inset-inline: 0; width: auto; max-height: min(55vh, 360px); }
