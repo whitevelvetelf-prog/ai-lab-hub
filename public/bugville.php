@@ -463,12 +463,15 @@ bv_page_start('Місто', ['user' => $account, 'back' => '/', 'next' => 'bugvi
     <?php if ($saveId === null && $doneCount > 0): ?>
         <section class="bvh-card bvh-save" aria-labelledby="bvh-save-h">
             <h2 id="bvh-save-h">Зберегти прогрес?</h2>
+            <?php /* Число — окремо від речень: інакше кожна кількість місій — новий рядок для перекладу, і банер
+                     іншими мовами лишався українським, доки черга його не перекладе (bv_tr_html, app/bugville/bv-i18n.php). */ ?>
+            <p class="bvh-save-done"><span>Пройдено місій</span> <b><?= $doneCount ?></b></p>
             <?php if ($account === null): ?>
-                <p>Ви вже пройшли <?= $doneCount ?> <?= $doneCount === 1 ? 'місію' : ($doneCount < 5 ? 'місії' : 'місій') ?>. Створіть акаунт, і зірки, звання та слова не загубляться.</p>
+                <p>Створіть акаунт, і зірки, звання та слова не загубляться.</p>
                 <p class="bvh-row"><a class="bvh-play" href="<?= bv_h(auth_login_url('bugville.php', 'register.php')) ?>">Зареєструватися</a>
                     <a class="bvh-ghost" href="<?= bv_h(auth_login_url('bugville.php')) ?>">Увійти</a></p>
             <?php else: ?>
-                <p>Ви вже пройшли <?= $doneCount ?> <?= $doneCount === 1 ? 'місію' : ($doneCount < 5 ? 'місії' : 'місій') ?>. Щоб прогрес зберігся в акаунті, погодьтеся на збереження у вікні після наступної місії.</p>
+                <p>Щоб прогрес зберігся в акаунті, погодьтеся на збереження у вікні після наступної місії.</p>
             <?php endif; ?>
         </section>
     <?php endif; ?>
