@@ -54,6 +54,32 @@ const ELI_STOP_WORDS = [
     'what', 'which', 'can', 'how', 'you', 'your', 'please', 'some', 'best', 'service', 'software', 'using', 'use',
     'into', 'from', 'about', 'have', 'like', 'would', 'could', 'should', 'recommend', 'looking', 'any', 'are',
     'there', 'something', 'good', 'make', 'get', 'one', 'who', 'will', 'just', 'also', 'our', 'out',
+    // de (сайт німецькою з 2026-12-14: «zum», «von» чіплялися за Zumper, Vonage)
+    'der', 'die', 'das', 'den', 'dem', 'des', 'ein', 'eine', 'einen', 'einem', 'einer', 'eines', 'und', 'oder',
+    'aber', 'mit', 'für', 'von', 'vom', 'zum', 'zur', 'bei', 'auf', 'aus', 'nach', 'über', 'unter', 'ich', 'mir',
+    'mich', 'mein', 'meine', 'meinen', 'meiner', 'wir', 'uns', 'sie', 'ihr', 'ihre', 'ihnen', 'dich', 'dir', 'dein',
+    'deine', 'ist', 'sind', 'wird', 'werden', 'kann', 'können', 'könnte', 'möchte', 'will', 'wollen',
+    'soll', 'sollte', 'brauche', 'brauchen', 'benötige', 'benötigen', 'suche', 'suchen', 'finde', 'finden', 'hilft',
+    'helfen', 'hilf', 'bitte', 'gibt', 'gut', 'gute', 'guter', 'gutes', 'beste', 'besten', 'bestes', 'kostenlos',
+    'kostenlose', 'kostenloses', 'etwas', 'welches', 'welche', 'welcher', 'was', 'wie', 'wer', 'damit', 'dass',
+    'auch', 'noch', 'nur', 'sehr', 'alle', 'kein', 'keine', 'nicht', 'werkzeug', 'werkzeuge', 'programm',
+    'anwendung', 'dienst', 'erstellen', 'machen', 'nutzen', 'verwenden', 'künstliche', 'künstlicher', 'intelligenz',
+    'empfehlen', 'empfiehl', 'hallo', 'gibt', 'mithilfe', 'hilfe',
+    // fr
+    'les', 'des', 'une', 'pour', 'avec', 'dans', 'sur', 'par', 'qui', 'que', 'quoi', 'quel', 'quelle', 'quels',
+    'quelles', 'comment', 'est', 'sont', 'mon', 'mes', 'votre', 'vos', 'notre', 'nos', 'moi', 'nous', 'vous',
+    'besoin', 'cherche', 'chercher', 'trouver', 'aide', 'aider', 'outil', 'outils', 'logiciel',
+    'créer', 'faire', 'utiliser', 'meilleur', 'meilleure', 'meilleurs', 'gratuit', 'gratuite', 'pouvez', 'peux',
+    'veux', 'voudrais', 'aimerais', 'merci', 'bonjour', 'plus', 'très', 'aussi', 'tout', 'tous', 'toute', 'cette',
+    'ces', 'ses', 'leur', 'pas', 'intelligence', 'artificielle', 'recommander', 'recommandez', 'quelque',
+    // pl
+    'dla', 'jak', 'jaki', 'jaka', 'jakie', 'który', 'która', 'które', 'którego', 'aby', 'żeby', 'oraz', 'lub',
+    'ale', 'czy', 'się', 'mnie', 'mój', 'moja', 'moje', 'potrzebuję', 'potrzebuje', 'szukam', 'szukać', 'znaleźć',
+    'znajdź', 'pomóż', 'pomoc', 'pomocy', 'narzędzie', 'narzędzia', 'narzędzi', 'aplikacja', 'aplikację',
+    'aplikacji', 'usługa', 'stworzyć', 'tworzyć', 'zrobić', 'używać', 'najlepszy', 'najlepsze', 'najlepsza',
+    'darmowy', 'darmowe', 'proszę', 'jest', 'być', 'może', 'mogę', 'chcę', 'chciałbym', 'chciałabym', 'coś',
+    'sztuczna', 'sztucznej', 'inteligencja', 'inteligencji', 'polecić', 'polecasz', 'cześć', 'też', 'także',
+    'bardzo', 'wszystko', 'przez', 'przy', 'pod', 'nad', 'bez',
 ];
 
 /**
@@ -182,7 +208,7 @@ function eli_index(PDO $pdo, bool $refresh = false): array
     $file = __DIR__ . '/../storage/cache/eli-index.json';
     if (!$refresh && is_file($file) && (time() - (int) @filemtime($file)) < ELI_INDEX_TTL) {
         $data = json_decode((string) @file_get_contents($file), true);
-        if (is_array($data) && ($data['v'] ?? 0) === 4 && isset($data['products'], $data['subcats'])) {
+        if (is_array($data) && ($data['v'] ?? 0) === 5 && isset($data['products'], $data['subcats'])) {
             return $mem = $data;
         }
     }
@@ -197,11 +223,35 @@ function eli_index(PDO $pdo, bool $refresh = false): array
     } catch (Throwable $e) {
         $rows = $pdo->query(sprintf($sql, '0'))->fetchAll(); // міграцію 2026-10-23 ще не застосовано
     }
+    // Назви підкатегорій і категорій іншими мовами сайту (de, fr, pl…: ui_translations, ключ 'cat_' . md5(назва),
+    // див. localized_name()) — щоб «Präsentationen» знаходило підкатегорію «Презентації».
+    $otherLangs = eli_index_other_langs();
+    $trNames = [];
+    if ($otherLangs !== []) {
+        try {
+            $keys = [];
+            foreach ($rows as $r) {
+                $keys['cat_' . md5((string) $r['name'])] = true;
+                $keys['cat_' . md5((string) $r['cat_name'])] = true;
+            }
+            foreach (array_chunk(array_keys($keys), 500) as $chunk) {
+                $st = $pdo->prepare('SELECT key_name, translated_text FROM ui_translations WHERE lang IN (' . implode(',', array_fill(0, count($otherLangs), '?'))
+                    . ') AND key_name IN (' . implode(',', array_fill(0, count($chunk), '?')) . ')');
+                $st->execute(array_merge($otherLangs, $chunk));
+                foreach ($st->fetchAll(PDO::FETCH_NUM) as [$k, $txt]) {
+                    $trNames[(string) $k] = ($trNames[(string) $k] ?? '') . ' ' . (string) $txt;
+                }
+            }
+        } catch (Throwable $e) {
+            // без перекладів — лише uk/en
+        }
+    }
     foreach ($rows as $r) {
         $subcats[(int) $r['id']] = [
             'name' => (string) $r['name'], 'name_en' => (string) ($r['name_en'] ?? ''),
             'cat' => (int) $r['category_id'], 'cnt' => (int) $r['cnt'],
-            'k' => eli_haystack($r['name'] . ' ' . ($r['name_en'] ?? '') . ' ' . $r['cat_name'] . ' ' . ($r['cat_name_en'] ?? '')),
+            'k' => eli_haystack($r['name'] . ' ' . ($r['name_en'] ?? '') . ' ' . $r['cat_name'] . ' ' . ($r['cat_name_en'] ?? '')
+                . ($trNames['cat_' . md5((string) $r['name'])] ?? '') . ($trNames['cat_' . md5((string) $r['cat_name'])] ?? '')),
             'sens' => (int) $r['sens'] === 1,
             'trig' => [], 'focus' => [],
         ];
@@ -229,6 +279,20 @@ function eli_index(PDO $pdo, bool $refresh = false): array
         }
     } catch (Throwable $e) {
         // таблиці перекладів може не бути — шукаємо лише українською
+    }
+    // Перше речення короткого опису іншими мовами сайту — лише для пошуку (у промпт не йде).
+    $otherDesc = [];
+    if ($otherLangs !== []) {
+        try {
+            $st = $pdo->prepare("SELECT product_id, translated_text FROM product_translations WHERE field_name = 'short_description' AND lang IN ("
+                . implode(',', array_fill(0, count($otherLangs), '?')) . ')');
+            $st->execute($otherLangs);
+            foreach ($st->fetchAll(PDO::FETCH_NUM) as [$pid, $txt]) {
+                $otherDesc[(int) $pid] = ($otherDesc[(int) $pid] ?? '') . ' ' . eli_first_sentence((string) $txt);
+            }
+        } catch (Throwable $e) {
+            // без перекладів
+        }
     }
 
     $pop = [];
@@ -291,11 +355,11 @@ function eli_index(PDO $pdo, bool $refresh = false): array
             'pr' => $money[$pid][1] ?? '',
             'p' => $pop[$pid] ?? 0,
             'kn' => eli_haystack((string) $r['name']),
-            'kd' => eli_haystack($desc . ' ' . $descEn),
+            'kd' => eli_haystack($desc . ' ' . $descEn . ($otherDesc[$pid] ?? '')),
         ];
     }
 
-    $mem = ['v' => 4, 'products' => $products, 'subcats' => $subcats];
+    $mem = ['v' => 5, 'products' => $products, 'subcats' => $subcats];
     $dir = dirname($file);
     if (is_dir($dir) || @mkdir($dir, 0775, true)) {
         @file_put_contents($file . '.tmp', json_encode($mem, JSON_UNESCAPED_UNICODE), LOCK_EX);
@@ -303,6 +367,16 @@ function eli_index(PDO $pdo, bool $refresh = false): array
     }
 
     return $mem;
+}
+
+/** Увімкнені мови сайту, крім uk і en (для них індекс уже має назви й описи). @return list<string> */
+function eli_index_other_langs(): array
+{
+    if (!function_exists('active_lang_codes')) {
+        return [];
+    }
+
+    return array_values(array_diff(active_lang_codes(), [translation_source_lang(), 'en']));
 }
 
 /** Текст для пошуку за початком слова: нижній регістр, слова через пробіл, пробіл попереду. */

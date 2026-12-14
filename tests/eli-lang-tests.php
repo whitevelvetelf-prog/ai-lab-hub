@@ -49,6 +49,13 @@ $check('страховка: для uk нічого не змінює', eli_local
 $ctx = eli_product_context(['products' => [1 => ['n' => 'X', 's' => [7], 'm' => 'free', 'pr' => '', 'd' => 'опис', 'de' => 'desc']], 'subcats' => $index['subcats']], [1], 'de');
 $check('контекст для моделі: підкатегорія мовою відповіді', str_contains($ctx, '| ' . $label . ' |'));
 
+// Пошук кандидатів німецькою: службові слова не впливають, перекладені назви підкатегорій — у індексі.
+$kw = eli_keywords('Ich brauche ein Tool zum Erstellen von Präsentationen');
+$check('стоп-слова de: лишається лише «Präsentationen»', count($kw) === 1 && str_starts_with('präsentationen', $kw[0]));
+$check('стоп-слова: англійські значущі слова не відкидаються', in_array('application', eli_keywords('job application helper'), true));
+$check('стоп-слова fr/pl: «outil pour», «narzędzie dla» відкидаються', eli_keywords('outil pour') === [] && eli_keywords('narzędzie dla') === []);
+$check('індекс: мови для перекладених назв — без uk/en', !in_array('uk', eli_index_other_langs(), true) && !in_array('en', eli_index_other_langs(), true));
+
 echo "\nПереклад «Відеомонтаж» → de зараз: «{$label}»\n";
 echo "Разом: $n, помилок: $fail\n";
 exit($fail > 0 ? 1 : 0);
