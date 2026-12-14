@@ -517,6 +517,66 @@ function eli_ungated_products(array $index, array $open): array
 // Промпт
 // ---------------------------------------------------------------------------
 
+/** Назва мови для моделі: «German (de)», а не лише код (код «de» модель часто ігнорувала в назвах груп). */
+function eli_lang_label(string $lang): string
+{
+    return function_exists('tr_lang_name') ? tr_lang_name($lang) : $lang;
+}
+
+/**
+ * Назва підкатегорії мовою відповіді: uk — оригінал, en — name_en, інші мови — переклад назви з черги
+ * (localized_name(), поки його нема — англійська). Іншою мовою, ніж поточна мова інтерфейсу, — name_en.
+ *
+ * @param array{name:string, name_en:string} $sub
+ */
+function eli_sub_label(array $sub, string $lang): string
+{
+    if ($lang === translation_source_lang()) {
+        return (string) $sub['name'];
+    }
+    $en = (string) ($sub['name_en'] ?? '');
+    if ($lang !== 'en' && $lang === current_lang()) {
+        return localized_name(['name' => (string) $sub['name'], 'name_en' => $en]);
+    }
+
+    return $en !== '' ? $en : (string) $sub['name'];
+}
+
+/**
+ * Страховка для мов, крім uk/en: модель іноді бере назву групи дослівно з англійської назви підкатегорії
+ * («Video Editing» у німецькій відповіді). Така назва (точний збіг з name_en чи українською назвою)
+ * замінюється назвою підкатегорії мовою відповіді.
+ *
+ * @param list<array{step_title:string, product_ids:list<int>}> $steps
+ * @return list<array{step_title:string, product_ids:list<int>}>
+ */
+function eli_localize_step_titles(array $steps, array $index, string $lang): array
+{
+    if ($lang === translation_source_lang() || $lang === 'en' || $steps === []) {
+        return $steps;
+    }
+    $norm = static fn(string $t): string => mb_strtolower(trim($t));
+    $byName = [];
+    foreach ($index['subcats'] ?? [] as $sub) {
+        foreach ([(string) ($sub['name_en'] ?? ''), (string) ($sub['name'] ?? '')] as $nm) {
+            if ($nm !== '') {
+                $byName[$norm($nm)] ??= $sub;
+            }
+        }
+    }
+    foreach ($steps as $i => $st) {
+        $sub = $byName[$norm((string) $st['step_title'])] ?? null;
+        if ($sub !== null) {
+            $label = eli_sub_label($sub, $lang);
+            if ($label !== '' && $norm($label) !== $norm((string) $st['step_title'])) {
+                $steps[$i]['step_title'] = $label;
+            }
+        }
+    }
+
+    return $steps;
+}
+
 /** @param list<int> $ids */
 function eli_product_context(array $index, array $ids, string $lang): string
 {
@@ -527,8 +587,8 @@ function eli_product_context(array $index, array $ids, string $lang): string
             continue;
         }
         $sub = $p['s'] !== [] ? ($index['subcats'][$p['s'][0]] ?? null) : null;
-        // Мова відповіді ≠ uk — контекст англійською (Gemini/LLM сам відповідає мовою {$lang}).
-        $tax = $sub ? (($lang !== 'uk' && $sub['name_en'] !== '') ? $sub['name_en'] : $sub['name']) : '—';
+        // Підкатегорія — мовою відповіді (модель часто бере її дослівно як назву групи); опис для мов, крім uk, — англійською.
+        $tax = $sub ? eli_sub_label($sub, $lang) : '—';
         $desc = ($lang !== 'uk' && $p['de'] !== '') ? $p['de'] : $p['d'];
         $money = ($p['m'] !== '' ? $p['m'] : 'n/a') . ($p['pr'] !== '' ? ' ' . $p['pr'] : '');
         $lines[] = "[{$pid}] {$p['n']} | {$tax} | {$money} | {$desc}";
@@ -540,10 +600,13 @@ function eli_product_context(array $index, array $ids, string $lang): string
 function eli_system_prompt(string $productContext, string $lang, bool $simple = false): string
 {
     $format = '{"reply_text": "<text>", "steps": [{"step_title": "<short title>", "product_ids": [<ids>]}]}';
+    $langLabel = eli_lang_label($lang);
+    $example = t('eli_recommend');   // «Рекомендую» мовою відповіді — приклад назви групи цією ж мовою
     if ($simple) {
-        return "You recommend AI tools from the list below. Reply language: {$lang}. "
+        return "You recommend AI tools from the list below. Reply language: {$langLabel}. "
             . "Return ONLY a JSON object exactly like {$format}. Use 1-3 steps, 1-5 integer ids from the list per step. "
-            . "reply_text: one or two polite sentences in {$lang}. No markdown.\n\nPRODUCTS ([id] name | subcategory | pricing | description):\n{$productContext}";
+            . "reply_text: one or two polite sentences in {$langLabel}. Every step_title must also be in {$langLabel} (e.g. \"{$example}\"); "
+            . "translate subcategory names from the list if they are in another language. No markdown.\n\nPRODUCTS ([id] name | subcategory | pricing | description):\n{$productContext}";
     }
 
     return <<<PROMPT
@@ -554,12 +617,12 @@ function eli_system_prompt(string $productContext, string $lang, bool $simple = 
 
 ГОЛОВНА ЗАДАЧА: підібрати з наведеного списку продуктів ті, що підходять під задачу користувача, враховуючи вартість (разові дешеві задачі vs регулярне професійне використання). Якщо задача потребує кількох інструментів послідовно — кілька кроків. Список — це попередньо відібрані кандидати з каталогу; відповідай лише продуктами з нього, нічого не вигадуй.
 
-МОВА ВІДПОВІДІ: "{$lang}" (мова інтерфейсу сайту) — для reply_text і step_title. Назви продуктів не перекладай.
+МОВА ВІДПОВІДІ: {$langLabel} — мова інтерфейсу сайту. Нею пиши І reply_text, І КОЖЕН step_title (назву групи). Якщо назва підкатегорії чи опис у списку іншою мовою (напр. англійською) — перекладай на {$langLabel}, не копіюй дослівно. Назви продуктів не перекладай.
 
 ФОРМАТ. Поверни ВИКЛЮЧНО валідний JSON-об'єкт без markdown:
 {$format}
-- Один набір інструментів — один крок із коротким step_title (напр. "Рекомендую" / "Recommended").
-- Багатоетапна задача — кілька кроків ("Крок 1: …" / "Step 1: …").
+- Один набір інструментів — один крок із коротким step_title мовою відповіді (напр. "{$example}").
+- Багатоетапна задача — кілька кроків (step_title з номером кроку мовою відповіді).
 - Нічого не підходить або питання не про інструменти — steps: [] і ввічливе пояснення в reply_text.
 - У product_ids лише цілі id зі списку, до 6 на крок.
 
@@ -1261,7 +1324,7 @@ function eli_answer(PDO $pdo, string $message, string $lang, array $cfg, array &
         }
         $log['source'] = 'cache';
 
-        return $finish(['ok' => true, 'mode' => 'ai', 'reply_text' => (string) $hit['reply_text'], 'steps' => $hit['steps'],
+        return $finish(['ok' => true, 'mode' => 'ai', 'reply_text' => (string) $hit['reply_text'], 'steps' => eli_localize_step_titles($hit['steps'], $index, $lang),
                         'products' => eli_cards($pdo, array_keys($ids), $userId)], $log);
     }
 
@@ -1296,6 +1359,7 @@ function eli_answer(PDO $pdo, string $message, string $lang, array $cfg, array &
     }
 
     if ($answer !== null) {
+        $answer['steps'] = eli_localize_step_titles($answer['steps'], $index, $lang);
         if ($answer['reply_text'] === '') {
             $answer['reply_text'] = $answer['steps'] !== [] ? t('eli_default_reply') : t('eli_nothing_found');
         }
