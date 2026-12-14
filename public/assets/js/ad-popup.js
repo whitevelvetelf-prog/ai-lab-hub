@@ -242,7 +242,7 @@
         var params = new URLSearchParams({
             category: (cfg.cats || []).join(','),
             subcategory: (cfg.subs || []).join(','),
-            lang: cfg.lang || '',
+            ad_lang: cfg.lang || '',   // не lang: ?lang= на сайті — вибір мови інтерфейсу
             device: window.matchMedia && window.matchMedia('(max-width: 768px), (pointer: coarse)').matches ? 'mobile' : 'desktop',
             page: (location.pathname.split('/').pop() || 'index.php')
         });

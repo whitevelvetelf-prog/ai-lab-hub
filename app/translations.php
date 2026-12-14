@@ -26,9 +26,9 @@ declare(strict_types=1);
  * Використання у шаблонах:
  *   <?= t('nav_home') ?>
  *
- * Поточна мова береться з $_SESSION['lang']; типова — мова оригіналу
- * (config/languages.php: 'source'). Перемикання: посилання на ту саму
- * сторінку з ?lang=uk | ?lang=en (чи будь-яку іншу активну мову).
+ * Поточна мова — current_lang() (єдине джерело правди): ?lang= при відкритті сторінки → кукі alh_lang →
+ * сесія → профіль (users.ui_lang) → мова оригіналу. Перемикання: посилання на ту саму сторінку з ?lang=xx;
+ * фонові запити (fetch/XHR) ?lang= не змінюють.
  */
 
 require_once __DIR__ . '/translation-cache.php';
@@ -1393,16 +1393,48 @@ function director_position_capacity(?string $key): int
 const LANG_COOKIE = 'alh_lang';
 
 /**
- * Поточна мова інтерфейсу: сесія → кукі alh_lang → мова оригіналу.
- * Неактивні коди мови (config/languages.php) ігноруються.
+ * Поточна мова інтерфейсу — ЄДИНЕ джерело правди для сторінок, AJAX і API (ніяких власних перевірок $_GET['lang']):
+ *   1) ?lang= в адресі — обробляється нижче (lang_apply_url_param()) лише для відкриття сторінки й одразу
+ *      зберігається в кукі (path=/, рік), сесію й профіль;
+ *   2) кукі alh_lang — вибір людини на цьому пристрої, головніша за сесію (сесія лише її дзеркало);
+ *   3) сесія (кукі заблоковані / iPhone-застосунок загубив кукі — тоді кукі відновлюється з сесії);
+ *   4) профіль залогіненого (users.ui_lang) — щоб вибір тримався на інших пристроях;
+ *   5) заголовок X-Alh-Lang від fetch() сторінки (public/assets/js/lang-switch.js) — лише коли кукі нема;
+ *   6) за бажанням — мова браузера (browser_lang_detect), інакше мова оригіналу.
+ * Неактивні коди мови ігноруються.
  */
 function current_lang(): string
 {
     $active = active_lang_codes();
-    foreach ([$_SESSION['lang'] ?? null, $_COOKIE[LANG_COOKIE] ?? null] as $lang) {
-        if (is_string($lang) && in_array($lang, $active, true)) {
-            return $lang;
+    $ok = static fn($v): bool => is_string($v) && in_array($v, $active, true);
+
+    $cookie = $_COOKIE[LANG_COOKIE] ?? null;
+    if ($ok($cookie)) {
+        // Сесія — лише дзеркало кукі: стара мова в сесії більше ніколи не перебиває новий вибір.
+        if (session_status() === PHP_SESSION_ACTIVE && ($_SESSION['lang'] ?? null) !== $cookie) {
+            $_SESSION['lang'] = $cookie;
         }
+
+        return $cookie;
+    }
+    $sess = $_SESSION['lang'] ?? null;
+    if ($ok($sess)) {
+        lang_cookie_write($sess);   // кукі загубилась (iOS-застосунок, очищення) — відновлюємо
+
+        return $sess;
+    }
+    $profile = lang_profile_get();
+    if ($ok($profile)) {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            $_SESSION['lang'] = $profile;
+        }
+        lang_cookie_write($profile);
+
+        return $profile;
+    }
+    $hdr = $_SERVER['HTTP_X_ALH_LANG'] ?? null;
+    if ($ok($hdr)) {
+        return $hdr;
     }
     // Мову ще не обирали: за бажанням — мова браузера (Accept-Language), якщо вона ввімкнена.
     // Опція browser_lang_detect у config/translation-settings.php, типово вимкнена.
@@ -1414,6 +1446,138 @@ function current_lang(): string
     }
 
     return translation_source_lang();
+}
+
+/** Чи людина вже обирала мову на цьому пристрої (кукі alh_lang з увімкненою мовою). */
+function lang_chosen(): bool
+{
+    $c = $_COOKIE[LANG_COOKIE] ?? null;
+
+    return is_string($c) && in_array($c, active_lang_codes(), true);
+}
+
+/** Записує кукі alh_lang (path=/ на весь сайт, рік, не HttpOnly — її читає lang-switch.js). */
+function lang_cookie_write(string $lang): void
+{
+    $_COOKIE[LANG_COOKIE] = $lang;
+    if (PHP_SAPI === 'cli' || headers_sent()) {
+        return;
+    }
+    setcookie(LANG_COOKIE, $lang, [
+        'expires'  => time() + 365 * 86400,
+        'path'     => '/',
+        'secure'   => function_exists('app_request_is_https') ? app_request_is_https() : !empty($_SERVER['HTTPS']),
+        'httponly' => false,
+        'samesite' => 'Lax',
+    ]);
+}
+
+/** Мова з профілю залогіненого (users.ui_lang, міграція 2026-12-14) або null. Один запит на сторінку. */
+function lang_profile_get(): ?string
+{
+    static $cache = [];
+    $uid = isset($_SESSION['user_id']) ? (int) $_SESSION['user_id'] : 0;
+    if ($uid <= 0) {
+        return null;
+    }
+    if (!array_key_exists($uid, $cache)) {
+        $cache[$uid] = null;
+        try {
+            $st = translation_pdo()->prepare('SELECT ui_lang FROM users WHERE id = ?');
+            $st->execute([$uid]);
+            $v = $st->fetchColumn();
+            $cache[$uid] = is_string($v) && $v !== '' ? $v : null;
+        } catch (Throwable $e) {
+            // Колонки ще нема (міграція не виконана) — працюємо без профілю.
+        }
+    }
+
+    return $cache[$uid];
+}
+
+/** Зберігає мову в профіль залогіненого (тихо, якщо колонки ще нема). */
+function lang_profile_save(string $lang, ?int $uid = null): void
+{
+    $uid ??= isset($_SESSION['user_id']) ? (int) $_SESSION['user_id'] : 0;
+    if ($uid <= 0) {
+        return;
+    }
+    try {
+        translation_pdo()->prepare('UPDATE users SET ui_lang = ? WHERE id = ? AND (ui_lang IS NULL OR ui_lang <> ?)')
+            ->execute([$lang, $uid, $lang]);
+    } catch (Throwable $e) {
+        // Колонки ще нема — вибір усе одно живе в кукі й сесії.
+    }
+}
+
+/**
+ * Після входу: пристрій уже має вибір (кукі) — він головний і йде в профіль; нема — мова з профілю (з іншого пристрою).
+ * Викликає auth_login() (app/auth.php).
+ */
+function lang_after_login(int $uid): void
+{
+    if (lang_chosen()) {
+        $lang = (string) $_COOKIE[LANG_COOKIE];
+        $_SESSION['lang'] = $lang;
+        lang_profile_save($lang, $uid);
+
+        return;
+    }
+    $p = lang_profile_get();
+    if ($p !== null && in_array($p, active_lang_codes(), true)) {
+        $_SESSION['lang'] = $p;
+        lang_cookie_write($p);
+    }
+}
+
+/**
+ * Адреса без параметра lang (та hl): для «повернутися сюди» (next, back) — щоб перехід назад не скидав
+ * людину на мову, яка колись стояла в адресі. Шлях і решта параметрів — без змін.
+ */
+function lang_strip_param(string $uri): string
+{
+    $hash = '';
+    if (($p = strpos($uri, '#')) !== false) {
+        $hash = substr($uri, $p);
+        $uri = substr($uri, 0, $p);
+    }
+    $q = strpos($uri, '?');
+    if ($q === false) {
+        return $uri . $hash;
+    }
+    $path = substr($uri, 0, $q);
+    $parts = array_filter(explode('&', substr($uri, $q + 1)), static function (string $kv): bool {
+        $k = strtolower(urldecode(explode('=', $kv, 2)[0]));
+
+        return $kv !== '' && $k !== 'lang' && $k !== 'hl';
+    });
+
+    return $path . ($parts !== [] ? '?' . implode('&', $parts) : '') . $hash;
+}
+
+/**
+ * Чи це відкриття сторінки людиною (перехід за посиланням, адресний рядок, закладка), а не фоновий запит
+ * сторінки (fetch / XHR / картинка / скрипт). Лише відкриття сторінки з ?lang= змінює вибір мови: фоновий
+ * запит реклами з &lang=uk (до 2026-12-14) мовчки повертав людині українську на наступній сторінці.
+ */
+function lang_request_is_navigation(): bool
+{
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
+        return false;
+    }
+    if (($_SERVER['HTTP_X_ALH_LANG_ONLY'] ?? '') === '1') {
+        return true;   // перемикач мови, що змінює тексти на місці (місія Багвіля) — явний вибір людини
+    }
+    if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) || isset($_SERVER['HTTP_X_ALH_LANG'])) {
+        return false;
+    }
+    $mode = strtolower((string) ($_SERVER['HTTP_SEC_FETCH_MODE'] ?? ''));
+    if ($mode !== '') {
+        return $mode === 'navigate';
+    }
+    $dest = strtolower((string) ($_SERVER['HTTP_SEC_FETCH_DEST'] ?? ''));
+
+    return $dest === '' || in_array($dest, ['document', 'iframe', 'frame'], true);
 }
 
 /**
@@ -1471,8 +1635,8 @@ function lang_from_accept_language(string $header, array $active): ?string
 }
 
 /**
- * Зберігає обрану мову: у сесію (якщо вона відкрита) і в кукі alh_lang на рік — щоб вибір
- * лишався на всіх наступних сторінках і для незалогінених гостей. Неактивні коди тихо ігноруються.
+ * Зберігає обрану мову: кукі alh_lang на рік (path=/), сесія і профіль залогіненого — щоб вибір лишався на всіх
+ * наступних сторінках, після закриття браузера й на інших пристроях. Неактивні коди тихо ігноруються.
  * Кукі функціональна (вибір самого користувача), тому не залежить від згоди на необовʼязкові кукі.
  */
 function set_lang(string $lang): bool
@@ -1483,16 +1647,8 @@ function set_lang(string $lang): bool
     if (session_status() === PHP_SESSION_ACTIVE) {
         $_SESSION['lang'] = $lang;
     }
-    $_COOKIE[LANG_COOKIE] = $lang;
-    if (!headers_sent()) {
-        setcookie(LANG_COOKIE, $lang, [
-            'expires'  => time() + 365 * 86400,
-            'path'     => '/',
-            'secure'   => function_exists('app_request_is_https') ? app_request_is_https() : !empty($_SERVER['HTTPS']),
-            'httponly' => false,
-            'samesite' => 'Lax',
-        ]);
-    }
+    lang_cookie_write($lang);
+    lang_profile_save($lang);
 
     return true;
 }
@@ -1865,7 +2021,7 @@ function localized_short_descriptions(PDO $pdo, array $products): array
  * параметр лишається в адресі (її можна скопіювати й поділитися). Невідома або вимкнена мова тихо ігнорується —
  * сторінка відкривається мовою за замовчуванням (або раніше обраною), без помилки.
  */
-if (isset($_GET['lang']) && is_string($_GET['lang']) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+if (isset($_GET['lang']) && is_string($_GET['lang']) && lang_request_is_navigation()) {
     set_lang($_GET['lang']);
     // Сторінка, що змінює тексти на місці (місія Багвіля, public/assets/js/lang-switch.js), запитує ту саму адресу
     // з ?lang=xx лише щоб зберегти вибір: кукі й сесію вже записано — сторінку не рендеримо (і не рахуємо переглядом).
@@ -1874,4 +2030,8 @@ if (isset($_GET['lang']) && is_string($_GET['lang']) && ($_SERVER['REQUEST_METHO
         http_response_code(204);
         exit;
     }
+}
+// Сторінки залежать від мови в кукі: проміжні кеші (хостинг, браузер) не мають віддати її іншою мовою.
+if (PHP_SAPI !== 'cli' && !headers_sent()) {
+    header('Vary: Cookie', false);
 }

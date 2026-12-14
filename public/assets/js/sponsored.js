@@ -636,7 +636,7 @@
             placement: slot.dataset.placement || '',
             category: slot.dataset.category || '',
             subcategory: slot.dataset.subcategory || '',
-            lang: slot.dataset.lang || '',
+            ad_lang: slot.dataset.lang || '',   // не lang: ?lang= на сайті — вибір мови інтерфейсу
             device: deviceType(),
             page: location.pathname.split('/').pop() || 'index.php'
         });

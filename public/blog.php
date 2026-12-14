@@ -314,7 +314,7 @@ $topicLabels = static function (string $slug) use ($taxonomy): array {
             <div class="blog-list">
                 <?php foreach ($articles as $i => $article): ?>
                     <?php if ($i === $promoAfter) { echo $promoSlotHtml; } ?>
-                    <a class="blog-card" href="<?= htmlspecialchars(blog_article_url($article['slug'], $article['lang']), ENT_QUOTES) ?>">
+                    <a class="blog-card" href="<?= htmlspecialchars(blog_article_url($article['slug'], current_lang()), ENT_QUOTES) ?>">
                         <?php $labels = $topicLabels($article['slug']); ?>
                         <?php if ($labels !== []): ?>
                             <ul class="blog-card__tags">

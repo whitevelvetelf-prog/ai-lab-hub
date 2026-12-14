@@ -4,7 +4,8 @@
  * Кнопка «🌐 UA» (<summary>) відкриває список увімкнених мов. Кожна мова — посилання на ТУ САМУ адресу з ?lang=xx
  * (інші параметри зберігаються); сервер запам'ятовує вибір і показує сторінку цією мовою, без перенаправлень.
  * Сторінка може змінити тексти на місці без перезавантаження — window.alhLangInPlace(lang) → Promise<boolean>
- * (сторінка місії Багвіля): тоді вибір зберігається запитом тієї ж адреси з ?lang=xx, а ?lang= ставиться в адресу.
+ * (сторінка місії Багвіля): тоді вибір зберігається запитом тієї ж адреси з ?lang=xx (заголовок X-Alh-Lang-Only).
+ * Після завантаження ?lang= прибирається з адресного рядка: мова тримається через кукі alh_lang, не через адресу.
  *
  * Клавіатура: Enter/Пробіл/↓ на кнопці — відкрити (фокус на пошук або поточну мову); ↑/↓, Home/End — по мовах;
  * Enter — вибрати; Esc — закрити й повернути фокус на кнопку; Tab — звичайний порядок. Пошук — за рідною й
@@ -17,9 +18,56 @@
     }
     window.alhLangSwitchReady = true;
     var busy = false;
-    // Повернення кнопкою «Назад» зі збереженої копії сторінки (bfcache) — перемикач знову активний.
-    window.addEventListener('pageshow', function () {
+
+    // Обрана мова — кукі alh_lang (ставить сервер, app/translations.php; не HttpOnly).
+    function cookieLang() {
+        var m = document.cookie.match(/(?:^|;\s*)alh_lang=([a-zA-Z-]{2,10})/);
+        return m ? m[1] : '';
+    }
+
+    // ?lang= в адресі вже оброблено сервером (вибір у кукі, сесії й профілі) — прибираємо його з адресного рядка.
+    // Інакше «Назад», оновлення сторінки, закладка чи «увійти й повернутися» знову ставили б ту, стару мову.
+    // Для пошуковиків адреси з ?lang= лишаються (hreflang/canonical) — їм скрипт не потрібен.
+    try {
+        var here = new URL(window.location.href);
+        if (here.searchParams.has('lang')) {
+            here.searchParams.delete('lang');
+            history.replaceState(history.state, '', here.pathname + (here.searchParams.toString() ? '?' + here.searchParams.toString() : '') + here.hash);
+        }
+    } catch (err) { /* старий браузер — адреса без змін */ }
+
+    // Усі фонові запити сторінки до свого ж сайту несуть поточну мову (заголовок X-Alh-Lang): сервер відповідає нею,
+    // навіть якщо кукі заблоковані. Вибір мови цей заголовок не змінює (лише перемикач).
+    if (window.fetch && !window.fetch.alhLang) {
+        var origFetch = window.fetch;
+        var wrapped = function (input, init) {
+            try {
+                var lang = cookieLang() || document.documentElement.getAttribute('lang') || '';
+                var url = typeof input === 'string' ? input : (input instanceof URL ? input.href : null);
+                if (lang && url !== null && new URL(url, window.location.href).origin === window.location.origin) {
+                    init = init ? Object.assign({}, init) : {};
+                    var h = new Headers(init.headers || {});
+                    if (!h.has('X-Alh-Lang')) {
+                        h.set('X-Alh-Lang', lang);
+                    }
+                    init.headers = h;
+                }
+            } catch (err) { /* без заголовка — сервер візьме мову з кукі */ }
+            return origFetch.call(window, input, init);
+        };
+        wrapped.alhLang = true;
+        window.fetch = wrapped;
+    }
+
+    // Повернення кнопкою «Назад» зі збереженої копії сторінки (bfcache): перемикач знову активний, а якщо мову тим часом
+    // змінено на іншій сторінці — копію показано старою мовою, тож беремо сторінку заново.
+    window.addEventListener('pageshow', function (e) {
         busy = false;
+        var box = document.querySelector('[data-lang-switch]');
+        var want = cookieLang();
+        if (e.persisted && box && want && box.getAttribute('data-current') !== want) {
+            window.location.reload();
+        }
     });
 
     function visibleOpts(dd) {
@@ -256,11 +304,6 @@
                 }
                 mark(lang);
                 closeMenus(null, false);
-                try {
-                    var u = new URL(window.location.href);
-                    u.searchParams.set('lang', lang);
-                    history.replaceState(history.state, '', u.toString());
-                } catch (err) { /* старий браузер — адреса без змін */ }
                 busy = false;
             })
             .catch(function () {

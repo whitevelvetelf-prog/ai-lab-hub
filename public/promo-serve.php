@@ -8,7 +8,7 @@ declare(strict_types=1);
  * GET placement=category_page|subcategory_list|search_results|product_page|blog_list|blog_article|
  *              marketplace_home|marketplace_feed|marketplace_category|marketplace_search|marketplace_listing_page
  *     category=1,2  subcategory=5  (id сторінки, через кому; порожньо — без категорії)
- *     lang=uk|en  device=mobile|desktop  (необов'язкові; інакше — мова сесії / User-Agent)
+ *     ad_lang=uk|en  device=mobile|desktop  (необов'язкові; інакше — мова сесії / User-Agent)
  *     product=N | article=slug  (сторінка: перевірка no_promo і правил категорій реклами)
  *     mp=board,board:3  (розділи сторінки маркетплейсу — таргетинг за розділом)
  *     exclude=3,7  (креативи, уже показані на цій сторінці — одна реклама не повторюється)
@@ -19,6 +19,11 @@ declare(strict_types=1);
  * 200 + JSON {creative, creatives, labels} — до 5 креативів для ротації (creative — перший); 204 — реклами немає
  * (система вимкнена, сторінку виключено no_promo, немає придатних кампаній, бот). Викликає sponsored.js.
  */
+
+// Мова реклами — ad_lang. Старий параметр lang (кешований скрипт до 2026-12-14) забираємо ДО translations.php:
+// фоновий запит не має міняти мову, яку людина обрала для сайту.
+$adLangParam = $_GET['ad_lang'] ?? $_GET['lang'] ?? null;
+unset($_GET['lang'], $_REQUEST['lang']);
 
 require_once __DIR__ . '/../app/auth.php';
 require_once __DIR__ . '/../app/translations.php';
@@ -91,7 +96,7 @@ $set = promo_pick_set(
     $placement,
     $ids('category'),
     $ids('subcategory'),
-    promo_lang(is_string($_GET['lang'] ?? null) ? $_GET['lang'] : null),
+    promo_lang(is_string($adLangParam) ? $adLangParam : null),
     promo_device(is_string($_GET['device'] ?? null) ? $_GET['device'] : null),
     analytics_session_hash(),
     $page,

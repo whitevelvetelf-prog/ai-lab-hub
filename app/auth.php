@@ -114,6 +114,10 @@ function auth_login(array $user): void
     $_SESSION['user_id'] = (int) $user['id'];
     $_SESSION['role'] = (string) $user['role'];
     auth_promo_quiet_mark();
+    // Мова: вибір цього пристрою (кукі) йде в профіль; нема вибору — мова з профілю (обрана на іншому пристрої).
+    if (function_exists('lang_after_login')) {
+        lang_after_login((int) $user['id']);
+    }
 }
 
 /**
@@ -180,8 +184,13 @@ function auth_current_next(): ?string
     $uri = (string) ($_SERVER['REQUEST_URI'] ?? '');
     $path = (string) parse_url($uri, PHP_URL_PATH);
     $query = (string) parse_url($uri, PHP_URL_QUERY);
+    $next = basename($path) . ($query !== '' ? '?' . $query : '');
+    // Без ?lang= — інакше після входу людину повертало б на мову, яка колись стояла в адресі.
+    if (function_exists('lang_strip_param')) {
+        $next = lang_strip_param($next);
+    }
 
-    return auth_safe_next(basename($path) . ($query !== '' ? '?' . $query : ''));
+    return auth_safe_next($next);
 }
 
 /** Запам'ятовує next із GET (login.php, register.php, auth-google.php) — повернення після входу. */
