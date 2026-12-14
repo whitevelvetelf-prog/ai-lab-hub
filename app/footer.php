@@ -1548,6 +1548,94 @@ $hdrMq = '(max-width: 768px), (max-height: 800px)';
             padding: 0 8px;
         }
     }
+
+    /* ===== Телефони (≤ 768px): компактна шапка 48px замість 56px =====
+       Значки менші на ~20–25 % (логотип 34→27, глобус і значки 22→17, стрілка 20→16, «Поділитися» 20→16,
+       значок Елі 18→14), але зона натискання кожної кнопки — 40×40px. Кнопка Елі — завжди в рядку.
+       Низьких вікон ПК (> 768px) це не стосується — там лишається рядок 56px. */
+    @media (max-width: 768px) {
+        :root {
+            --hdr-h: calc(48px + env(safe-area-inset-top, 0px));
+        }
+
+        html {
+            scroll-padding-top: 60px;
+        }
+
+        .site-header {
+            height: calc(48px + env(safe-area-inset-top, 0px));
+            gap: 6px;
+            padding-left: max(8px, env(safe-area-inset-left, 0px));
+            padding-right: max(8px, env(safe-area-inset-right, 0px));
+        }
+
+        .site-header > .site-back,
+        .site-header > .share-btn,
+        .site-header .site-nav__toggle,
+        .site-header .site-search-toggle,
+        .site-header > .site-lang .site-lang__toggle,
+        .site-search__close {
+            width: 40px;
+            height: 40px;
+            border-radius: 9px;
+        }
+
+        .site-header > .site-back svg,
+        .site-header > .share-btn svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        .site-header .site-nav__toggle svg,
+        .site-header .site-search-toggle svg,
+        .site-header > .site-lang .site-lang__globe,
+        .site-search__close svg {
+            width: 17px;
+            height: 17px;
+        }
+
+        .site-header__brand {
+            min-width: 27px;
+        }
+
+        .site-header .site-header__logo {
+            width: 27px;
+            min-width: 27px;
+            height: 27px;
+        }
+
+        .site-header .site-nav__link--cta.site-header__cta {
+            height: 40px;
+            padding: 0 10px;
+        }
+
+        .site-header .site-nav__link--cta.site-header__cta > svg {
+            width: 14px;
+            height: 14px;
+        }
+
+        .site-header .site-nav__link--cta.site-header__cta::after {
+            margin-left: 5px;
+            font-size: 0.8rem;
+        }
+
+        .site-header .site-search__input {
+            height: 40px;
+        }
+
+        .site-header .site-nav,
+        .site-header .site-nav.is-open {
+            max-height: calc(100dvh - 48px - env(safe-area-inset-top, 0px));
+        }
+
+        .site-header > .site-lang .site-lang__panel {
+            max-height: calc(100dvh - 64px - env(safe-area-inset-top, 0px));
+        }
+
+        .site-header .site-search__results {
+            max-height: calc(100dvh - 72px - env(safe-area-inset-top, 0px));
+        }
+    }
     /* Соцмережі (app/social.php): круглі кнопки-значки. На телефоні — у тому ж рядку, що «Підтримати» і «▲»,
        висотою 40 px, як ці кнопки, тож висота підвалу не зростає. */
     .site-footer__social {

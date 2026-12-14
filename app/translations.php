@@ -63,6 +63,11 @@ $GLOBALS['TRANSLATIONS'] = [
     'lang_switch'   => 'Мова інтерфейсу',
     'lang_search'   => 'Пошук мови',
     'lang_none'     => 'Такої мови немає',
+    // Сторінка 404 (public/404.php)
+    'err404_title'   => 'Сторінку не знайдено',
+    'err404_text'    => 'Можливо, в адресі помилка або сторінку перенесли. Спробуйте почати з головної або з каталогу.',
+    'err404_home'    => 'На головну',
+    'err404_catalog' => 'До каталогу',
 
     // --- Кнопка «Додаток» (встановлення PWA, assets/js/pwa-install.js) ---
     'pwa_app_button' => 'Додаток',
@@ -1783,4 +1788,11 @@ function localized_short_descriptions(PDO $pdo, array $products): array
  */
 if (isset($_GET['lang']) && is_string($_GET['lang']) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
     set_lang($_GET['lang']);
+    // Сторінка, що змінює тексти на місці (місія Багвіля, public/assets/js/lang-switch.js), запитує ту саму адресу
+    // з ?lang=xx лише щоб зберегти вибір: кукі й сесію вже записано — сторінку не рендеримо (і не рахуємо переглядом).
+    if (($_SERVER['HTTP_X_ALH_LANG_ONLY'] ?? '') === '1') {
+        header('Cache-Control: no-store');
+        http_response_code(204);
+        exit;
+    }
 }

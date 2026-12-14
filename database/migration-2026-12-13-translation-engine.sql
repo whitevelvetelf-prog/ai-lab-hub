@@ -128,6 +128,10 @@ INSERT IGNORE INTO translation_glossary (term, lang, translation, note) VALUES
 INSERT IGNORE INTO ui_translations (key_name, lang, translated_text, source) VALUES
 ('lang_search', 'en', 'Search language', 'manual'),
 ('lang_none', 'en', 'No such language', 'manual'),
+('err404_title', 'en', 'Page not found', 'manual'),
+('err404_text', 'en', 'The address may contain a typo, or the page has moved. Try starting from the home page or the catalog.', 'manual'),
+('err404_home', 'en', 'Home', 'manual'),
+('err404_catalog', 'en', 'Go to catalog', 'manual'),
 ('account_crm_translations_link', 'en', 'Site translation: languages, queue, costs', 'manual');
 
 -- Мови: code, name_native, name_en, dir, switch_label, google_code, is_enabled, sort_order.

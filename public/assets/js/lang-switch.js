@@ -4,7 +4,7 @@
  * Кнопка «🌐 UA» (<summary>) відкриває список увімкнених мов. Кожна мова — посилання на ТУ САМУ адресу з ?lang=xx
  * (інші параметри зберігаються); сервер запам'ятовує вибір і показує сторінку цією мовою, без перенаправлень.
  * Сторінка може змінити тексти на місці без перезавантаження — window.alhLangInPlace(lang) → Promise<boolean>
- * (сторінка місії Багвіля): тоді вибір зберігається через POST /set-lang.php, а ?lang= ставиться в адресу.
+ * (сторінка місії Багвіля): тоді вибір зберігається запитом тієї ж адреси з ?lang=xx, а ?lang= ставиться в адресу.
  *
  * Клавіатура: Enter/Пробіл/↓ на кнопці — відкрити (фокус на пошук або поточну мову); ↑/↓, Home/End — по мовах;
  * Enter — вибрати; Esc — закрити й повернути фокус на кнопку; Tab — звичайний порядок. Пошук — за рідною й
@@ -241,13 +241,12 @@
         }
         e.preventDefault();
         busy = true;
-        var body = new URLSearchParams();
-        body.set('lang', lang);
-        fetch('/set-lang.php', { method: 'POST', credentials: 'same-origin', body: body, headers: { 'Accept': 'application/json' } })
-            .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)); })
-            .then(function (d) {
-                if (!d || d.ok !== true) {
-                    throw new Error('not saved');
+        // Мова зберігається так само, як при звичайному переході: запит ТІЄЇ Ж адреси з ?lang=xx
+        // (сервер ставить кукі й сесію й відповідає 204 без рендеру) — без окремого обробника.
+        fetch(a.href, { method: 'GET', credentials: 'same-origin', cache: 'no-store', redirect: 'error', headers: { 'X-Alh-Lang-Only': '1' } })
+            .then(function (r) {
+                if (!r.ok) {
+                    throw new Error('HTTP ' + r.status);
                 }
                 return Promise.resolve(hook(lang));
             })
