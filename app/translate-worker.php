@@ -183,8 +183,8 @@ function tr_queue_process(array $opts = []): array
     $GLOBALS['tr_priority_mode'] = false;
     if ($daily > 0) {
         $left = $daily - tr_chars_today();
-        if ($left <= 0 && (int) $cfg['priority_reserve_chars'] > 0) {
-            // Денний ліміт вичерпало масове наповнення — далі лише інтерфейс і гра, з окремого резерву.
+        if ($left < (int) $cfg['batch_chars'] && (int) $cfg['priority_reserve_chars'] > 0) {
+            // Денний ліміт вичерпало (майже: менше одного пакета) масове наповнення — далі лише інтерфейс і гра, з резерву.
             $GLOBALS['tr_priority_mode'] = true;
             $left = tr_daily_limit() - tr_chars_today();
         }
