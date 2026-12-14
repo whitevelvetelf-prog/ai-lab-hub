@@ -102,6 +102,11 @@ function bv_page_start(string $title, array $o = []): void
 /** Кінець сторінки: короткий підвал (лише внутрішні посилання) і скрипти гри. $parents — показати «Для батьків». */
 function bv_page_end(bool $parents = false): void
 {
+    if ($parents) {
+        // Сторінка «Для батьків» закрита (404), поки в її тексті є [ПІДТВЕРДИТИ] — тоді й посилання не показуємо.
+        require_once __DIR__ . '/bv-parents.php';
+        $parents = bv_parents_text() !== null;
+    }
     ?>
 <footer class="bv-foot">
     <p>Навчальна гра AI LAB HUB. Без реклами й без зовнішніх посилань.</p>

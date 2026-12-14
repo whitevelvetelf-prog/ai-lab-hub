@@ -41,6 +41,8 @@ return [
     'Без реклами' => 'No ads',
     'На головну AI LAB HUB' => 'AI LAB HUB home page',
     'Сторінку не знайдено' => 'Page not found',
+    'Сторінку не знайдено — Багвіль' => 'Page not found — Bugville',
+    'Можливо, вона ще готується.' => 'Perhaps it is still being prepared.',
     'Як грати' => 'How to play',
     'Грати' => 'Play',
     'Ще раз' => 'Play again',
