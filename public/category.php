@@ -505,9 +505,10 @@ $subcategoryIcons = [
 $pageTitle = $category !== false ? localized_name($category) : t('category_not_found');
 // Превʼю посилання (app/social.php). Неіснуюча категорія — без превʼю.
 if ($category !== false) {
-    social_og(['title' => $pageTitle . ' — AI LAB HUB', 'description' => current_lang() === 'en'
-        ? 'Apps and AI tools in the “' . $pageTitle . '” category on AI LAB HUB: descriptions, pricing and links.'
-        : 'Додатки й сервіси категорії «' . $pageTitle . '» на AI LAB HUB: описи, ціни й посилання.']);
+    social_og(['title' => $pageTitle . ' — AI LAB HUB', 'description' => tr_fmt([
+        'Додатки й сервіси категорії «{category}» на AI LAB HUB: описи, ціни й посилання.',
+        'Apps and AI tools in the “{category}” category on AI LAB HUB: descriptions, pricing and links.',
+    ], ['category' => $pageTitle])]);
 } else {
     social_og_off();
     // Неіснуюча категорія — справжній 404 (раніше 200 «Категорію не знайдено», soft 404); сторінка для людей та сама.

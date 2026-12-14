@@ -9,12 +9,12 @@ declare(strict_types=1);
 require_once __DIR__ . '/../app/auth.php';
 require_once __DIR__ . '/../app/translations.php';
 
-$en = current_lang() === 'en';
-$tx = static fn(string $uk, string $enText): string => htmlspecialchars($en ? $enText : $uk, ENT_QUOTES);
+// uk / en — з пари, інші мови — автопереклад українського тексту з черги (поки нема — англійський).
+$tx = static fn(string $uk, string $enText): string => htmlspecialchars(tr_pair([$uk, $enText]), ENT_QUOTES);
 
 ?>
 <!DOCTYPE html>
-<html lang="<?= $en ? 'en' : 'uk' ?>">
+<html lang="<?= htmlspecialchars(current_lang(), ENT_QUOTES) ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">

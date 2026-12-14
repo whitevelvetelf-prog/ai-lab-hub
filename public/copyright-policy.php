@@ -14,11 +14,12 @@ require_once __DIR__ . '/../app/asset.php';
 
 /** @var PDO $pdo */
 $pdo = require __DIR__ . '/../config/database.php';
+// uk / en — вбудовані тексти; інші мови — автопереклад українського з черги (tr_doc), поки нема — англійський.
 $lang = current_lang() === 'en' ? 'en' : 'uk';
 $s = ast_settings($pdo);
 $contact = 'admin.ailabhub.directory@gmail.com';
 
-$doc = [
+$docs = [
     'uk' => [
         'title' => 'Політика авторських прав',
         'draft' => 'ЧЕРНЕТКА. Текст потребує перевірки юристом, зокрема щодо відповідальності платформи за контент користувачів і процедури видалення в юрисдикції сайту та користувачів.',
@@ -91,11 +92,12 @@ $doc = [
             ]],
         ],
     ],
-][$lang];
+];
+$doc = tr_doc($docs['uk'], $docs['en']);
 $e = static fn(mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES);
 ?>
 <!DOCTYPE html>
-<html lang="<?= $e($lang) ?>">
+<html lang="<?= $e(current_lang()) ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">

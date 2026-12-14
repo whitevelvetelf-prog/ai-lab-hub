@@ -153,11 +153,11 @@ function promo_placement_picker_html(PDO $pdo, array $selected, string $lang, ar
                 . ' data-cpc-text="' . $e($cpc > 0 ? promo_tr('place_price_cpc', promo_money($cpc)) : '') . '">'
                 . '<span class="pc-place__head"><input type="checkbox" name="placements[]" value="' . $e($k) . '"'
                 . ($checked ? ' checked' : '') . ($selectable ? '' : ' disabled') . '>'
-                . ' <strong>' . $e($lang === 'en' ? $p['title_en'] : $p['title_uk']) . '</strong>'
+                . ' <strong>' . $e(tr_pair([(string) $p['title_uk'], (string) $p['title_en']])) . '</strong>'
                 . ($blockText !== '' ? ' <span class="pc-place__badge">' . $e($blockText) . '</span>' : '')
                 . ($pending ? ' <span class="pc-place__badge pc-place__badge--pending">' . $e(promo_tr('place_pending_badge')) . '</span>' : '') . '</span>'
                 . promo_placement_svg($k)
-                . '<span class="pc-place__desc">' . $e($lang === 'en' ? $p['description_en'] : $p['description_uk']) . '</span>'
+                . '<span class="pc-place__desc">' . $e(tr_pair([(string) $p['description_uk'], (string) $p['description_en']])) . '</span>'
                 . ($pending ? '<span class="pc-place__note">' . $e(promo_tr('place_mp_pending')) . '</span>' : '')
                 . ($house ? '' : '<span class="pc-place__price" data-pc-place-price>' . $e($block === null ? $priceText : '') . '</span>')
                 . '<span class="pc-place__capacity" data-pc-place-capacity></span>'

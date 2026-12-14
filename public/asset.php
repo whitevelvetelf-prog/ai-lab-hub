@@ -40,7 +40,7 @@ if ($live && !$isOwner) {
 $lic = ast_licenses($pdo)[(string) $row['license_code']] ?? null;
 $licText = (string) $row['license_code'] === 'custom'
     ? (string) $row['license_custom']
-    : (string) ($lic !== null ? ($lang === 'en' ? $lic['text_en'] : $lic['text_uk']) : '');
+    : (string) ($lic !== null ? tr_pair([(string) $lic['text_uk'], (string) $lic['text_en']]) : '');
 $downloadable = $live && ast_downloadable($pdo, $row);
 $hasContact = (string) ($row['contact_email'] ?? '') !== '' || (string) ($row['contact_telegram'] ?? '') !== '';
 $tags = array_values(array_filter(array_map('trim', explode(',', (string) $row['tags']))));
@@ -97,7 +97,7 @@ ast_open((string) $row['title'], $head);
 
             <section class="mp-block ast-license-box" id="license">
                 <h2 class="mp-block__title"><?= ast_license_badge($pdo, (string) $row['license_code']) ?></h2>
-                <?php if ($lic !== null): ?><p class="mp-text"><?= ast_e($lang === 'en' ? $lic['summary_en'] : $lic['summary_uk']) ?></p><?php endif; ?>
+                <?php if ($lic !== null): ?><p class="mp-text"><?= ast_e(tr_pair([(string) $lic['summary_uk'], (string) $lic['summary_en']])) ?></p><?php endif; ?>
                 <?php if ($licText !== ''): ?>
                     <details><summary><?= ast_e(ast_tr('license_full')) ?></summary><p class="mp-text mp-text--pre"><?= ast_e($licText) ?></p></details>
                 <?php endif; ?>

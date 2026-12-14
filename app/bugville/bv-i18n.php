@@ -379,6 +379,11 @@ function bv_tr_many(array $texts, ?string $lang = null, bool $api = true): array
                     tr_enqueue('bv_translations', ['text_hash' => $h], $lang, $t, 'html');
                 }
             }
+            // Поки перекладу нема — запасна мова (англійська: ручний словник + кеш), а не українська.
+            $fb = function_exists('tr_fallback_lang') ? tr_fallback_lang($lang) : null;
+            if ($fb !== null && $fb !== $lang) {
+                $out += bv_tr_many(array_values($want), $fb, false);
+            }
 
             return $out;
         }

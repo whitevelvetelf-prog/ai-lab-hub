@@ -36,7 +36,7 @@ function promo_advertiser_category_label(?string $key, string $lang = 'uk'): str
         return '—';
     }
 
-    return PROMO_ADVERTISER_CATEGORIES[$key][$lang === 'en' ? 1 : 0];
+    return $lang === 'uk' ? PROMO_ADVERTISER_CATEGORIES[$key][0] : (function_exists('tr_pair') ? tr_pair(PROMO_ADVERTISER_CATEGORIES[$key], $lang) : PROMO_ADVERTISER_CATEGORIES[$key][$lang === 'en' ? 1 : 0]);
 }
 
 /** @param list<int> $ids */

@@ -482,12 +482,29 @@ function tr_fill_sources(PDO $pdo, string $lang): iterable
         }
     }
 
-    // 5. Bugville: усі рядки гри, уже відомі з англійського перекладу
+    // 5. Bugville: усі рядки гри, уже відомі з англійського перекладу — кеш bv_translations і ручний словник
+    //    app/bugville/lang/en.php (звідти більшість назв, кнопок і підписів; у кеші їх нема).
     try {
         $bv = $existing('SELECT text_hash, NULL, source, translated_text FROM bv_translations WHERE lang = :l', [':l' => $lang]);
+        $seen = [];
         $st = $pdo->query("SELECT text_hash, source_text FROM bv_translations WHERE lang = 'en'");
         while ($r = $st->fetch(PDO::FETCH_NUM)) {
+            $seen[(string) $r[0]] = true;
             yield $item('Bugville', 'bv_translations', ['text_hash' => (string) $r[0]], (string) $r[1], $bv[(string) $r[0]] ?? null, 'html');
+        }
+        $manualFile = __DIR__ . '/bugville/lang/en.php';
+        if (is_file($manualFile) && $lang !== 'en') {
+            require_once __DIR__ . '/bugville/bv-i18n.php';
+            $own = bv_tr_manual($lang);   // мова з власним ручним словником — ці рядки вже є
+            foreach (array_keys(bv_tr_manual('en')) as $src) {
+                $src = trim((string) $src);
+                $h = sha1($src);
+                if ($src === '' || isset($seen[$h]) || isset($own[$src]) || mb_strlen($src) > 2000) {
+                    continue;
+                }
+                $seen[$h] = true;
+                yield $item('Bugville', 'bv_translations', ['text_hash' => $h], $src, $bv[$h] ?? null, 'html');
+            }
         }
     } catch (Throwable $e) {
         // гри нема

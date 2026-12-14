@@ -10,9 +10,17 @@ declare(strict_types=1);
 
 const BVP_LANGS = ['uk', 'en'];
 
+/**
+ * Мова «Апаратів»: uk або en (тексти апаратів генеруються лише цими двома мовами). Будь-яка інша мова сайту
+ * (de, fr, pl…) — англійська: так гравець не бачить української посеред перекладеного сайту.
+ */
 function bvp_lang(?string $lang): string
 {
-    return in_array($lang, BVP_LANGS, true) ? (string) $lang : 'uk';
+    if ($lang === null || $lang === '') {
+        return 'uk';
+    }
+
+    return in_array($lang, BVP_LANGS, true) ? $lang : 'en';
 }
 
 function bvp_t(string $lang, string $uk, string $en): string

@@ -606,11 +606,15 @@ function mpt_tiles(array $items, string $label): string
     return $html . '</div>';
 }
 
-/** «N оголошень» з відмінюванням (uk) / «N listings» (en). */
+/** «N оголошень» з відмінюванням (uk) / «N listings» (en) / інші мови — перекладені шаблони «{n} …» однини й множини. */
 function mpt_count_label(int $n): string
 {
-    if (current_lang() === 'en') {
+    $lang = current_lang();
+    if ($lang === 'en') {
         return $n === 1 ? '1 listing' : $n . ' listings';
+    }
+    if ($lang !== 'uk') {
+        return $n === 1 ? tr_fmt(['{n} оголошення', '{n} listing'], ['n' => $n]) : tr_fmt(['{n} оголошень', '{n} listings'], ['n' => $n]);
     }
     $m10 = $n % 10;
     $m100 = $n % 100;

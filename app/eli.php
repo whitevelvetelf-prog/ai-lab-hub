@@ -527,8 +527,9 @@ function eli_product_context(array $index, array $ids, string $lang): string
             continue;
         }
         $sub = $p['s'] !== [] ? ($index['subcats'][$p['s'][0]] ?? null) : null;
-        $tax = $sub ? (($lang === 'en' && $sub['name_en'] !== '') ? $sub['name_en'] : $sub['name']) : '—';
-        $desc = ($lang === 'en' && $p['de'] !== '') ? $p['de'] : $p['d'];
+        // Мова відповіді ≠ uk — контекст англійською (Gemini/LLM сам відповідає мовою {$lang}).
+        $tax = $sub ? (($lang !== 'uk' && $sub['name_en'] !== '') ? $sub['name_en'] : $sub['name']) : '—';
+        $desc = ($lang !== 'uk' && $p['de'] !== '') ? $p['de'] : $p['d'];
         $money = ($p['m'] !== '' ? $p['m'] : 'n/a') . ($p['pr'] !== '' ? ' ' . $p['pr'] : '');
         $lines[] = "[{$pid}] {$p['n']} | {$tax} | {$money} | {$desc}";
     }
@@ -1172,7 +1173,7 @@ function eli_db_fallback_basic(array $index, array $cand, string $lang): array
     $links = [];
     foreach (array_slice($subs, 0, 6, true) as $sid => $s) {
         $links[] = [
-            'title' => ($lang === 'en' && $s['name_en'] !== '') ? $s['name_en'] : $s['name'],
+            'title' => localized_name($s),
             'href' => 'catalog.php?subcategory=' . (int) $sid,
         ];
     }

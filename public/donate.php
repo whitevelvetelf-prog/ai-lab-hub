@@ -24,7 +24,7 @@ $pdo = require __DIR__ . '/../config/database.php';
 $cfg = donate_config($pdo);
 $lang = current_lang();
 $enabled = $cfg['donate_enabled'] === '1';
-$extraText = $lang === 'en' ? $cfg['donate_text_en'] : $cfg['donate_text_uk'];
+$extraText = trim((string) $cfg['donate_text_uk']) === '' ? '' : tr_pair([(string) $cfg['donate_text_uk'], (string) ($cfg['donate_text_en'] ?: $cfg['donate_text_uk'])]);
 
 $jarUrl = trim($cfg['donate_jar_url']);
 if (!donate_jar_url_ok($jarUrl)) {

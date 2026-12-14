@@ -320,17 +320,30 @@ bv_page_start('Місто', ['user' => $account, 'back' => '/', 'next' => 'bugvi
     <?= $barHtml ?>
 
     <?php /* «Апарати» (bugville-play.php): чотири режими. Тексти — обома мовами вручну (translate="no"). */
+    // Інші мови (de, fr…) — переклад українського з кешу Bugville (чого нема — у чергу), поки нема — англійський.
     $bvpL = bv_tr_lang() === 'en' ? 'en' : 'uk';
+    $bvpOther = !in_array(bv_tr_lang(), ['uk', 'en'], true);
     $bvpModes = [
         ['campaign', '🗺️', ['Кампанія', 'Campaign'], ['18 апаратів по черзі: автомати, каси, банкомат, ліфт, форма на сайті.', '18 machines in a row: vending, tills, ATM, lift, a website form.']],
         ['free', '🎲', ['Вільна гра', 'Free play'], ['Обирай апарат і шукай поломки скільки хочеш — щоразу нові.', 'Pick a machine and hunt for bugs as long as you like — new every time.']],
         ['marathon', '🏃', ['Марафон', 'Marathon'], ['Апарат за апаратом, серія множить очки, три помилки — фініш.', 'Machine after machine, streaks multiply points, three mistakes — finish.']],
         ['me', '📈', ['Мій прогрес', 'My progress'], ['Бали, звання, найкраща серія і пройдені рівні.', 'Points, rank, best streak and completed levels.']],
-    ]; ?>
-    <nav class="bvh-modes" aria-label="<?= $bvpL === 'en' ? 'Game modes' : 'Режими гри' ?>" translate="no" lang="<?= $bvpL ?>">
+    ];
+    $bvpNav = ['Режими гри', 'Game modes'];
+    $bvpPick = static fn(array $pair): string => $pair[$bvpL === 'en' ? 1 : 0];
+    if ($bvpOther) {
+        $bvpSrc = [$bvpNav[0]];
+        foreach ($bvpModes as [, , $t, $d]) {
+            $bvpSrc[] = $t[0];
+            $bvpSrc[] = $d[0];
+        }
+        $bvpMap = bv_tr_many($bvpSrc, bv_tr_lang(), false);
+        $bvpPick = static fn(array $pair): string => $bvpMap[$pair[0]] ?? $pair[1];
+    } ?>
+    <nav class="bvh-modes" aria-label="<?= bv_h($bvpPick($bvpNav)) ?>" translate="no"<?= $bvpOther ? '' : ' lang="' . $bvpL . '"' ?>>
         <?php foreach ($bvpModes as [$k, $ico, $t, $d]): ?>
             <a class="bvh-mode" href="bugville-play.php?mode=<?= $k ?>"><span class="bvh-mode__i" aria-hidden="true"><?= $ico ?></span>
-                <b><?= bv_h($t[$bvpL === 'en' ? 1 : 0]) ?></b><small><?= bv_h($d[$bvpL === 'en' ? 1 : 0]) ?></small></a>
+                <b><?= bv_h($bvpPick($t)) ?></b><small><?= bv_h($bvpPick($d)) ?></small></a>
         <?php endforeach; ?>
     </nav>
 

@@ -479,10 +479,10 @@ function eli_search_section_links(array $index, array $sections, string $lang): 
     foreach ($sections as $sec) {
         if ($sec['type'] === 'sub') {
             $s = $index['subs'][$sec['id']];
-            $out[] = ['title' => ($lang === 'en' && $s['name_en'] !== '') ? $s['name_en'] : $s['name'], 'href' => 'catalog.php?subcategory=' . $sec['id']];
+            $out[] = ['title' => localized_name($s), 'href' => 'catalog.php?subcategory=' . $sec['id']];
         } else {
             $c = $index['cats'][$sec['id']];
-            $out[] = ['title' => ($lang === 'en' && $c['name_en'] !== '') ? $c['name_en'] : $c['name'], 'href' => 'category.php?id=' . $sec['id']];
+            $out[] = ['title' => localized_name($c), 'href' => 'category.php?id=' . $sec['id']];
         }
     }
 

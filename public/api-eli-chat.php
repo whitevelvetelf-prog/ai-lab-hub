@@ -72,7 +72,7 @@ if (mb_strlen($message) > 2000) {
 
 $aiConfigPath = __DIR__ . '/../config/ai-assistant.php';
 $cfg = eli_settings(is_file($aiConfigPath) ? (array) (require $aiConfigPath) : []);
-$lang = current_lang() === 'en' ? 'en' : 'uk';
+$lang = current_lang();   // Еля відповідає мовою інтерфейсу (код мови йде в системний промпт)
 
 try {
     /** @var PDO $pdo */

@@ -187,7 +187,11 @@ function ast_licenses(PDO $pdo): array
 
 function ast_license_title(array $lic, string $lang): string
 {
-    return (string) ($lang === 'en' ? $lic['title_en'] : $lic['title_uk']);
+    if (!function_exists('tr_pair')) {
+        return (string) ($lang === 'en' ? $lic['title_en'] : $lic['title_uk']);
+    }
+
+    return tr_pair([(string) $lic['title_uk'], (string) $lic['title_en']], $lang === 'uk' ? current_lang() : $lang);
 }
 
 /** Чи можна завантажити оригінал: ліцензія дозволяє й автор дозволив (view_only / commercial_paid — ніколи). */
@@ -1400,8 +1404,8 @@ function ast_license_badge(PDO $pdo, string $code): string
         return '';
     }
 
-    return '<span class="ast-license" title="' . ast_e(ast_lang() === 'en' ? $lic['summary_en'] : $lic['summary_uk']) . '">'
-        . '<span aria-hidden="true">' . ast_e($lic['icon']) . '</span> ' . ast_e(ast_license_title($lic, ast_lang())) . '</span>';
+    return '<span class="ast-license" title="' . ast_e(tr_pair([(string) $lic['summary_uk'], (string) $lic['summary_en']])) . '">'
+        . '<span aria-hidden="true">' . ast_e($lic['icon']) . '</span> ' . ast_e(ast_license_title($lic, current_lang())) . '</span>';
 }
 
 /** Картка активу у списку (превʼю — підписана адреса, alt обов'язковий). */

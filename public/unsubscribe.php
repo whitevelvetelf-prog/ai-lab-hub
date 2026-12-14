@@ -21,8 +21,8 @@ $pdo = require __DIR__ . '/../config/database.php';
 header('X-Robots-Tag: noindex, nofollow');
 header('Referrer-Policy: no-referrer');
 $raw = is_string($_GET['t'] ?? null) ? (string) $_GET['t'] : (is_string($_POST['t'] ?? null) ? (string) $_POST['t'] : '');
-$en = current_lang() === 'en';
-$tx = static fn(string $uk, string $enText): string => htmlspecialchars($en ? $enText : $uk, ENT_QUOTES);
+// uk / en — з пари, інші мови — автопереклад українського тексту з черги (поки нема — англійський).
+$tx = static fn(string $uk, string $enText): string => htmlspecialchars(tr_pair([$uk, $enText]), ENT_QUOTES);
 $state = 'form';
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $state = omail_unsubscribe($pdo, $raw);
@@ -43,7 +43,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 $contact = 'partners.ailabhub.directory@gmail.com';
 ?>
 <!DOCTYPE html>
-<html lang="<?= $en ? 'en' : 'uk' ?>">
+<html lang="<?= htmlspecialchars(current_lang(), ENT_QUOTES) ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">

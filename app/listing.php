@@ -164,7 +164,7 @@ function lst_country_name(?string $code): string
         return '';
     }
 
-    return LST_COUNTRIES[$code][lst_lang() === 'en' ? 1 : 0];
+    return function_exists('tr_pair') ? tr_pair(LST_COUNTRIES[$code]) : LST_COUNTRIES[$code][lst_lang() === 'en' ? 1 : 0];
 }
 
 /** Теги «AI-спрямування» з назвами мовою інтерфейсу. @return list<array{id:int,slug:string,name:string}> */

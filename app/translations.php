@@ -1630,6 +1630,85 @@ function tr_pair(array $pair, ?string $lang = null): string
 }
 
 /**
+ * tr_pair() для шаблону з плейсхолдерами {name}: перекладається шаблон (рушій зберігає {name} без змін),
+ * значення підставляються після — назва категорії чи адреса не потрапляють у ключ перекладу.
+ *
+ * @param array{0: string, 1?: string} $pair
+ * @param array<string, string|int> $vars
+ */
+function tr_fmt(array $pair, array $vars = [], ?string $lang = null): string
+{
+    $map = [];
+    foreach ($vars as $k => $v) {
+        $map['{' . $k . '}'] = (string) $v;
+    }
+
+    return strtr(tr_pair($pair, $lang), $map);
+}
+
+/**
+ * Двомовний документ (масиви однакової будови: українською й англійською) поточною мовою:
+ * uk → $uk, en → $en, інша мова → кожен рядок через tr_pair() (переклад із черги, поки нема — англійський).
+ *
+ * @param array<mixed> $uk
+ * @param array<mixed> $en
+ * @return array<mixed>
+ */
+function tr_doc(array $uk, array $en, ?string $lang = null): array
+{
+    $lang ??= current_lang();
+    if ($lang === translation_source_lang()) {
+        return $uk;
+    }
+    if ($lang === 'en') {
+        return $en;
+    }
+    $walk = static function (mixed $u, mixed $e) use (&$walk, $lang): mixed {
+        if (is_array($u)) {
+            $o = [];
+            foreach ($u as $k => $v) {
+                $o[$k] = $walk($v, is_array($e) && array_key_exists($k, $e) ? $e[$k] : null);
+            }
+
+            return $o;
+        }
+
+        return is_string($u) && trim($u) !== '' ? tr_pair([$u, is_string($e) && $e !== '' ? $e : $u], $lang) : $u;
+    };
+
+    return $walk($uk, $en);
+}
+
+/** Open Graph: og:locale поточної мови (uk → uk_UA, de → de_DE, zh-CN → zh_CN). */
+function og_locale(?string $lang = null): string
+{
+    $lang ??= current_lang();
+    if (str_contains($lang, '-')) {
+        [$l, $r] = explode('-', $lang, 2);
+
+        return strtolower($l) . '_' . strtoupper($r);
+    }
+    $region = [
+        'uk' => 'UA', 'en' => 'US', 'cs' => 'CZ', 'da' => 'DK', 'el' => 'GR', 'et' => 'EE', 'sv' => 'SE', 'sl' => 'SI',
+        'sq' => 'AL', 'ca' => 'ES', 'eu' => 'ES', 'gl' => 'ES', 'be' => 'BY', 'ka' => 'GE', 'hy' => 'AM', 'kk' => 'KZ',
+        'uz' => 'UZ', 'ky' => 'KG', 'tg' => 'TJ', 'tk' => 'TM', 'ar' => 'AR', 'he' => 'IL', 'fa' => 'IR', 'ur' => 'PK',
+        'ps' => 'AF', 'ku' => 'TR', 'hi' => 'IN', 'bn' => 'IN', 'pa' => 'IN', 'gu' => 'IN', 'mr' => 'IN', 'ta' => 'IN',
+        'te' => 'IN', 'kn' => 'IN', 'ml' => 'IN', 'si' => 'LK', 'ne' => 'NP', 'ja' => 'JP', 'ko' => 'KR', 'vi' => 'VN',
+        'ms' => 'MY', 'fil' => 'PH', 'km' => 'KH', 'lo' => 'LA', 'my' => 'MM', 'sw' => 'KE', 'am' => 'ET', 'yo' => 'NG',
+        'ig' => 'NG', 'ha' => 'NG', 'zu' => 'ZA', 'xh' => 'ZA', 'af' => 'ZA', 'so' => 'SO', 'ga' => 'IE', 'cy' => 'GB',
+        'mt' => 'MT', 'lb' => 'LU', 'sr' => 'RS', 'bs' => 'BA', 'mk' => 'MK', 'no' => 'NO', 'eo' => 'EO',
+    ];
+    if ($lang === 'fil') {
+        return 'tl_PH';
+    }
+    if ($lang === 'no') {
+        return 'nb_NO';
+    }
+
+    return strtolower($lang) . '_' . ($region[$lang] ?? strtoupper($lang));
+}
+
+/**
  * Назва категорії/підкатегорії поточною мовою.
  *
  * Готовий переклад лежить прямо в рядку (колонка name_en, заповнена
