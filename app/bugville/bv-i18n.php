@@ -373,13 +373,17 @@ function bv_tr_many(array $texts, ?string $lang = null, bool $api = true, bool $
         if ($want === []) {
             return $out;
         }
-        if (!$api) {
-            // Сторінка не чекає на API: відсутні рядки — у чергу (cron/translate-queue.php → цей самий bv_tr_many з $api).
-            if (function_exists('tr_enqueue')) {
-                foreach ($want as $h => $t) {
+        // Відсутні рядки — у чергу (cron/translate-queue.php → цей самий bv_tr_many з $api, $refresh).
+        $enqueue = static function (array $left) use ($lang, $refresh): void {
+            if (!$refresh && function_exists('tr_enqueue')) {
+                foreach ($left as $h => $t) {
                     tr_enqueue('bv_translations', ['text_hash' => $h], $lang, $t, 'html');
                 }
             }
+        };
+        if (!$api) {
+            // Сторінка не чекає на API.
+            $enqueue($want);
             // Поки перекладу нема — запасна мова (англійська: ручний словник + кеш), а не українська.
             $fb = function_exists('tr_fallback_lang') ? tr_fallback_lang($lang) : null;
             if ($fb !== null && $fb !== $lang) {
@@ -391,6 +395,7 @@ function bv_tr_many(array $texts, ?string $lang = null, bool $api = true, bool $
         $chars = array_sum(array_map('mb_strlen', $want));
         if (!bv_tr_budget_take($pdo, $chars)) {
             error_log('[bugville] tr daily budget exhausted');
+            $enqueue($want);
 
             return $out;
         }
@@ -400,14 +405,19 @@ function bv_tr_many(array $texts, ?string $lang = null, bool $api = true, bool $
                                                       source_text = VALUES(source_text)");
         foreach (array_chunk($want, 100, true) as $chunk) {
             $GLOBALS['tr_context'] = 'bugville';   // звертання до гравця (tr_settings()['tone'])
+            // Гра — пріоритетні тексти (як у черзі, TR_PRIORITY_TABLES_SQL): їм доступний і резерв денного ліміту,
+            // який масове наповнення мов (продукти, тарифи) не витрачає.
+            $prevPriority = $GLOBALS['tr_priority_mode'] ?? false;
+            $GLOBALS['tr_priority_mode'] = true;
             try {
                 $res = tr_translate(array_map(static fn(string $t): string => bv_tr_is_html($t) ? bv_tr_prepare_html($t) : bv_tr_prepare($t),
                     array_values($chunk)), $lang, translation_source_lang(), 'html');
             } finally {
                 $GLOBALS['tr_context'] = null;
+                $GLOBALS['tr_priority_mode'] = $prevPriority;
             }
             if ($res === null) {
-                break;   // мережа / ключ — показуємо оригінал, наступний запит спробує ще раз
+                break;   // мережа / ключ / ліміт доби — показуємо оригінал; рядки — у чергу (нижче)
             }
             $i = 0;
             foreach ($chunk as $h => $src) {
@@ -420,6 +430,9 @@ function bv_tr_many(array $texts, ?string $lang = null, bool $api = true, bool $
                 $out[$src] = $tr;
             }
         }
+        // Неперекладене (мережа, ліміт доби, перевірка) — у чергу: інакше рядок, який гра малює в браузері,
+        // так і лишався б українським, бо сторінка його не бачить і в чергу не ставить.
+        $enqueue(array_filter($want, static fn(string $t): bool => !isset($out[$t])));
     } catch (Throwable $e) {
         error_log('[bugville] tr: ' . get_class($e) . ' ' . $e->getMessage());
     }
