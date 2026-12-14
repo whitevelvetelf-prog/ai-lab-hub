@@ -39,7 +39,7 @@ $cfg = [
 ];
 $L = $cfg['lang'];
 
-bv_page_start(bvp_t($L, 'Апарати', 'Machines'), ['user' => $account, 'back' => 'bugville.php', 'next' => 'bugville-play.php', 'body_class' => 'bvp-body',
+bv_page_start('Апарати', ['user' => $account, 'back' => 'bugville.php', 'next' => 'bugville-play.php', 'body_class' => 'bvp-body',
     'description' => 'Багвіль — шукай поломки в автоматах, касах, банкоматах і формах на сайті: кампанія, вільна гра й марафон.']);
 ?>
 <link rel="stylesheet" href="<?= bv_h(bv_asset('assets/css/bv-play.css')) ?>">
