@@ -781,14 +781,25 @@ function eli_extract_json(string $text): ?array
 
 /**
  * Розібрати відповідь моделі: reply_text + кроки лише з дозволеними id.
+ * Літери чужої для мови відповіді письменності (збій моделі: «Videob<перські літери>dschnitt», 2026-12-14):
+ * у назві кроку — назва замінюється стандартною «Рекомендую»; у reply_text — відповідь вважається нерозібраною
+ * (null): eli_call_llm() повторить запит простішою інструкцією, а зіпсоване не потрапить у кеш eli_cache.
  *
  * @param array<int,true> $valid
  * @return array{reply_text:string, steps:list<array{step_title:string, product_ids:list<int>}>}|null
  */
-function eli_parse_answer(string $text, array $valid): ?array
+function eli_parse_answer(string $text, array $valid, ?string $lang = null): ?array
 {
     $parsed = eli_extract_json($text);
     if ($parsed === null || !isset($parsed['reply_text']) && !isset($parsed['steps'])) {
+        return null;
+    }
+    $lang ??= current_lang();
+    $foreign = static fn(string $t): bool => function_exists('tr_foreign_script') && tr_foreign_script($t, $lang);
+    $reply = trim((string) ($parsed['reply_text'] ?? ''));
+    if ($foreign($reply)) {
+        error_log('[eli-chat] foreign script in reply_text (' . $lang . '), answer rejected');
+
         return null;
     }
     $steps = [];
@@ -807,10 +818,13 @@ function eli_parse_answer(string $text, array $valid): ?array
         if ($ids === []) {
             continue;
         }
+        if ($foreign($title)) {
+            $title = '';   // → t('eli_recommend')
+        }
         $steps[] = ['step_title' => $title !== '' ? $title : t('eli_recommend'), 'product_ids' => array_slice($ids, 0, 8)];
     }
 
-    return ['reply_text' => trim((string) ($parsed['reply_text'] ?? '')), 'steps' => $steps];
+    return ['reply_text' => $reply, 'steps' => $steps];
 }
 
 /**
@@ -921,6 +935,18 @@ function eli_cache_get(PDO $pdo, string $key, int $ttlHours): ?array
         $data = json_decode((string) $json, true);
         if (!is_array($data) || !isset($data['steps'])) {
             return null;
+        }
+        // Відповідь, збережена до перевірки письменності (eli_parse_answer), з літерами чужої для мови письменності —
+        // промах кешу: модель відповість наново, і новий (чистий) запис замінить цей.
+        if (function_exists('tr_foreign_script')) {
+            $lang = current_lang();
+            $texts = [(string) ($data['reply_text'] ?? '')];
+            foreach ((array) $data['steps'] as $st0) {
+                $texts[] = (string) ($st0['step_title'] ?? '');
+            }
+            if (tr_foreign_script(implode("\n", $texts), $lang)) {
+                return null;
+            }
         }
         $pdo->prepare('UPDATE eli_cache SET hits = hits + 1 WHERE key_hash = :k')->execute([':k' => $key]);
 

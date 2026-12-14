@@ -578,6 +578,16 @@ function tr_translate(array $texts, string $target, string $source, string $form
         }
         unset($okCount);
     }
+    // Переклад із літерами чужої письменності (збій моделі) не зберігаємо: цей текст піде в запасний Google нижче,
+    // а не вийде — лишиться в черзі на наступну спробу.
+    foreach ($result as $i => $tr) {
+        // Оригінал разом із незмінними назвами з підказки: «Confucian Academy (孔教學院)» — назва, а не збій моделі.
+        $orig = (string) $texts[$i] . ' ' . implode(' ', array_map('strval', array_filter((array) ($hints[$i] ?? []), 'is_scalar')));
+        if (is_string($tr) && tr_foreign_script($tr, $target, $orig)) {
+            error_log('[translate] foreign script in ' . $target . ' result, dropped: ' . mb_substr($tr, 0, 80));
+            $result[$i] = null;
+        }
+    }
 
     $missing = array_keys(array_filter($result, static fn($x): bool => $x === null));
     if ($missing !== []) {
@@ -596,6 +606,59 @@ function tr_translate(array $texts, string $target, string $source, string $form
     }
 
     return array_filter($result, static fn($x): bool => $x !== null) === [] ? null : $result;
+}
+
+/**
+ * Письменності, яких у тексті певної мови бути не може: модель (Gemini) зрідка вставляє посеред слова літери іншої
+ * письменності — «Videob<перські літери>dschnitt» у німецькій відповіді Елі (2026-12-14). Ключ — назва, значення —
+ * [регулярний клас символів, мови, яким ця письменність належить]. Кирилиця, латиниця й грецька не перевіряються:
+ * назви брендів і формули законно змішують їх із будь-якою мовою.
+ */
+const TR_SCRIPTS = [
+    'arabic'     => ['\x{0600}-\x{06FF}\x{0750}-\x{077F}\x{08A0}-\x{08FF}\x{FB50}-\x{FDFF}\x{FE70}-\x{FEFF}', ['ar', 'fa', 'ur', 'ps', 'sd', 'ug', 'ku', 'ckb']],
+    'hebrew'     => ['\x{0590}-\x{05FF}', ['he', 'iw', 'yi']],
+    'armenian'   => ['\x{0530}-\x{058F}', ['hy']],
+    'devanagari' => ['\x{0900}-\x{097F}', ['hi', 'mr', 'ne', 'sa', 'mai', 'bho', 'doi', 'gom']],
+    'bengali'    => ['\x{0980}-\x{09FF}', ['bn', 'as', 'mni']],
+    'gurmukhi'   => ['\x{0A00}-\x{0A7F}', ['pa']],
+    'gujarati'   => ['\x{0A80}-\x{0AFF}', ['gu']],
+    'oriya'      => ['\x{0B00}-\x{0B7F}', ['or']],
+    'tamil'      => ['\x{0B80}-\x{0BFF}', ['ta']],
+    'telugu'     => ['\x{0C00}-\x{0C7F}', ['te']],
+    'kannada'    => ['\x{0C80}-\x{0CFF}', ['kn']],
+    'malayalam'  => ['\x{0D00}-\x{0D7F}', ['ml']],
+    'sinhala'    => ['\x{0D80}-\x{0DFF}', ['si']],
+    'thai'       => ['\x{0E00}-\x{0E7F}', ['th']],
+    'lao'        => ['\x{0E80}-\x{0EFF}', ['lo']],
+    'tibetan'    => ['\x{0F00}-\x{0FFF}', ['bo', 'dz']],
+    'myanmar'    => ['\x{1000}-\x{109F}', ['my']],
+    'georgian'   => ['\x{10A0}-\x{10FF}\x{1C90}-\x{1CBF}', ['ka']],
+    'ethiopic'   => ['\x{1200}-\x{139F}', ['am', 'ti']],
+    'khmer'      => ['\x{1780}-\x{17FF}', ['km']],
+    'hangul'     => ['\x{1100}-\x{11FF}\x{3130}-\x{318F}\x{AC00}-\x{D7AF}', ['ko']],
+    'kana'       => ['\x{3040}-\x{30FF}\x{31F0}-\x{31FF}', ['ja']],
+    'cjk'        => ['\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}\x{F900}-\x{FAFF}', ['zh', 'ja', 'ko', 'yue']],
+];
+
+/**
+ * Чи є в тексті мовою $lang літери чужої для неї письменності (якої нема й в оригіналі $original — назву чи цитату
+ * іншою письменністю модель має право лишити як є). Для мов, письменності яких тут нема (uk, en, de…), будь-яка
+ * з перелічених — чужа.
+ */
+function tr_foreign_script(string $text, string $lang, string $original = ''): bool
+{
+    $base = strtolower((string) preg_replace('/[-_].*$/', '', $lang));
+    foreach (TR_SCRIPTS as [$class, $langs]) {
+        if (in_array($base, $langs, true)) {
+            continue;
+        }
+        $re = '/[' . $class . ']/u';
+        if (preg_match($re, $text) === 1 && preg_match($re, $original) !== 1) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /** Як google_translate_batch: увесь пакет або null (для CRM-перекладу картки, app/product-translation.php). */
