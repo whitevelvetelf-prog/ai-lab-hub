@@ -85,6 +85,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $ready) {
                 . ' (~' . number_format($est['input_tokens'] + $est['output_tokens'], 0, ',', ' ') . ' токенів), Google Translate $'
                 . number_format($est['usd_google'], 2) . '.' . ($parts !== [] ? ' ' . implode('; ', $parts) . '.' : '')];
         }
+    } elseif ($action === 'bv_redo' && $known && $lang !== $src) {
+        @set_time_limit(120);
+        $n = tr_requeue_bugville($lang);
+        $flash = ['ok' => true, 'msg' => 'Багвіль мовою ' . $lang . ': ' . $n . ' автоматичних перекладів поставлено на перепереклад (ручні не змінюються). '
+            . 'Поки черга не дійде, гравці бачать старий переклад.'];
     } elseif ($action === 'process') {
         @set_time_limit(150);
         $s = tr_queue_process(['max_chars' => min(40000, (int) $cfg['run_max_chars']), 'limit_rows' => 400]);
@@ -288,6 +293,8 @@ $enabledN = count(array_filter($langs, static fn(array $l): bool => $l['is_enabl
                     <?php if ($on): ?>
                     <form method="post" class="tr-inline"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="action" value="fill"><input type="hidden" name="lang" value="<?= $e($code) ?>">
                         <button class="tr-btn tr-btn--ghost" type="submit" data-confirm="Поставити в чергу весь сайт мовою <?= $e($code) ?>? Перекладатиметься поступово, в межах лімітів.">Поставити все в чергу</button></form>
+                    <form method="post" class="tr-inline"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="action" value="bv_redo"><input type="hidden" name="lang" value="<?= $e($code) ?>">
+                        <button class="tr-btn tr-btn--ghost" type="submit" data-confirm="Перекласти Багвіль мовою <?= $e($code) ?> заново за поточними правилами (звертання, глосарій)? Ручні переклади не зміняться.">Перекласти Багвіль заново</button></form>
                     <?php endif; ?>
                     <?php endif; ?>
                 </td>

@@ -329,7 +329,7 @@ function bv_tr_finish_html(string $tr, string $src): ?string
  * @param list<string> $texts
  * @return array<string, string>
  */
-function bv_tr_many(array $texts, ?string $lang = null, bool $api = true): array
+function bv_tr_many(array $texts, ?string $lang = null, bool $api = true, bool $refresh = false): array
 {
     $lang = $lang ?? bv_tr_lang();
     if (!bv_tr_active($lang)) {
@@ -358,7 +358,8 @@ function bv_tr_many(array $texts, ?string $lang = null, bool $api = true): array
     }
     try {
         $pdo = translation_pdo();
-        foreach (array_chunk(array_keys($want), 400) as $chunk) {
+        // $refresh (черга, «Перекласти Багвіль заново»): кеш не читаємо — автопереклад робиться наново (ручні — ні).
+        foreach ($refresh ? [] : array_chunk(array_keys($want), 400) as $chunk) {
             $in = implode(',', array_fill(0, count($chunk), '?'));
             $st = $pdo->prepare("SELECT text_hash, translated_text FROM bv_translations WHERE lang = ? AND text_hash IN ($in)");
             $st->execute(array_merge([$lang], $chunk));
@@ -398,8 +399,13 @@ function bv_tr_many(array $texts, ?string $lang = null, bool $api = true): array
                               ON DUPLICATE KEY UPDATE translated_text = IF(source = 'manual', translated_text, VALUES(translated_text)),
                                                       source_text = VALUES(source_text)");
         foreach (array_chunk($want, 100, true) as $chunk) {
-            $res = tr_translate(array_map(static fn(string $t): string => bv_tr_is_html($t) ? bv_tr_prepare_html($t) : bv_tr_prepare($t),
-                array_values($chunk)), $lang, translation_source_lang(), 'html');
+            $GLOBALS['tr_context'] = 'bugville';   // звертання до гравця (tr_settings()['tone'])
+            try {
+                $res = tr_translate(array_map(static fn(string $t): string => bv_tr_is_html($t) ? bv_tr_prepare_html($t) : bv_tr_prepare($t),
+                    array_values($chunk)), $lang, translation_source_lang(), 'html');
+            } finally {
+                $GLOBALS['tr_context'] = null;
+            }
             if ($res === null) {
                 break;   // мережа / ключ — показуємо оригінал, наступний запит спробує ще раз
             }

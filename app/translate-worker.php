@@ -252,7 +252,8 @@ function tr_queue_process(array $opts = []): array
                         continue;
                     }
                     $stats['batches']++;
-                    $map = bv_tr_many(array_map(static fn(array $r): string => (string) $r['source_text'], $chunk), (string) $lang, true);
+                    // У черзі лише відсутні або поставлені на перепереклад рядки — тож кеш не читаємо (refresh).
+                    $map = bv_tr_many(array_map(static fn(array $r): string => (string) $r['source_text'], $chunk), (string) $lang, true, true);
                     foreach ($chunk as $r) {
                         if (isset($map[trim((string) $r['source_text'])])) {
                             $markDone->execute([':id' => (int) $r['id'], ':h' => (string) $r['source_hash']]);
@@ -623,4 +624,36 @@ function tr_estimate_cost(int $chars, int $batches): array
         'usd_gemini' => round($in / 1e6 * (float) $cfg['gemini']['price_input_per_m'] + $outT / 1e6 * (float) $cfg['gemini']['price_output_per_m'], 2),
         'usd_google' => round($chars / 1e6 * (float) $cfg['google']['price_per_m_chars'], 2),
     ];
+}
+
+/**
+ * «Перекласти Багвіль заново» (crm-translations.php): усі автоматичні переклади гри мовою $lang — знову в чергу
+ * (ручні source='manual' не чіпаються). Потрібно після зміни правил перекладу гри (звертання, глосарій).
+ * Повертає кількість поставлених рядків.
+ */
+function tr_requeue_bugville(string $lang): int
+{
+    $pdo = tr_pdo();
+    $ins = $pdo->prepare(
+        "INSERT INTO translation_queue (tbl, item_key, keys_json, lang, source_lang, source_text, source_hash, format, hint, created_at)
+         VALUES ('bv_translations', :k, :kj, :l, :sl, :s, :h, 'html', NULL, :c)
+         ON DUPLICATE KEY UPDATE status = 'pending', attempts = 0, last_error = NULL,
+            source_text = VALUES(source_text), source_hash = VALUES(source_hash)"
+    );
+    $st = $pdo->prepare("SELECT text_hash, source_text FROM bv_translations WHERE lang = :l AND source = 'auto'");
+    $st->execute([':l' => $lang]);
+    $n = 0;
+    $now = gmdate('Y-m-d H:i:s');
+    while ($r = $st->fetch(PDO::FETCH_NUM)) {
+        $h = (string) $r[0];
+        $src = (string) $r[1];
+        if (trim($src) === '') {
+            continue;
+        }
+        $ins->execute([':k' => $h, ':kj' => json_encode(['text_hash' => $h]), ':l' => $lang, ':sl' => translation_source_lang(),
+            ':s' => $src, ':h' => tr_hash($src), ':c' => $now]);
+        $n++;
+    }
+
+    return $n;
 }

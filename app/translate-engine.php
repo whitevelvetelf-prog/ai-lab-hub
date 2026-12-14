@@ -31,6 +31,12 @@ function tr_settings(): array
             'gemini' => [], 'google' => [], 'batch_items' => 40, 'batch_chars' => 12000, 'segment_chars' => 4000,
             'run_max_chars' => 300000, 'daily_max_chars' => 2000000, 'priority_reserve_chars' => 300000, 'max_attempts' => 5, 'enqueue_per_request' => 300,
             'fallback_lang' => 'en', 'switch_search_after' => 8, 'browser_lang_detect' => false,
+            // Звертання за контекстом ($GLOBALS['tr_context']) і мовою: гра Bugville — до гравця на «ти».
+            'tone' => [
+                'bugville' => [
+                    'de' => 'Always address the player informally with "du" (du, dich, dir, dein; imperatives in the du-form such as "Finde", "Wähle", "Registriere dich"). Never use the formal "Sie", "Ihnen", "Ihr" or "Ihre" when speaking to the player.',
+                ],
+            ],
         ];
         $s['gemini'] += ['enabled' => true, 'model' => 'gemini-3.1-flash-lite', 'model_by_lang' => [],
             'endpoint' => 'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent',
@@ -203,6 +209,8 @@ function tr_system_prompt(string $target, string $source, string $format): strin
         $lines[] = $tr === null ? "- \"{$term}\" — keep exactly as is" : "- \"{$term}\" (in any grammatical case) → \"{$tr}\"";
     }
     $assistant = $target === 'uk' ? 'Еля (full name Елеонора)' : 'Elya (full name Eleonora)';
+    $ctx = (string) ($GLOBALS['tr_context'] ?? '');
+    $tone = $ctx !== '' ? (tr_settings()['tone'][$ctx][$target] ?? null) : null;
     $game = $target === 'uk' ? 'Багвіль' : 'Bugville';
 
     return "You are a professional website localizer for AI LAB HUB, a catalog of AI tools with a blog, a marketplace and an educational game.\n"
@@ -211,6 +219,7 @@ function tr_system_prompt(string $target, string $source, string $format): strin
         . "Never translate or change: product, company and brand names; \"AI LAB HUB\"; URLs; e-mail addresses; code; placeholders such as {name}, {{x}}, %s, %d, %1\$s, :name, [[sticker:…]]; HTML tags and their attributes.\n"
         . "Keep all HTML markup, entities, line breaks and leading/trailing whitespace exactly as in the input; translate only human-readable text. Text inside elements with translate=\"no\" must stay unchanged.\n"
         . "The game is called \"{$game}\". The site's assistant is called \"{$assistant}\" — never \"Eli\".\n"
+        . ($tone !== null ? "These texts are from the educational game {$game}. {$tone}\n" : '')
         . "The Ukrainian source writes «АІ» for artificial intelligence; use the natural abbreviation of the target language.\n"
         . ($lines !== [] ? "Glossary:\n" . implode("\n", $lines) . "\n" : '')
         . "Each input item may include \"keep\": a list of names to leave untranslated in that item.\n"
