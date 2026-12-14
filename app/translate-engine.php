@@ -29,7 +29,7 @@ function tr_settings(): array
         $s = is_file($f) ? (array) require $f : [];
         $s += [
             'gemini' => [], 'google' => [], 'batch_items' => 40, 'batch_chars' => 12000, 'segment_chars' => 4000,
-            'run_max_chars' => 300000, 'daily_max_chars' => 2000000, 'max_attempts' => 5, 'enqueue_per_request' => 300,
+            'run_max_chars' => 300000, 'daily_max_chars' => 2000000, 'priority_reserve_chars' => 300000, 'max_attempts' => 5, 'enqueue_per_request' => 300,
             'fallback_lang' => 'en', 'switch_search_after' => 8, 'browser_lang_detect' => false,
         ];
         $s['gemini'] += ['enabled' => true, 'model' => 'gemini-3.1-flash-lite', 'model_by_lang' => [],
@@ -525,6 +525,21 @@ function tr_chars_today(): int
  * @param list<list<string>> $hints назви, які не перекладаються, для кожного тексту (необов'язково)
  * @return list<string|null>|null
  */
+/**
+ * Денний ліміт символів для поточного запуску: daily_max_chars, а в пріоритетному режимі черги (лише тексти інтерфейсу
+ * й гри, tr_queue_process) — ще й priority_reserve_chars зверху, щоб масове наповнення мови не блокувало інтерфейс.
+ */
+function tr_daily_limit(): int
+{
+    $cfg = tr_settings();
+    $daily = (int) $cfg['daily_max_chars'];
+    if ($daily > 0 && !empty($GLOBALS['tr_priority_mode'])) {
+        $daily += max(0, (int) $cfg['priority_reserve_chars']);
+    }
+
+    return $daily;
+}
+
 function tr_translate(array $texts, string $target, string $source, string $format = 'text', array $hints = []): ?array
 {
     $texts = array_values($texts);
@@ -535,7 +550,7 @@ function tr_translate(array $texts, string $target, string $source, string $form
     $GLOBALS['translation_api_calls'] = (int) ($GLOBALS['translation_api_calls'] ?? 0) + 1;
     $format = $format === 'html' ? 'html' : 'text';
     $chars = array_sum(array_map('mb_strlen', $texts));
-    $daily = (int) tr_settings()['daily_max_chars'];
+    $daily = tr_daily_limit();
     if ($daily > 0 && tr_chars_today() + $chars > $daily) {
         tr_log_usage('limit', null, $target, count($texts), 0, 0, 0, false, 'daily limit ' . $daily . ' chars reached');
 

@@ -18,6 +18,9 @@ declare(strict_types=1);
 require_once __DIR__ . '/translations.php';
 require_once __DIR__ . '/translate-engine.php';
 
+/** Таблиці черги з пріоритетом: написи інтерфейсу (ui_translations, у т. ч. назви категорій) і гра Bugville. */
+const TR_PRIORITY_TABLES_SQL = "'ui_translations', 'bv_translations'";
+
 /* --------------------------------------------------------------------------------------------------------------
  * Розбиття довгих текстів
  * ------------------------------------------------------------------------------------------------------------ */
@@ -177,10 +180,18 @@ function tr_queue_process(array $opts = []): array
 
     $budget = (int) ($opts['max_chars'] ?? $cfg['run_max_chars']);
     $daily = (int) $cfg['daily_max_chars'];
+    $GLOBALS['tr_priority_mode'] = false;
     if ($daily > 0) {
-        $budget = min($budget, max(0, $daily - tr_chars_today()));
+        $left = $daily - tr_chars_today();
+        if ($left <= 0 && (int) $cfg['priority_reserve_chars'] > 0) {
+            // Денний ліміт вичерпало масове наповнення — далі лише інтерфейс і гра, з окремого резерву.
+            $GLOBALS['tr_priority_mode'] = true;
+            $left = tr_daily_limit() - tr_chars_today();
+        }
+        $budget = min($budget, max(0, $left));
     }
     if ($budget <= 0 && !$dry) {
+        $GLOBALS['tr_priority_mode'] = false;
         $stats['stopped'] = 'daily limit reached';
 
         return $stats;
@@ -193,13 +204,19 @@ function tr_queue_process(array $opts = []): array
 
     try {
         $where = "status = 'pending' AND attempts < :max";
+        if (!empty($GLOBALS['tr_priority_mode'])) {
+            $where .= ' AND tbl IN (' . TR_PRIORITY_TABLES_SQL . ')';
+        }
         $params = [':max' => (int) $cfg['max_attempts']];
         if (!empty($opts['lang'])) {
             $where .= ' AND lang = :lang';
             $params[':lang'] = (string) $opts['lang'];
         }
         $enabled = array_keys(tr_enabled_languages());
-        $st = $pdo->prepare("SELECT * FROM translation_queue WHERE {$where} ORDER BY id LIMIT " . max(1, (int) ($opts['limit_rows'] ?? 2000)));
+        // Спершу те, що відвідувач бачить на кожній сторінці (написи інтерфейсу, гра), потім масове наповнення.
+        $st = $pdo->prepare("SELECT * FROM translation_queue WHERE {$where}
+                             ORDER BY CASE WHEN tbl IN (" . TR_PRIORITY_TABLES_SQL . ") THEN 0 ELSE 1 END, id
+                             LIMIT " . max(1, (int) ($opts['limit_rows'] ?? 2000)));
         $st->execute($params);
         $rows = array_values(array_filter($st->fetchAll(PDO::FETCH_ASSOC), static fn(array $r): bool => in_array($r['lang'], $enabled, true)));
         $stats['rows'] = count($rows);
@@ -347,6 +364,7 @@ function tr_queue_process(array $opts = []): array
             }
         }
     } finally {
+        $GLOBALS['tr_priority_mode'] = false;
         if (!$dry) {
             $pdo->query("SELECT RELEASE_LOCK('alh_translate_queue')");
         }
