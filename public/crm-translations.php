@@ -6,7 +6,7 @@ declare(strict_types=1);
  * AI LAB HUB — CRM: переклад сайту (лише admin, роль перевіряється за БД).
  *
  *   1. Стан: ключ Gemini, модель, черга, символи й вартість за сьогодні / місяць, ліміти.
- *   2. Мови (таблиця languages): увімкнути / вимкнути без зміни коду, заповненість у %, черга, dry-run
+ *   2. Мови (таблиця languages): увімкнути / вимкнути без зміни коду, порядок у перемикачі (sort_order), заповненість у %, черга, dry-run
  *      («скільки символів піде на мову X») і «поставити все в чергу» (наповнення нової мови).
  *   3. «Розібрати чергу зараз» — невеликою порцією (на хостингу, якщо cron ще не налаштовано).
  *   4. Глосарій (translation_glossary): терміни, що не перекладаються або мають фіксований переклад. Без видалення —
@@ -59,6 +59,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $ready) {
         $pdo->prepare('UPDATE languages SET is_enabled = :on WHERE code = :c')->execute([':on' => $on, ':c' => $lang]);
         $flash = ['ok' => true, 'msg' => ($on ? 'Увімкнено' : 'Вимкнено') . ' мову ' . $lang . '.'
             . ($on ? ' Поки перекладу нема, відвідувачі бачать англійську версію; щоб наповнити мову одразу — «Поставити все в чергу».' : '')];
+    } elseif ($action === 'sort' && $known) {
+        $ord = (int) ($_POST['sort_order'] ?? 0);
+        if ($ord < 0 || $ord > 9999) {
+            $flash = ['ok' => false, 'msg' => 'Порядок — ціле число від 0 до 9999.'];
+        } else {
+            $pdo->prepare('UPDATE languages SET sort_order = :o WHERE code = :c')->execute([':o' => $ord, ':c' => $lang]);
+            $flash = ['ok' => true, 'msg' => 'Порядок мови ' . $lang . ': ' . $ord . '. Менше число — вище в перемикачі.'];
+        }
     } elseif (($action === 'dry' || $action === 'fill') && $known && $lang !== $src) {
         @set_time_limit(120);
         $res = tr_fill_language($lang, $action === 'dry');
@@ -201,6 +209,8 @@ $enabledN = count(array_filter($langs, static fn(array $l): bool => $l['is_enabl
         .tr-btn { padding: 6px 14px; border-radius: 999px; border: 0; background: var(--accent); color: #ffffff; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
         .tr-btn--ghost { background: transparent; border: 1px solid rgba(255, 255, 255, .35); }
         .tr-inline { display: inline; margin: 0; }
+        .tr-sort { display: inline-flex; gap: 4px; align-items: center; }
+        .tr-sort input { width: 64px; padding: 4px 6px; }
         .tr-flash { margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; }
         .tr-flash--ok { background: rgba(52, 211, 153, .15); border: 1px solid rgba(52, 211, 153, .5); }
         .tr-flash--error { background: rgba(248, 113, 113, .15); border: 1px solid rgba(248, 113, 113, .55); }
@@ -252,17 +262,20 @@ $enabledN = count(array_filter($langs, static fn(array $l): bool => $l['is_enabl
     </p>
 
     <h2 class="rep__h2">Мови</h2>
-    <p class="rep__sub">Увімкнена мова одразу з'являється в перемикачі на всіх сторінках. Заповненість — приблизна: готові переклади / усі тексти сайту (інтерфейс, картки й тарифи, категорії, Marketplace, блог, Bugville). Dry-run рахує, скільки символів і грошей піде на мову, без запитів до API.</p>
+    <p class="rep__sub">Увімкнена мова одразу з'являється в перемикачі на всіх сторінках. Порядок — менше число стоїть вище в списку мов перемикача. Заповненість — приблизна: готові переклади / усі тексти сайту (інтерфейс, картки й тарифи, категорії, Marketplace, блог, Bugville). Dry-run рахує, скільки символів і грошей піде на мову, без запитів до API.</p>
     <input type="search" class="tr-filter" id="trFilter" placeholder="Знайти мову…" aria-label="Знайти мову">
     <div class="rep-table-wrap">
         <table class="rep-table" id="trLangs">
-            <thead><tr><th>Мова</th><th>Код</th><th>Напрям</th><th>Заповненість</th><th class="num">Черга</th><th>Стан</th><th>Дії</th></tr></thead>
+            <thead><tr><th>Мова</th><th>Код</th><th>Напрям</th><th>Порядок</th><th>Заповненість</th><th class="num">Черга</th><th>Стан</th><th>Дії</th></tr></thead>
             <tbody>
             <?php foreach ($langs as $code => $l): $isSrc = $code === $src; $on = $l['is_enabled'] === 1 || $isSrc; ?>
             <tr class="<?= $on ? '' : 'tr-off' ?>" data-q="<?= $e(mb_strtolower($l['name_native'] . ' ' . $l['name_en'] . ' ' . $code)) ?>">
                 <td><?= $e($l['name_native']) ?> <span class="tr-muted"><?= $e($l['name_en']) ?></span></td>
                 <td><?= $e($code) ?></td>
                 <td><?= $e($l['dir']) ?></td>
+                <td><form method="post" class="tr-inline tr-sort"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="action" value="sort"><input type="hidden" name="lang" value="<?= $e($code) ?>">
+                    <input type="number" name="sort_order" value="<?= (int) $l['sort_order'] ?>" min="0" max="9999" step="1" aria-label="Порядок мови <?= $e($code) ?>">
+                    <button class="tr-btn tr-btn--ghost" type="submit">OK</button></form></td>
                 <td><?php if ($isSrc): ?>оригінал<?php else: ?><span class="tr-bar"><i style="width: <?= (int) ($cover[$code] ?? 0) ?>%"></i></span> ≈<?= (int) ($cover[$code] ?? 0) ?>%<?php endif; ?></td>
                 <td class="num"><?= $fmt($queue[$code]['pending'] ?? 0) ?><?php if (!empty($queue[$code]['failed'])): ?> <span class="tr-muted">(+<?= (int) $queue[$code]['failed'] ?> помилок)</span><?php endif; ?></td>
                 <td><?= $isSrc ? 'оригінал' : ($on ? 'увімкнена' : 'вимкнена') ?></td>

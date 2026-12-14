@@ -69,7 +69,7 @@ $canonical = 'https://ailabhub-directory.com/advertise-guide.php';
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= $tr('guide_title') ?> — AI LAB HUB</title>
     <meta name="description" content="<?= $tr('guide_meta') ?>">
-    <link rel="canonical" href="<?= $e($canonical) ?>">
+    <link rel="canonical" href="<?= $e(lang_canonical($canonical)) ?>">
     <meta property="og:title" content="<?= $tr('guide_title') ?>">
     <meta property="og:description" content="<?= $tr('guide_meta') ?>">
     <meta property="og:url" content="<?= $e($canonical) ?>">

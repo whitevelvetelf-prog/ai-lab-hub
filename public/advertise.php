@@ -117,7 +117,7 @@ $canonical = 'https://ailabhub-directory.com/advertise.php';
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= $tr('adv_title') ?></title>
     <meta name="description" content="<?= $tr('adv_meta') ?>">
-    <link rel="canonical" href="<?= $e($canonical) ?>">
+    <link rel="canonical" href="<?= $e(lang_canonical($canonical)) ?>">
     <meta property="og:title" content="<?= $tr('adv_title') ?>">
     <meta property="og:description" content="<?= $tr('adv_meta') ?>">
     <meta property="og:url" content="<?= $e($canonical) ?>">

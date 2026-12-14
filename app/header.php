@@ -36,6 +36,10 @@ if (!function_exists('lang_switch_rtl_head') && is_file(__DIR__ . '/lang-switch.
 if (function_exists('lang_switch_rtl_head')) {
     lang_switch_rtl_head();
 }
+// SEO: <link rel="alternate" hreflang> для всіх увімкнених мов + x-default (app/lang-switch.php).
+if (function_exists('lang_hreflang_tags')) {
+    echo lang_hreflang_tags();
+}
 
 ?>
 <link rel="icon" type="image/x-icon" href="/favicon.ico">

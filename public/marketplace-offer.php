@@ -39,7 +39,7 @@ if ($offer === null) {
     $k = $kind?->fetch(PDO::FETCH_ASSOC);
     if (is_array($k) && mpt_is_lst($k)) {
         require_once __DIR__ . '/../app/listing.php';
-        header('Location: /' . lst_url($k), true, 301);
+        header('Location: ' . lang_canonical('/' . lst_url($k)), true, 301); // ?lang= зберігається
         exit;
     }
     mp_not_found();

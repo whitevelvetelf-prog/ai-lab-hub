@@ -33,7 +33,7 @@ if ($row === null) {
     $k = $id > 0 ? $pdo->prepare("SELECT 1 FROM mp_listings WHERE id = :id AND post_form = 'ad'") : null;
     $k?->execute([':id' => $id]);
     if ($k !== null && $k->fetchColumn() !== false) {
-        header('Location: /marketplace-offer.php?id=' . $id, true, 301);
+        header('Location: ' . lang_canonical('/marketplace-offer.php?id=' . $id), true, 301); // ?lang= зберігається
         exit;
     }
     mp_not_found();
@@ -49,7 +49,7 @@ if (!$live && !$expired && !$isOwner && !$isStaff) {
 // Канонічна адреса з актуальним slug.
 $slug = is_string($_GET['s'] ?? null) ? (string) $_GET['s'] : '';
 if ($live && (string) $row['slug'] !== '' && $slug !== (string) $row['slug'] && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
-    header('Location: ' . lst_url($row), true, 301);
+    header('Location: ' . lang_canonical(lst_url($row)), true, 301); // ?lang= зберігається
     exit;
 }
 
@@ -79,7 +79,7 @@ $reportMsg = $_SESSION['lst_report_msg'] ?? null;
 unset($_SESSION['lst_report_msg']);
 
 // Індексуються лише живі оголошення, коли розділ показано відвідувачам.
-$head = '<link rel="canonical" href="' . lst_e(lst_site_url() . '/' . lst_url($row)) . '">';
+$head = '<link rel="canonical" href="' . lst_e(lang_canonical(lst_site_url() . '/' . lst_url($row))) . '">';
 if ($ld !== null) {
     $head .= "
 " . '<script type="application/ld+json">' . json_encode($ld, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . '</script>';

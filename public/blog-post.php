@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+// Стаття має власні hreflang (мовні версії через &hl=) — спільні з app/header.php не виводимо.
+$GLOBALS['alh_own_hreflang'] = true;
+
 /**
  * AI LAB HUB — Блог: стаття.
  */

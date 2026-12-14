@@ -1,18 +1,44 @@
 /*
- * AI LAB HUB — перемикач мови у вигляді випадаючого списку з пошуком (app/lang-switch.php, коли увімкнених мов
- * більше за switch_buttons_max). Кольори бренду: #00032c, #2116ad, білий текст, синій градієнт.
+ * AI LAB HUB — перемикач мови (app/lang-switch.php): кнопка «🌐 UA» і випадаючий список увімкнених мов
+ * (з пошуком, коли мов більше за switch_search_after). Підключається на всіх сторінках (lang_switch_assets()).
+ * Кольори бренду: #00032c, #2116ad, білий текст, синій градієнт. Мінімум анімації.
+ * Положення в мобільній шапці (іконка глобуса без коду, список під шапкою) — app/footer.php.
  */
-.site-lang--dd { position: relative; padding: 2px; }
+.site-lang.site-lang--dd { position: relative; display: inline-flex; padding: 0; gap: 0; border: 0; border-radius: 0; }
 .site-lang__dd { position: relative; }
-.site-lang__dd > summary { list-style: none; cursor: pointer; gap: 4px; user-select: none; }
-.site-lang__dd > summary::-webkit-details-marker { display: none; }
-.site-lang__caret { font-size: 0.7em; line-height: 1; }
+.site-lang .site-lang__toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    min-height: 36px;
+    padding: 0 10px 0 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: #ffffff;
+    font: 700 0.8rem/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    letter-spacing: 0.04em;
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+}
+.site-lang__toggle::-webkit-details-marker { display: none; }
+.site-lang__toggle::marker { content: ""; }
+.site-lang__toggle:hover { background: rgba(255, 255, 255, 0.08); }
+.site-lang__toggle:focus-visible { outline: 2px solid #a5c0ff; outline-offset: 2px; }
+.site-lang__dd[open] > .site-lang__toggle { background: linear-gradient(135deg, #2116ad, #3d5bff); border-color: rgba(165, 192, 255, 0.6); }
+.site-lang__globe { flex: 0 0 auto; width: 18px; height: 18px; }
+.site-lang__caret { font-size: 0.7em; line-height: 1; opacity: 0.8; }
+
 .site-lang__panel {
     position: absolute;
     top: calc(100% + 6px);
     inset-inline-end: 0;
     z-index: 1000;
-    width: 240px;
+    box-sizing: border-box;
+    width: 250px;
+    max-width: calc(100vw - 16px);
     max-height: min(60vh, 420px);
     display: flex;
     flex-direction: column;
@@ -21,9 +47,11 @@
     border: 1px solid rgba(255, 255, 255, 0.2);
     background: #00032c;
     box-shadow: 0 12px 32px rgba(0, 3, 44, 0.55);
+    text-align: start;
 }
 .site-lang__search {
     box-sizing: border-box;
+    flex: 0 0 auto;
     width: 100%;
     margin: 0 0 6px;
     padding: 8px 10px;
@@ -36,22 +64,39 @@
 .site-lang__search::placeholder { color: rgba(255, 255, 255, 0.7); }
 .site-lang__search:focus-visible { outline: 2px solid #a5c0ff; outline-offset: 1px; }
 .site-lang__list { margin: 0; padding: 0; list-style: none; overflow-y: auto; }
-.site-lang__list li[hidden] { display: none; }
-.site-lang__opt {
+.site-lang__list li { margin: 0; padding: 0; }
+.site-lang__list li[hidden], .site-lang__empty[hidden] { display: none; }
+.site-lang .site-lang__list .site-lang__opt {
     display: flex;
-    justify-content: space-between;
     align-items: center;
     gap: 8px;
+    min-height: 40px;
+    box-sizing: border-box;
     padding: 8px 10px;
     border-radius: 8px;
     color: #ffffff;
     text-decoration: none;
-    font: 500 0.9rem/1.25 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 500 0.92rem/1.25 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
-.site-lang__opt:hover, .site-lang__opt:focus-visible { background: rgba(91, 140, 255, 0.25); outline: none; }
-.site-lang__opt.is-active { color: #00032c; background: linear-gradient(135deg, #5b8cff, #a5c0ff); }
-.site-lang__code { font-size: 0.75em; font-weight: 700; opacity: 0.75; letter-spacing: 0.04em; }
-/* Копія в мобільному меню (flex-колонка з переносом): список поверх пунктів меню, на його ширину — без зсуву пунктів. */
-.site-nav .site-lang--menu.site-lang--dd { align-self: stretch; border: 0; padding: 0; }
-.site-lang--menu .site-lang__dd { width: 100%; }
-.site-lang--menu .site-lang__panel { inset-inline: 0; width: auto; max-height: min(55vh, 360px); }
+.site-lang .site-lang__list .site-lang__opt:hover, .site-lang .site-lang__list .site-lang__opt:focus-visible { background: rgba(91, 140, 255, 0.25); color: #ffffff; outline: none; }
+.site-lang .site-lang__list .site-lang__opt.is-active { color: #00032c; background: linear-gradient(135deg, #5b8cff, #a5c0ff); }
+.site-lang__name { flex: 1 1 auto; min-width: 0; text-align: match-parent; unicode-bidi: isolate; }
+.site-lang__code { flex: 0 0 auto; font-size: 0.75em; font-weight: 700; opacity: 0.75; letter-spacing: 0.04em; direction: ltr; }
+.site-lang__check { flex: 0 0 auto; font-weight: 800; }
+.site-lang__empty { margin: 6px 4px; color: rgba(255, 255, 255, 0.75); font: 500 0.88rem/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+
+/* Фокус клавіатурою в списку (і в грі, де свої стилі фокусу). */
+.site-lang .site-lang__list .site-lang__opt:focus-visible { box-shadow: inset 0 0 0 2px #a5c0ff; }
+
+/* Шапка гри «Багвіль»: та сама висота, що й інші кнопки шапки. */
+.site-lang--bv .site-lang__toggle { min-height: 40px; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .site-lang__toggle, .site-lang__opt { transition: background-color 0.12s ease; }
+}
+
+/* Відкритий список мов — над банером cookie (z-index 990, app/cookie-consent.php): шапка піднімається, поки список
+   відкритий. Іноземний відвідувач часто першим ділом шукає мову — саме коли банер ще на екрані. */
+.site-header:has(.site-lang__dd[open]),
+.bv-top:has(.site-lang__dd[open]) { z-index: 1001; }
+.site-lang-bar:has(.site-lang__dd[open]) { position: relative; z-index: 1001; }

@@ -28,7 +28,14 @@
 .mp-body .site-header {
     display: flex;
     align-items: center;
-    padding: 20px 32px;
+}
+
+/* Поля шапки — лише в повному вигляді. Компактна шапка (телефони й низькі вікна, app/footer.php) має власні
+   поля 10px: інакше 32px з кожного боку не лишають місця кнопці «Еля» поруч із глобусом мови. */
+@media (min-width: 769px) and (min-height: 801px) {
+    .mp-body .site-header {
+        padding: 20px 32px;
+    }
 }
 
 .mp-body .site-header__brand {

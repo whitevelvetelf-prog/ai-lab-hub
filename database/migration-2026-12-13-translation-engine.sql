@@ -124,9 +124,10 @@ INSERT IGNORE INTO translation_glossary (term, lang, translation, note) VALUES
 ('Елеонора', '*', 'Eleonora', 'Повне ім''я асистентки'),
 ('Монобанка', '*', 'monobank', 'Назва банку (банка — збір)');
 
--- Підпис поля пошуку в списку мов (новий ключ app/translations.php: lang_search) — англійською вручну.
+-- Підписи списку мов (нові ключі app/translations.php: lang_search, lang_none) — англійською вручну.
 INSERT IGNORE INTO ui_translations (key_name, lang, translated_text, source) VALUES
 ('lang_search', 'en', 'Search language', 'manual'),
+('lang_none', 'en', 'No such language', 'manual'),
 ('account_crm_translations_link', 'en', 'Site translation: languages, queue, costs', 'manual');
 
 -- Мови: code, name_native, name_en, dir, switch_label, google_code, is_enabled, sort_order.

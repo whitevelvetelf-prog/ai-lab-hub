@@ -553,7 +553,7 @@ function mpt_open(string $title, string $description, string $canonical, bool $n
         . ($noindex ? "<meta name=\"robots\" content=\"noindex, follow\">\n" : '')
         . '<title>' . mp_e($title) . "</title>\n"
         . '<meta name="description" content="' . mp_e(mb_substr($description, 0, 300)) . "\">\n"
-        . '<link rel="canonical" href="' . mp_e($abs) . "\">\n"
+        . '<link rel="canonical" href="' . mp_e(lang_canonical($abs)) . "\">\n"
         . '<meta property="og:title" content="' . mp_e($title) . "\">\n"
         . '<meta property="og:description" content="' . mp_e(mb_substr($description, 0, 300)) . "\">\n";
     include __DIR__ . '/header.php';

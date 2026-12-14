@@ -67,6 +67,7 @@ function bv_page_start(string $title, array $o = []): void
     <link rel="icon" href="/logo.png">
     <link rel="stylesheet" href="<?= bv_h(bv_asset('assets/css/bugville.css')) ?>">
     <?php lang_switch_assets(true); ?>
+    <?= lang_hreflang_tags() ?>
     <script src="<?= bv_h(bv_asset('assets/js/bugville-i18n.js')) ?>" defer></script>
 </head>
 <body class="bv <?= bv_h($o['body_class'] ?? '') ?>">

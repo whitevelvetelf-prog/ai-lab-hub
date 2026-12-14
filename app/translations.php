@@ -62,6 +62,7 @@ $GLOBALS['TRANSLATIONS'] = [
     'nav_eli_tiny'  => 'Еля',
     'lang_switch'   => 'Мова інтерфейсу',
     'lang_search'   => 'Пошук мови',
+    'lang_none'     => 'Такої мови немає',
 
     // --- Кнопка «Додаток» (встановлення PWA, assets/js/pwa-install.js) ---
     'pwa_app_button' => 'Додаток',
@@ -1398,8 +1399,70 @@ function current_lang(): string
             return $lang;
         }
     }
+    // Мову ще не обирали: за бажанням — мова браузера (Accept-Language), якщо вона ввімкнена.
+    // Опція browser_lang_detect у config/translation-settings.php, типово вимкнена.
+    if (function_exists('tr_settings') && !empty(tr_settings()['browser_lang_detect'])) {
+        $detected = lang_from_accept_language((string) ($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? ''), $active);
+        if ($detected !== null) {
+            return $detected;
+        }
+    }
 
     return translation_source_lang();
+}
+
+/**
+ * Канонічна адреса з урахуванням ?lang=: сторінку відкрито з ?lang=xx (увімкнена мова) — canonical теж із ?lang=xx,
+ * щоб він збігався з її hreflang (app/lang-switch.php: lang_hreflang_tags()). Без ?lang= — адреса без змін.
+ */
+function lang_canonical(string $url): string
+{
+    $lang = $_GET['lang'] ?? null;
+    if (!is_string($lang) || !in_array($lang, active_lang_codes(), true) || preg_match('/[?&]lang=/', $url)) {
+        return $url;
+    }
+    $hash = '';
+    if (($p = strpos($url, '#')) !== false) {
+        $hash = substr($url, $p);
+        $url = substr($url, 0, $p);
+    }
+
+    return $url . (str_contains($url, '?') ? '&' : '?') . 'lang=' . rawurlencode($lang) . $hash;
+}
+
+/**
+ * Перша ввімкнена мова із заголовка Accept-Language (за вагою q): «de-AT,de;q=0.9,en;q=0.8» → de.
+ * ru не має відповідника в довіднику, тож ігнорується, як і будь-яка вимкнена мова. null — нічого не підійшло.
+ *
+ * @param string[] $active
+ */
+function lang_from_accept_language(string $header, array $active): ?string
+{
+    $cands = [];
+    foreach (explode(',', $header) as $i => $part) {
+        $bits = explode(';', trim($part));
+        $tag = strtolower(trim($bits[0]));
+        if ($tag === '' || $tag === '*') {
+            continue;
+        }
+        $q = 1.0;
+        foreach (array_slice($bits, 1) as $b) {
+            if (preg_match('/^\s*q=([0-9.]+)\s*$/', $b, $m)) {
+                $q = (float) $m[1];
+            }
+        }
+        $cands[] = [$tag, $q, $i];
+    }
+    usort($cands, static fn(array $a, array $b): int => [$b[1], $a[2]] <=> [$a[1], $b[2]]);
+    foreach ($cands as [$tag]) {
+        foreach ([$tag, explode('-', $tag)[0]] as $code) {
+            if (in_array($code, $active, true)) {
+                return $code;
+            }
+        }
+    }
+
+    return null;
 }
 
 /**
@@ -1713,29 +1776,11 @@ function localized_short_descriptions(PDO $pdo, array $products): array
 }
 
 /*
- * Перемикач мови без JavaScript (запасний шлях; звичайний перемикач — app/lang-switch.php:
- * fetch на /set-lang.php і перезавантаження тієї ж адреси).
- *
- * ?lang=<код> зберігає вибір (сесія + кукі) і повертає на ТУ САМУ адресу без параметра lang —
- * усі інші параметри й шлях лишаються як були. Якщо заголовки вже надіслані — вибір застосується
- * з наступного завантаження.
+ * ?lang=<код> в адресі — так працює перемикач мови (app/lang-switch.php): посилання на ту саму сторінку з ?lang=xx.
+ * Вибір зберігається (сесія + кукі alh_lang на рік) і сторінка показується одразу цією мовою — без перенаправлення,
+ * параметр лишається в адресі (її можна скопіювати й поділитися). Невідома або вимкнена мова тихо ігнорується —
+ * сторінка відкривається мовою за замовчуванням (або раніше обраною), без помилки.
  */
 if (isset($_GET['lang']) && is_string($_GET['lang']) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
     set_lang($_GET['lang']);
-
-    if (!headers_sent()) {
-        $params = $_GET;
-        // hl — адреса мовної версії статті блогу (public/blog-post.php): після
-        // перемикання в шапці вона б знову ввімкнула стару мову, тож прибираємо.
-        unset($params['lang'], $params['hl']);
-
-        $path = strtok($_SERVER['REQUEST_URI'] ?? '', '?');
-        if (!is_string($path) || $path === '' || $path[0] !== '/' || str_starts_with($path, '//')) {
-            $path = '/';
-        }
-        $query = http_build_query($params);
-
-        header('Location: ' . $path . ($query !== '' ? '?' . $query : ''), true, 302);
-        exit;
-    }
 }

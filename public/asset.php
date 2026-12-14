@@ -46,7 +46,7 @@ $hasContact = (string) ($row['contact_email'] ?? '') !== '' || (string) ($row['c
 $tags = array_values(array_filter(array_map('trim', explode(',', (string) $row['tags']))));
 
 $head = ast_meta_robots((int) $row['noimageindex'] === 1, !($live && mp_public_enabled()))
-    . "\n" . '<link rel="canonical" href="' . ast_e(mail_site_url_safe() . '/asset.php?id=' . $id) . '">'
+    . "\n" . '<link rel="canonical" href="' . ast_e(lang_canonical(mail_site_url_safe() . '/asset.php?id=' . $id)) . '">'
     . ($lic !== null && (string) $row['license_code'] === 'cc_by' ? "\n" . '<link rel="license" href="https://creativecommons.org/licenses/by/4.0/">' : '');
 ast_open((string) $row['title'], $head);
 ?>

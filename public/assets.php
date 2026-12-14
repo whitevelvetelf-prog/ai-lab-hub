@@ -38,7 +38,7 @@ $pageUrl = static function (int $p) use ($filters): string {
     return 'assets.php' . ($q !== [] ? '?' . http_build_query($q) : '');
 };
 
-ast_open(ast_tr('nav'), ast_meta_robots(true, !mp_public_enabled()) . "\n" . '<link rel="canonical" href="' . ast_e(mail_site_url_safe() . '/assets.php') . '">');
+ast_open(ast_tr('nav'), ast_meta_robots(true, !mp_public_enabled()) . "\n" . '<link rel="canonical" href="' . ast_e(lang_canonical(mail_site_url_safe() . '/assets.php')) . '">');
 ?>
     <div class="mp-page">
         <h1 class="mp-title"><?= ast_e(ast_tr('nav')) ?></h1>

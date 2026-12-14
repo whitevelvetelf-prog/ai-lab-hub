@@ -485,7 +485,7 @@ $hdrMq = '(max-width: 768px), (max-height: 800px)';
        Повний набір правил нижче, після базових стилів перемикача мови
        (щоб перебивати їх за рівної специфічності). */
 
-    /* ===== Перемикач мови UA/EN у шапці =====
+    /* ===== Перемикач мови у шапці («🌐 UA» + список; стилі кнопки й списку — assets/css/lang-menu.css) =====
        Розмітку вставляє скрипт унизу цього файлу — у кожній шапці
        (.site-header) сайту, перед кнопкою «Викликати Асистента». */
     .site-lang {
@@ -495,30 +495,6 @@ $hdrMq = '(max-width: 768px), (max-height: 800px)';
         padding: 3px;
         border-radius: 999px;
         border: 1px solid rgba(255, 255, 255, 0.25);
-    }
-
-    .site-lang__btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 38px;
-        padding: 6px 10px;
-        border-radius: 999px;
-        font-size: 0.8rem;
-        font-weight: 700;
-        letter-spacing: 0.04em;
-        text-decoration: none;
-        color: rgba(255, 255, 255, 0.75);
-        transition: color 0.15s ease, background 0.15s ease;
-    }
-
-    .site-lang__btn:hover {
-        color: #ffffff;
-    }
-
-    .site-lang__btn.is-active {
-        color: #00032c;
-        background: linear-gradient(135deg, #5b8cff, #a5c0ff);
     }
 
     /* ===== Мобільна шапка (< 768px) =====
@@ -1113,14 +1089,13 @@ $hdrMq = '(max-width: 768px), (max-height: 800px)';
        [пошук] [поділитися] [меню], gap 8px, без накладання. Логотип не стискається (flex 0 0 auto) і
        лежить над світінням кнопки Елі (z-index); кнопка Елі стискається першою (flex 0 1 auto,
        min-width 0, підпис обрізається з «…»), її неонове кільце на мобільному менше.
-       До 408px кнопка Елі — іконка + «Еля» (повний підпис не вміщається поруч зі стрілкою). Мова, Головна, Кабінет, Моя добірка — у меню.
+       До 408px кнопка Елі — іконка + «Еля» (повний підпис не вміщається поруч зі стрілкою). Мова — іконка глобуса поруч із «Поділитися»; Головна, Кабінет, Моя добірка — у меню.
        Меню й розкритий пошук не змінюють висоту шапки: меню — панель поверх контенту, пошук
        заміщає вміст рядка. При прокрутці вниз шапка ховається (transform), угору —
        з'являється (скрипт нижче). Підвал — у потоці документа в кінці сторінки, на
        коротких сторінках притиснутий до низу (body — flex-колонка, margin-top: auto). */
     .site-search-toggle,
-    .site-search__close,
-    .site-nav .site-lang--menu {
+    .site-search__close {
         display: none;
     }
 
@@ -1149,8 +1124,45 @@ $hdrMq = '(max-width: 768px), (max-height: 800px)';
             content: none;
         }
 
-        .site-header > .site-lang {
+        /* Перемикач мови — компактна іконка глобуса (без коду й стрілки) поруч із «Поділитися», 40×44, не стискається.
+           Список мов — панель під шапкою праворуч (як меню: висота шапки не змінюється). */
+        .site-header > .site-lang,
+        .site-header > .site-lang.site-lang--dd {
+            order: 1;
+            position: static;
+            flex: 0 0 auto;
+            margin: 0;
+        }
+
+        .site-header > .site-lang .site-lang__dd {
+            position: static;
+        }
+
+        .site-header > .site-lang .site-lang__toggle {
+            justify-content: center;
+            width: 40px;
+            height: 44px;
+            min-height: 0;
+            padding: 0;
+            border-radius: 10px;
+            border-color: rgba(255, 255, 255, 0.25);
+        }
+
+        .site-header > .site-lang .site-lang__globe {
+            width: 22px;
+            height: 22px;
+        }
+
+        .site-header > .site-lang .site-lang__cur,
+        .site-header > .site-lang .site-lang__caret {
             display: none;
+        }
+
+        .site-header > .site-lang .site-lang__panel {
+            top: 100%;
+            inset-inline-end: max(8px, env(safe-area-inset-right, 0px));
+            width: min(280px, calc(100vw - 16px));
+            max-height: calc(100dvh - 72px - env(safe-area-inset-top, 0px));
         }
 
         /* Стрілка «назад» — першою в рядку: 40×44 (≤ 360px — 32×44), не стискається. */
@@ -1348,21 +1360,6 @@ $hdrMq = '(max-width: 768px), (max-height: 800px)';
             box-shadow: none;
         }
 
-        /* order: -1 — базові правила .site-lang для ≤ 480px ставлять order: 3 (перемикач у шапці). */
-        .site-header .site-nav .site-lang--menu {
-            display: inline-flex;
-            order: -1;
-            flex-basis: auto;
-            align-self: flex-start;
-            margin: 0 0 6px;
-        }
-
-        .site-header .site-nav .site-lang--menu .site-lang__btn {
-            min-width: 52px;
-            min-height: 40px;
-            box-sizing: border-box;
-        }
-
         /* Пошук: іконка розкриває поле на всю ширину рядка (заміщає логотип і кнопки). */
         .site-header > .site-search {
             display: none;
@@ -1521,6 +1518,17 @@ $hdrMq = '(max-width: 768px), (max-height: 800px)';
         .site-header .site-nav__link--cta.site-header__cta::after {
             content: <?= '"' . addcslashes(t('nav_eli_tiny'), '"\\') . '"' ?>;
             margin-left: 5px;
+        }
+
+        /* У рядку ще глобус мови: іконки пошуку, «Поділитися» й меню — 40px завширшки (висота 44px), щоб «Еля» вміщалась. */
+        .site-header .site-search-toggle,
+        .site-header .site-nav__toggle,
+        .site-header > .share-btn {
+            width: 40px;
+        }
+
+        .site-header .site-nav__link--cta.site-header__cta {
+            padding: 0 10px;
         }
     }
 
@@ -2100,8 +2108,8 @@ $hdrMq = '(max-width: 768px), (max-height: 800px)';
 </script>
 
 <?php /* ===== Перемикач мови UA/EN: спільний компонент app/lang-switch.php (розмітка + lang-switch.js) =====
-   Розмітку дає PHP у <template>, скрипт нижче ставить її в шапку (перед «Викликати Асистента») і копію —
-   першим пунктом мобільного меню. Перемикання — fetch + перезавантаження тієї ж адреси, без перенаправлень. */ ?>
+   Розмітку дає PHP у <template>, скрипт нижче ставить її в шапку (перед «Викликати Асистента»); на телефоні —
+   іконка глобуса в тому ж рядку шапки. Перемикання — та сама адреса з ?lang=xx, без перенаправлень. */ ?>
 <style>
     .site-lang-bar { display: flex; justify-content: flex-end; padding: 8px 16px; background: #00032c; }
 </style>
@@ -2130,13 +2138,6 @@ $hdrMq = '(max-width: 768px), (max-height: 800px)';
             header.appendChild(box);
         }
 
-        // Копія — першим пунктом мобільного меню (у шапці на ≤ 768px перемикач схований CSS).
-        var nav = document.getElementById('siteNav');
-        if (nav) {
-            var menuBox = box.cloneNode(true);
-            menuBox.classList.add('site-lang--menu');
-            nav.insertBefore(menuBox, nav.firstChild);
-        }
     })();
 </script>
 

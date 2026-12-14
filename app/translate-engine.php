@@ -30,7 +30,7 @@ function tr_settings(): array
         $s += [
             'gemini' => [], 'google' => [], 'batch_items' => 40, 'batch_chars' => 12000, 'segment_chars' => 4000,
             'run_max_chars' => 300000, 'daily_max_chars' => 2000000, 'max_attempts' => 5, 'enqueue_per_request' => 300,
-            'fallback_lang' => 'en', 'switch_buttons_max' => 3,
+            'fallback_lang' => 'en', 'switch_search_after' => 8, 'browser_lang_detect' => false,
         ];
         $s['gemini'] += ['enabled' => true, 'model' => 'gemini-3.1-flash-lite', 'model_by_lang' => [],
             'endpoint' => 'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent',
