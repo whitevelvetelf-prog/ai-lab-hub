@@ -176,6 +176,8 @@ function tr_queue_process(array $opts = []): array
     $dry = !empty($opts['dry_run']);
     $GLOBALS['tr_run_id'] = $GLOBALS['tr_run_id'] ?? gmdate('ymdHis') . substr(bin2hex(random_bytes(2)), 0, 3);
     $GLOBALS['tr_usage_totals'] = [];
+    // Масове наповнення мов — тільки Gemini (tr_google_allowed): запасний Google тут не викликається.
+    $GLOBALS['tr_queue_mode'] = true;
     $stats = ['rows' => 0, 'done' => 0, 'failed' => 0, 'skipped_budget' => 0, 'chars' => 0, 'batches' => 0, 'dry_run' => $dry, 'stopped' => null];
 
     $budget = (int) ($opts['max_chars'] ?? $cfg['run_max_chars']);
@@ -193,6 +195,7 @@ function tr_queue_process(array $opts = []): array
     if ($budget <= 0 && !$dry) {
         $GLOBALS['tr_priority_mode'] = false;
         $stats['stopped'] = 'daily limit reached';
+        $GLOBALS['tr_queue_mode'] = false;
 
         return $stats;
     }
@@ -253,7 +256,14 @@ function tr_queue_process(array $opts = []): array
                     }
                     $stats['batches']++;
                     // У черзі лише відсутні або поставлені на перепереклад рядки — тож кеш не читаємо (refresh).
+                    $GLOBALS['tr_gemini_down'] = false;
                     $map = bv_tr_many(array_map(static fn(array $r): string => (string) $r['source_text'], $chunk), (string) $lang, true, true);
+                    if (!empty($GLOBALS['tr_gemini_down'])) {
+                        // Gemini недоступний — черга чекає: рядки лишаються pending без зарахованої спроби.
+                        $stats['stopped'] = 'gemini unavailable — queue waits';
+                        $stats['skipped_budget'] += count($chunk);
+                        break 2;
+                    }
                     foreach ($chunk as $r) {
                         if (isset($map[trim((string) $r['source_text'])])) {
                             $markDone->execute([':id' => (int) $r['id'], ':h' => (string) $r['source_hash']]);
@@ -290,11 +300,15 @@ function tr_queue_process(array $opts = []): array
         }
 
         $attempted = [];
+        $waiting = [];   // рядки з пакета, на якому Gemini був недоступний: чекають, спроба не рахується
+        if ($stats['stopped'] !== null) {
+            $groups = [];
+        }
         foreach ($groups as $gk => $segs) {
             [$lang, $srcLang, $format] = explode('|', $gk);
             $batch = [];
             $bchars = 0;
-            $flush = static function () use (&$batch, &$bchars, &$plan, &$attempted, &$stats, $lang, $srcLang, $format, $dry, $log): void {
+            $flush = static function () use (&$batch, &$bchars, &$plan, &$attempted, &$waiting, &$stats, $lang, $srcLang, $format, $dry, $log): void {
                 if ($batch === []) {
                     return;
                 }
@@ -309,6 +323,12 @@ function tr_queue_process(array $opts = []): array
                     foreach ($batch as $n => $s) {
                         $plan[$s[0]][$s[1]]['res'][$s[2]] = $res[$n] ?? null;
                     }
+                    if ($res === null && !empty($GLOBALS['tr_gemini_down'])) {
+                        foreach ($batch as $s) {
+                            $waiting[$s[0]] = true;
+                        }
+                        $stats['stopped'] = 'gemini unavailable — queue waits';
+                    }
                     $log(sprintf('%s: batch of %d texts, %d chars → %s', $lang, count($batch), $bchars,
                         $res === null ? 'FAILED' : count(array_filter($res, static fn($x) => $x !== null)) . ' ok'));
                 }
@@ -319,6 +339,9 @@ function tr_queue_process(array $opts = []): array
                 $len = mb_strlen($s[3]);
                 if ($batch !== [] && (count($batch) >= (int) tr_settings()['batch_items'] || $bchars + $len > (int) tr_settings()['batch_chars'])) {
                     $flush();
+                    if ($stats['stopped'] !== null) {
+                        break;
+                    }
                 }
                 if (!$dry && $stats['chars'] + $bchars + $len > $budget) {
                     $stats['stopped'] = 'run limit ' . $budget . ' chars';
@@ -348,7 +371,7 @@ function tr_queue_process(array $opts = []): array
                     $out[$f] = tr_join($p['res'], $p['split']['glue']);
                 }
                 if (!$complete) {
-                    if (isset($attempted[$ri])) {
+                    if (isset($attempted[$ri]) && !isset($waiting[$ri])) {
                         $fail($row, 'translation failed or invalid (see translation_usage_log)');
                     } else {
                         $stats['skipped_budget']++;
@@ -366,6 +389,7 @@ function tr_queue_process(array $opts = []): array
         }
     } finally {
         $GLOBALS['tr_priority_mode'] = false;
+        $GLOBALS['tr_queue_mode'] = false;
         if (!$dry) {
             $pdo->query("SELECT RELEASE_LOCK('alh_translate_queue')");
         }

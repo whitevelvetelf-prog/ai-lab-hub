@@ -3,7 +3,8 @@
 declare(strict_types=1);
 
 /**
- * AI LAB HUB — рушій автоперекладу сайту: Gemini (основний) → Google Translate (запасний) → оригінал + черга.
+ * AI LAB HUB — рушій автоперекладу сайту: Gemini (основний) → Google Translate (запасний, лише короткі тексти
+ * інтерфейсу з явним дозволом і денним лімітом, tr_google_allowed()) → оригінал + черга.
  *
  *   tr_translate($texts, $target, $source, $format, $hints) — переклад пакета текстів ланцюжком провайдерів;
  *       повертає список у тому ж порядку (null на місці тексту, який не вдалося перекласти) або null, якщо не
@@ -41,7 +42,7 @@ function tr_settings(): array
         $s['gemini'] += ['enabled' => true, 'model' => 'gemini-3.1-flash-lite', 'model_by_lang' => [],
             'endpoint' => 'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent',
             'timeout' => 60, 'retries' => 1, 'temperature' => 0.2, 'price_input_per_m' => 0.25, 'price_output_per_m' => 1.5];
-        $s['google'] += ['enabled' => true, 'price_per_m_chars' => 20.0];
+        $s['google'] += ['enabled' => true, 'daily_max_chars' => 50000, 'max_text_chars' => 300, 'price_per_m_chars' => 20.0];
     }
     // Лише тести з командного рядка (tests/translate-engine-tests.php): тимчасово інший ключ / вимкнений рушій.
     if (PHP_SAPI === 'cli' && isset($GLOBALS['tr_test_settings']) && is_array($GLOBALS['tr_test_settings'])) {
@@ -526,6 +527,60 @@ function tr_chars_today(): int
  * Ланцюжок провайдерів
  * ------------------------------------------------------------------------------------------------------------ */
 
+/** Символів, перекладених через Google за поточну добу UTC (лише вдалі запити). */
+function tr_google_chars_today(): int
+{
+    try {
+        $st = tr_pdo()->prepare("SELECT COALESCE(SUM(chars), 0) FROM translation_usage_log WHERE provider = 'google' AND created_at >= :d AND ok = 1");
+        $st->execute([':d' => gmdate('Y-m-d 00:00:00')]);
+
+        return (int) $st->fetchColumn();
+    } catch (Throwable $e) {
+        return PHP_INT_MAX;   // не знаємо, скільки вже пішло — не ризикуємо
+    }
+}
+
+/**
+ * Чи можна віддати ці тексти запасному Google: лише якщо викликач явно дозволив ($GLOBALS['tr_allow_google'] —
+ * короткі тексти інтерфейсу), це не черга ($GLOBALS['tr_queue_mode']), кожен текст не довший за max_text_chars
+ * і денний ліміт Google (google.daily_max_chars) не перевищено. Інакше — null + причина в $why.
+ *
+ * @param list<string> $texts
+ */
+function tr_google_allowed(array $texts, ?string &$why = null): bool
+{
+    $g = tr_settings()['google'];
+    $limit = (int) $g['daily_max_chars'];
+    $why = match (true) {
+        empty($g['enabled']) || $limit <= 0 => 'google disabled',
+        !empty($GLOBALS['tr_queue_mode']) => 'queue: gemini only',
+        empty($GLOBALS['tr_allow_google']) => 'gemini only for this text',
+        max(array_map('mb_strlen', $texts)) > (int) $g['max_text_chars'] => 'too long for google',
+        tr_google_chars_today() + array_sum(array_map('mb_strlen', $texts)) > $limit => 'google daily limit ' . $limit . ' chars reached',
+        default => null,
+    };
+
+    return $why === null;
+}
+
+/**
+ * Gemini недоступний (немає ключа, вимкнений, мережа, невалідний ключ, 429, 5xx) — а не «зіпсував відповідь». Черга в такому разі
+ * чекає: спроби не рахуються, рядки не стають failed.
+ */
+function tr_gemini_unavailable(?string $error): bool
+{
+    if ($error === null) {
+        return false;
+    }
+    if ($error === 'no gemini key' || $error === 'gemini disabled') {
+        return true;
+    }
+
+    // 401/403/404 і «API key not valid» (400) — ключ / модель / доступ: теж чекати, а не палити спроби рядків.
+    return preg_match('/^HTTP (0|401|403|404|408|429|5\d\d)\b/', $error) === 1
+        || (str_starts_with($error, 'HTTP 400') && stripos($error, 'API key') !== false);
+}
+
 /**
  * Переклад пакета: Gemini → (те, що не вдалося) Google → null на місці неперекладеного.
  * null замість списку — не вдалося нічого (немає ключів, ліміт доби, мережа).
@@ -568,6 +623,7 @@ function tr_translate(array $texts, string $target, string $source, string $form
 
     $result = array_fill(0, count($texts), null);
     $usage = [];
+    $GLOBALS['tr_gemini_down'] = false;
     $gem = tr_gemini_batch($texts, $target, $source, $format, $hints, $usage);
     if ($usage['error'] !== 'no gemini key' && $usage['error'] !== 'gemini disabled') {
         $okCount = $gem === null ? 0 : count(array_filter($gem, static fn($x): bool => $x !== null));
@@ -577,6 +633,9 @@ function tr_translate(array $texts, string $target, string $source, string $form
             $result = $gem;
         }
         unset($okCount);
+    }
+    if ($gem === null && tr_gemini_unavailable($usage['error'])) {
+        $GLOBALS['tr_gemini_down'] = true;   // черга (app/translate-worker.php) не рахує це спробою
     }
     // Переклад із літерами чужої письменності (збій моделі) не зберігаємо: цей текст піде в запасний Google нижче,
     // а не вийде — лишиться в черзі на наступну спробу.
@@ -592,6 +651,15 @@ function tr_translate(array $texts, string $target, string $source, string $form
     $missing = array_keys(array_filter($result, static fn($x): bool => $x === null));
     if ($missing !== []) {
         $sub = array_map(static fn(int $i): string => $texts[$i], $missing);
+    }
+    $why = null;
+    if ($missing !== [] && !tr_google_allowed($sub, $why)) {
+        if ($why !== 'gemini only for this text' && $why !== 'queue: gemini only' && $why !== 'google disabled') {
+            error_log('[translate] google skipped: ' . $why);
+        }
+        $missing = [];
+    }
+    if ($missing !== []) {
         $u2 = [];
         $g = tr_google_batch($sub, $target, $source, $format, $u2, array_map(static fn(int $i): array => $hints[$i] ?? [], $missing));
         if ($u2['error'] !== 'google disabled') {

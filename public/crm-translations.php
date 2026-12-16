@@ -125,7 +125,7 @@ unset($_SESSION['tr_admin_flash']);
 // ---- Дані для звіту
 $langs = tr_languages(true);
 $queue = [];
-$usage = ['today' => [], 'month' => []];
+$usage = ['today' => [], 'month' => [], 'all' => []];
 $cover = [];
 $errors = [];
 $failed = [];
@@ -134,7 +134,7 @@ if ($ready) {
     foreach ($pdo->query("SELECT lang, status, COUNT(*) FROM translation_queue GROUP BY lang, status")->fetchAll(PDO::FETCH_NUM) as [$l, $s, $n]) {
         $queue[$l][$s] = (int) $n;
     }
-    foreach (['today' => gmdate('Y-m-d 00:00:00'), 'month' => gmdate('Y-m-01 00:00:00')] as $k => $since) {
+    foreach (['today' => gmdate('Y-m-d 00:00:00'), 'month' => gmdate('Y-m-01 00:00:00'), 'all' => '1970-01-01 00:00:00'] as $k => $since) {
         $st = $pdo->prepare('SELECT provider, COUNT(*), SUM(chars), SUM(input_tokens), SUM(output_tokens), SUM(1 - ok)
                                FROM translation_usage_log WHERE created_at >= :d GROUP BY provider');
         $st->execute([':d' => $since]);
@@ -250,11 +250,12 @@ $enabledN = count(array_filter($langs, static fn(array $l): bool => $l['is_enabl
         <div class="rep-card"><p class="rep-card__label">У черзі</p><p class="rep-card__value"><?= $fmt($pending) ?></p></div>
         <div class="rep-card"><p class="rep-card__label">Не перекладаються</p><p class="rep-card__value"><?= $fmt($failedN) ?></p></div>
         <div class="rep-card"><p class="rep-card__label">Символів сьогодні (ліміт)</p><p class="rep-card__value"><?= $fmt($charsToday) ?> <span class="tr-muted">/ <?= $fmt((int) $cfg['daily_max_chars']) ?></span></p></div>
+        <div class="rep-card"><p class="rep-card__label">Google сьогодні (ліміт) · за весь час</p><p class="rep-card__value"><?= $fmt($usage['today']['google']['chars'] ?? 0) ?> <span class="tr-muted">/ <?= $fmt((int) $cfg['google']['daily_max_chars']) ?> · <?= $fmt($usage['all']['google']['chars'] ?? 0) ?> симв.</span></p></div>
         <div class="rep-card"><p class="rep-card__label">Витрати сьогодні</p><p class="rep-card__value">$<?= number_format($cost($usage['today']), 2) ?></p></div>
         <div class="rep-card"><p class="rep-card__label">Витрати за місяць</p><p class="rep-card__value">$<?= number_format($cost($usage['month']), 2) ?></p></div>
     </div>
     <p class="tr-muted">Вартість — орієнтовна, за токенами з відповідей Gemini і цінами в config/translation-settings.php ($<?= $e($cfg['gemini']['price_input_per_m']) ?> / $<?= $e($cfg['gemini']['price_output_per_m']) ?> за 1 млн вхідних / вихідних токенів).</p>
-    <?php foreach (['today' => 'Сьогодні', 'month' => 'Цей місяць'] as $k => $label): if ($usage[$k] === []) { continue; } ?>
+    <?php foreach (['today' => 'Сьогодні', 'month' => 'Цей місяць', 'all' => 'За весь час'] as $k => $label): if ($usage[$k] === []) { continue; } ?>
     <p class="tr-muted"><?= $label ?>: <?php foreach ($usage[$k] as $p => $u): ?><?= $e($p) ?> — <?= $fmt($u['calls']) ?> запитів, <?= $fmt($u['chars']) ?> симв., <?= $fmt($u['in']) ?> / <?= $fmt($u['out']) ?> токенів, помилок <?= $u['err'] ?>; <?php endforeach; ?></p>
     <?php endforeach; ?>
     <p style="margin-top: 12px;">

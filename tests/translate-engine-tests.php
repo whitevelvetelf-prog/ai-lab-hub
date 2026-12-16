@@ -53,6 +53,22 @@ $ok(str_contains($p, '>Elya<') && str_contains($p, '>Notion<') && str_contains($
 
 echo "== 2. Запасний ланцюжок\n";
 $GLOBALS['tr_test_gemini_key'] = 'AIzaInvalidTestKeyForFallback000000000';
+// Без явного дозволу (масові тексти, CRM-картка) Google не викликається — лише Gemini.
+$before = $usageRows();
+$res = tr_translate(['Текст без дозволу на Google'], 'de', 'uk');
+$prov = $pdo->query('SELECT provider FROM translation_usage_log ORDER BY id DESC LIMIT 1')->fetchColumn();
+$ok($res === null && $usageRows() - $before === 1 && $prov === 'gemini', 'без tr_allow_google: тільки Gemini, у Google не пішло');
+$GLOBALS['tr_allow_google'] = true;
+$GLOBALS['tr_queue_mode'] = true;
+$before = $usageRows();
+$res = tr_translate(['Текст із черги'], 'de', 'uk');
+$ok($res === null && $usageRows() - $before === 1 && !empty($GLOBALS['tr_gemini_down']), 'черга: тільки Gemini; невалідний ключ → tr_gemini_down (черга чекає)');
+$GLOBALS['tr_queue_mode'] = false;
+$why = null;
+$ok(!tr_google_allowed([str_repeat('а', 301)], $why) && $why === 'too long for google', 'довгий текст (> max_text_chars) у Google не йде');
+$GLOBALS['tr_test_settings'] = ['google' => ['daily_max_chars' => 1]];
+$ok(!tr_google_allowed(['Привіт'], $why) && str_starts_with((string) $why, 'google daily limit'), 'денний ліміт Google: ' . $why);
+unset($GLOBALS['tr_test_settings']);
 $before = $usageRows();
 $res = tr_translate(['Запитай Елю, який інструмент обрати'], 'de', 'uk');
 $rows = $pdo->query('SELECT provider, ok, error FROM translation_usage_log ORDER BY id DESC LIMIT 2')->fetchAll(PDO::FETCH_ASSOC);
@@ -65,7 +81,7 @@ $ok(is_array($res) && is_string($res[0] ?? null) && str_contains($res[0], 'Elya'
 $GLOBALS['tr_test_settings'] = ['google' => ['enabled' => false]];
 $res = tr_translate(['Ще один текст'], 'de', 'uk');
 $ok($res === null, 'Gemini і Google недоступні → null (сторінка покаже оригінал / запасну мову)');
-unset($GLOBALS['tr_test_settings'], $GLOBALS['tr_test_gemini_key']);
+unset($GLOBALS['tr_test_settings'], $GLOBALS['tr_test_gemini_key'], $GLOBALS['tr_allow_google']);
 
 echo "== 3. Нема перекладу: запасна мова й черга\n";
 $key = 'zz_trtest_' . bin2hex(random_bytes(3));

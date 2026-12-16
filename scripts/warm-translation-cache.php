@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * AI LAB HUB — одноразове прогрівання кешу перекладу.
+ * AI LAB HUB — одноразове прогрівання кешу перекладу. ВИМКНЕНО 2026-12-16 (див. нижче): масово — лише Gemini.
  *
  * Проходить по всіх products / pricing_plans і для кожної активної мови,
  * відмінної від мови оригіналу (config/languages.php), перекладає й
@@ -23,6 +23,11 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/../app/translation-cache.php';
+
+// 2026-12-16: масове наповнення мов — тільки через Gemini (черга: cron/translate-queue.php, CRM «Переклад сайту» →
+// «Перекласти все на мову X»). Цей скрипт слав усе прямо в Google Translate, тож вимкнений.
+fwrite(STDERR, "Вимкнено: масовий переклад іде лише через Gemini — CRM «Переклад сайту» → «Перекласти все на мову X» (черга).\n");
+exit(1);
 
 /** @var PDO $pdo */
 $pdo = require __DIR__ . '/../config/database.php';
