@@ -850,6 +850,7 @@ $GLOBALS['TRANSLATIONS'] = [
     'donate_jar_btn'       => 'Відкрити банку для донату',
     'donate_qr_hint'       => 'Або відскануйте QR-код камерою телефона',
     'donate_card'          => 'Номер картки',
+    'donate_card_title'    => 'Картка monobank',
     'donate_recipient'     => 'Отримувач',
     'donate_iban_uah'      => 'IBAN (гривня)',
     'donate_iban_usd'      => 'IBAN (долар США)',

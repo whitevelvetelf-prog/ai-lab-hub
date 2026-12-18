@@ -5,8 +5,9 @@ declare(strict_types=1);
 /**
  * AI LAB HUB — розділ-акордеон «Донати» в кабінеті (лише role='admin').
  * Форма відправляється на public/donations-admin-action.php.
- * Публікується лише посилання на банку monobank; номер картки й інші реквізити
- * форма не містить і не перезаписує (рішення власниці, 2026-11-15).
+ * Публікуються посилання на банку monobank і (з 2026-12-18) номер картки з підписом
+ * отримувача — якщо ввімкнено прапорець. IBAN/SWIFT форма не містить і не перезаписує.
+ * Зміни пишуться в admin_audit_log (лише факт, без значень).
  * Значення живуть лише в БД (site_settings), не в коді.
  */
 
@@ -59,7 +60,7 @@ function donations_admin_render(PDO $pdo, array $user): void
                         </div>
                         <?php endif; ?>
                         <?= $tableOk ? donate_status_warning_html($pdo) : '' ?>
-                        <p class="dn-muted">Кнопка на сторінці <a href="donate.php" target="_blank" rel="noopener">donate.php</a> з'являється, коли сторінку ввімкнено й вставлено посилання на банку. Інакше пункт «Підтримати проєкт» у підвалі веде на сторінку з нейтральним текстом «Скоро».</p>
+                        <p class="dn-muted">Кнопка банки на сторінці <a href="donate.php" target="_blank" rel="noopener">donate.php</a> з'являється, коли сторінку ввімкнено й вставлено посилання; блок картки — коли номер заповнено й увімкнено «Показувати номер». Інакше пункт «Підтримати проєкт» у підвалі веде на сторінку з нейтральним текстом «Скоро».</p>
                         <p class="dn-muted">Облік отриманих донатів (історія для користувачів у кабінеті): <a href="crm-donations.php">CRM → Донати</a>.</p>
 
                         <form method="post" action="donations-admin-action.php" class="dn-form" autocomplete="off">
@@ -69,7 +70,14 @@ function donations_admin_render(PDO $pdo, array $user): void
                             <h3 class="dn-h3">Посилання на банку</h3>
                             <?= $field('donate_jar_url', 'лише https:// на send.monobank.ua або monobank.ua', 'https://send.monobank.ua/jar/…') ?>
                             <label class="dn-check"><input type="checkbox" name="donate_show_qr" value="1"<?= $cfg['donate_show_qr'] === '1' ? ' checked' : '' ?>> <?= $e($labels['donate_show_qr']) ?></label>
-                            <p class="dn-muted">Номер картки, IBAN та інші реквізити на сайті не публікуються — лише це посилання.</p>
+
+                            <h3 class="dn-h3">Номер картки monobank</h3>
+                            <input type="hidden" name="donate_card_form" value="1">
+                            <?= $field('donate_card_number', '16 цифр, можна з пробілами', '0000 0000 0000 0000') ?>
+                            <p class="dn-hint">⚠ Номер бачать усі відвідувачі сторінки донатів.</p>
+                            <label class="dn-check"><input type="checkbox" name="donate_show_card" value="1"<?= $cfg['donate_show_card'] === '1' ? ' checked' : '' ?>> <?= $e($labels['donate_show_card']) ?></label>
+                            <?= $field('donate_card_holder', 'як показувати під номером, напр. ім\'я та прізвище', '') ?>
+                            <p class="dn-muted">IBAN, SWIFT та інші реквізити на сайті не публікуються.</p>
 
                             <h3 class="dn-h3">Тексти</h3>
                             <?= $field('donate_text_uk', 'показується під вступом українською', '', true) ?>
@@ -86,6 +94,8 @@ function donations_admin_render(PDO $pdo, array $user): void
                 .dn-admin a:hover { color: #ffffff; }
                 .dn-muted, .dn-admin small { color: #c9d3f2; font-size: 0.85rem; }
                 .dn-h3 { margin: 22px 0 10px; font-size: 1.02rem; }
+                .dn-hint { margin: -6px 0 14px; padding: 8px 12px; border-radius: 10px; font-size: 0.85rem;
+                    background: rgba(251, 191, 36, 0.14); border: 1px solid rgba(251, 191, 36, 0.5); color: #ffffff; }
                 .dn-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
                 .dn-field { display: block; margin: 0 0 14px; min-width: 0; }
                 .dn-field > span { display: block; margin-bottom: 6px; font-size: 0.88rem; font-weight: 600; }

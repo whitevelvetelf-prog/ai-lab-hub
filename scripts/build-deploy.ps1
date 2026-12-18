@@ -272,6 +272,21 @@ $files = $files | Select-Object -Unique | Sort-Object
 #  * no shipped file may contain a real monobank jar link or write donate_* keys / wipe site_settings via SQL.
 # A release therefore can never overwrite or blank the donation link.
 $donateProblems = @()
+# A real-looking card number (16 digits, optionally grouped by 4, valid Luhn, not all zeros) must never ship.
+function Test-CardLike([string]$text) {
+    foreach ($m in [regex]::Matches($text, '(?<![\d])\d{4}([ -]?)\d{4}\1\d{4}\1\d{4}(?![\d])')) {
+        $d = ($m.Value -replace '\D', '')
+        if ($d -match '^0+$') { continue }
+        $sum = 0; $dbl = $false
+        for ($i = $d.Length - 1; $i -ge 0; $i--) {
+            $n = [int][string]$d[$i]
+            if ($dbl) { $n *= 2; if ($n -gt 9) { $n -= 9 } }
+            $sum += $n; $dbl = -not $dbl
+        }
+        if ($sum % 10 -eq 0) { return $true }
+    }
+    return $false
+}
 foreach ($rel in $files) {
     if ($rel -match '^config/' -and $rel -ne 'config/languages.php' -and -not ($IncludeMarketplace -and $rel -eq 'config/marketplace.php')) {
         $donateProblems += "config file in archive: $rel"
@@ -283,6 +298,9 @@ foreach ($rel in $files) {
     $text = [System.IO.File]::ReadAllText($full, [System.Text.Encoding]::UTF8)
     if ($text -match 'https://(send\.)?monobank\.ua/jar/[A-Za-z0-9]{6,}') {
         $donateProblems += "real monobank jar link in: $rel"
+    }
+    if ($rel -notmatch '/vendor/' -and (Test-CardLike $text)) {
+        $donateProblems += "card-like number (16 digits, valid Luhn) in: $rel"
     }
     if ($rel -match '\.sql$' -and ($text -match "(?is)(INSERT|REPLACE|UPDATE)[^;]*site_settings[^;]*'donate_" -or $text -match '(?is)(DROP\s+TABLE|TRUNCATE|DELETE\s+FROM|REPLACE\s+INTO)[^;]*site_settings')) {
         $donateProblems += "SQL may overwrite donation settings: $rel"
