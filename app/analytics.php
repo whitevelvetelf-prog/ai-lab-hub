@@ -19,6 +19,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/site-stats.php';
+require_once __DIR__ . '/session-policy.php';
 
 /** Анонімний хеш поточної сесії — не персональні дані, IP у явному вигляді не зберігається. */
 function analytics_session_hash(): string
@@ -37,7 +38,7 @@ function analytics_session_hash(): string
 function analytics_device_class(): string
 {
     $ua = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
-    if ($ua === '' || preg_match('~bot|crawl|spider|slurp|scrap|headless|lighthouse|pagespeed|preview|facebookexternalhit|curl|wget|python|java/|go-http|httpclient|okhttp|axios|node-fetch|monitor|uptime~i', $ua)) {
+    if (session_is_bot_ua($ua)) {   // той самий шаблон, за яким ботам не заводиться сесія (app/session-policy.php)
         return 'bot';
     }
     if (preg_match('~iPad|Tablet|PlayBook|Silk|Android(?!.*Mobile)~i', $ua)) {

@@ -17,7 +17,13 @@ app_canonical_redirect();
 /** Скільки живе вхід без активності (секунди): кукі й файл сесії. */
 const AUTH_SESSION_LIFETIME = 30 * 86400;
 
-if (session_status() === PHP_SESSION_NONE) {
+require_once __DIR__ . '/session-policy.php';
+
+if (session_status() === PHP_SESSION_NONE && PHP_SAPI !== 'cli' && session_should_skip($_SERVER, $_COOKIE, session_name())) {
+    // Бот без кукі сесії, лише читання: сесію не стартуємо — інакше кожен його запит лишав файл у storage/sessions
+    // на 30 днів (2026-12-19 вичерпали ліміт інодів хостингу). Порожній масив — код поводиться як з новим відвідувачем.
+    $_SESSION = [];
+} elseif (session_status() === PHP_SESSION_NONE) {
     // Кукі сесії: HttpOnly (JS не читає — XSS не краде сесію), SameSite=Lax (посилання з листа чи іншого сайту
     // несе кукі, міжсайтові POST — ні), Secure — коли запит по HTTPS. Домен не задаємо: кукі лише канонічного хоста.
     // Кукі постійна (30 днів), а не «до закриття браузера»: на iPhone застосунок з екрана «Додому» втрачає
