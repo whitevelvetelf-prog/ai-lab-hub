@@ -92,8 +92,13 @@ foreach (['/', '/catalog.php?sort=new', '/marketplace.php', '/blog.php', '/bugvi
             . ($bad ? ' [PHP-помилка]' : '') . (!$rtlOk ? ' [нема rtl]' : '') . (!$linksOk ? ' [посилання]' : '') . (!$langOk ? ' [lang]' : ''));
     }
 }
-[$code, $html] = fetch($base . '/?lang=zz');
-ok($code === 200 && !str_contains($html, '<b>Fatal error</b>'), 'невідома мова ?lang=zz — 200, без помилки й перенаправлення');
+// Сайт — лише увімкнені мови (uk + en): будь-який інший ?lang= → 301 на ту саму адресу без lang (українська), без помилки.
+$ch = curl_init($base . '/catalog.php?lang=zz&sort=new');
+curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_TIMEOUT => 30]);
+$html = (string) curl_exec($ch);
+$code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+$loc = (string) curl_getinfo($ch, CURLINFO_REDIRECT_URL);
+ok($code === 301 && str_ends_with($loc, '/catalog.php?sort=new') && !str_contains($html, '<b>Fatal error</b>'), 'невідома мова ?lang=zz — 301 на адресу без lang, без помилки');
 [$code] = fetch($base . '/catalog.php?lang=en');
 ok($code === 200, '?lang=en — сторінка одразу (200), без перенаправлення');
 

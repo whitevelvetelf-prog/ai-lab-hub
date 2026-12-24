@@ -97,9 +97,16 @@ function tr_row_fields(array $row): array
     return ['_' => [(string) $row['format'] === 'html' ? 'html' : 'text', $src]];
 }
 
-/** Записує готовий переклад рядка черги у його таблицю. @param array<string, string> $fields */
-function tr_store_row(PDO $pdo, array $row, array $fields): void
+/**
+ * Записує готовий переклад рядка черги у його таблицю. $source = 'manual' — переклад, написаний людиною / Claude
+ * (tools/translate-import.php): автопереклад його потім не перезаписує.
+ *
+ * @param array<string, string> $fields
+ */
+function tr_store_row(PDO $pdo, array $row, array $fields, string $source = 'auto'): void
 {
+    $source = $source === 'manual' ? 'manual' : 'auto';
+    $auto = $source === 'auto' ? 1 : 0;
     $tbl = (string) $row['tbl'];
     $keys = json_decode((string) $row['keys_json'], true);
     $lang = (string) $row['lang'];
@@ -108,7 +115,7 @@ function tr_store_row(PDO $pdo, array $row, array $fields): void
         throw new RuntimeException('bad keys_json');
     }
     if (in_array($tbl, ['ui_translations', 'product_translations', 'pricing_plan_translations', 'ad_creative_translations'], true)) {
-        translation_store($pdo, $tbl, $keys, $lang, (string) $fields['_'], 'auto', $hash);
+        translation_store($pdo, $tbl, $keys, $lang, (string) $fields['_'], $source, $hash);
 
         return;
     }
@@ -129,16 +136,18 @@ function tr_store_row(PDO $pdo, array $row, array $fields): void
             $params[':h'] = $hash;
             $upd[] = 'source_hash = IF(is_auto = 1, VALUES(source_hash), source_hash)';
         }
+        $upd[] = 'is_auto = IF(is_auto = 1, VALUES(is_auto), is_auto)';   // останнім: умови вище бачать старе значення
+        $params[':auto'] = $auto;
         $pdo->prepare('INSERT INTO mp_listing_translations (listing_id, lang, ' . implode(', ', $cols) . ', is_auto' . ($withHash ? ', source_hash' : '') . ')
-                       VALUES (:id, :lang, :' . implode(', :', $cols) . ', 1' . ($withHash ? ', :h' : '') . ')
+                       VALUES (:id, :lang, :' . implode(', :', $cols) . ', :auto' . ($withHash ? ', :h' : '') . ')
                        ON DUPLICATE KEY UPDATE ' . implode(', ', $upd))->execute($params);
 
         return;
     }
     if ($tbl === 'mp_category_translations') {
-        $pdo->prepare('INSERT INTO mp_category_translations (category_id, lang, name, is_auto) VALUES (:id, :l, :n, 1)
-                       ON DUPLICATE KEY UPDATE name = IF(is_auto = 1, VALUES(name), name)')
-            ->execute([':id' => (int) $keys['category_id'], ':l' => $lang, ':n' => mb_substr((string) $fields['_'], 0, 150)]);
+        $pdo->prepare('INSERT INTO mp_category_translations (category_id, lang, name, is_auto) VALUES (:id, :l, :n, :a)
+                       ON DUPLICATE KEY UPDATE name = IF(is_auto = 1, VALUES(name), name), is_auto = IF(is_auto = 1, VALUES(is_auto), is_auto)')
+            ->execute([':id' => (int) $keys['category_id'], ':l' => $lang, ':n' => mb_substr((string) $fields['_'], 0, 150), ':a' => $auto]);
 
         return;
     }
@@ -147,13 +156,14 @@ function tr_store_row(PDO $pdo, array $row, array $fields): void
             throw new RuntimeException('no title/html');
         }
         $pdo->prepare("INSERT INTO blog_translations (slug, lang, title, description, html, source_hash, source)
-                       VALUES (:s, :l, :t, :d, :h, :sh, 'auto')
+                       VALUES (:s, :l, :t, :d, :h, :sh, :src)
                        ON DUPLICATE KEY UPDATE title = IF(source = 'manual', title, VALUES(title)),
                            description = IF(source = 'manual', description, VALUES(description)),
                            html = IF(source = 'manual', html, VALUES(html)),
-                           source_hash = IF(source = 'manual', source_hash, VALUES(source_hash))")
+                           source_hash = IF(source = 'manual', source_hash, VALUES(source_hash)),
+                           source = IF(source = 'manual', source, VALUES(source))")
             ->execute([':s' => (string) $keys['slug'], ':l' => $lang, ':t' => mb_substr((string) $fields['title'], 0, 500),
-                ':d' => (string) ($fields['description'] ?? ''), ':h' => (string) $fields['html'], ':sh' => $hash]);
+                ':d' => (string) ($fields['description'] ?? ''), ':h' => (string) $fields['html'], ':sh' => $hash, ':src' => $source]);
 
         return;
     }
@@ -165,7 +175,8 @@ function tr_store_row(PDO $pdo, array $row, array $fields): void
  * ------------------------------------------------------------------------------------------------------------ */
 
 /**
- * Розбирає чергу. $opts: lang (лише ця мова), max_chars (ліміт запуску), dry_run, limit_rows, log (callable(string)).
+ * Розбирає чергу. $opts: lang (лише ця мова), max_chars (ліміт запуску), dry_run, limit_rows, only_ids (лише ці id черги),
+ * log (callable(string)).
  * @return array<string, mixed> статистика запуску
  */
 function tr_queue_process(array $opts = []): array
@@ -176,7 +187,6 @@ function tr_queue_process(array $opts = []): array
     $dry = !empty($opts['dry_run']);
     $GLOBALS['tr_run_id'] = $GLOBALS['tr_run_id'] ?? gmdate('ymdHis') . substr(bin2hex(random_bytes(2)), 0, 3);
     $GLOBALS['tr_usage_totals'] = [];
-    // Масове наповнення мов — тільки Gemini (tr_google_allowed): запасний Google тут не викликається.
     $GLOBALS['tr_queue_mode'] = true;
     $stats = ['rows' => 0, 'done' => 0, 'failed' => 0, 'skipped_budget' => 0, 'chars' => 0, 'batches' => 0, 'dry_run' => $dry, 'stopped' => null];
 
@@ -215,10 +225,15 @@ function tr_queue_process(array $opts = []): array
             $where .= ' AND lang = :lang';
             $params[':lang'] = (string) $opts['lang'];
         }
+        if (!empty($opts['only_ids']) && is_array($opts['only_ids'])) {
+            // лише ці рядки черги (тести: tests/translate-engine-tests.php)
+            $where .= ' AND id IN (' . implode(',', array_map('intval', $opts['only_ids'])) . ')';
+        }
         $enabled = array_keys(tr_enabled_languages());
         // Спершу те, що відвідувач бачить на кожній сторінці (написи інтерфейсу, гра), потім масове наповнення.
         $st = $pdo->prepare("SELECT * FROM translation_queue WHERE {$where}
-                             ORDER BY CASE WHEN tbl IN (" . TR_PRIORITY_TABLES_SQL . ") THEN 0 ELSE 1 END, id
+                             ORDER BY CASE WHEN tbl IN (" . TR_PRIORITY_TABLES_SQL . ") THEN 0 ELSE 1 END"
+                             . (tr_queue_has_hits() ? ', hits DESC' : '') . ", id
                              LIMIT " . max(1, (int) ($opts['limit_rows'] ?? 2000)));
         $st->execute($params);
         $rows = array_values(array_filter($st->fetchAll(PDO::FETCH_ASSOC), static fn(array $r): bool => in_array($r['lang'], $enabled, true)));
@@ -256,11 +271,11 @@ function tr_queue_process(array $opts = []): array
                     }
                     $stats['batches']++;
                     // У черзі лише відсутні або поставлені на перепереклад рядки — тож кеш не читаємо (refresh).
-                    $GLOBALS['tr_gemini_down'] = false;
+                    $GLOBALS['tr_engine_down'] = false;
                     $map = bv_tr_many(array_map(static fn(array $r): string => (string) $r['source_text'], $chunk), (string) $lang, true, true);
-                    if (!empty($GLOBALS['tr_gemini_down'])) {
-                        // Gemini недоступний — черга чекає: рядки лишаються pending без зарахованої спроби.
-                        $stats['stopped'] = 'gemini unavailable — queue waits';
+                    if (!empty($GLOBALS['tr_engine_down'])) {
+                        // Рушій недоступний (ліміт, пауза, ключ, вимкнено) — черга чекає: рядки pending без зарахованої спроби.
+                        $stats['stopped'] = 'translation unavailable — queue waits';
                         $stats['skipped_budget'] += count($chunk);
                         break 2;
                     }
@@ -299,8 +314,35 @@ function tr_queue_process(array $opts = []): array
             }
         }
 
+        // Один текст — один переклад: однакові шматки в черзі (тарифи «Free», повтори в описах) йдуть провайдеру раз,
+        // а вже перекладений колись текст (той самий sha1 оригіналу в product / pricing_plan / ui_translations)
+        // береться з кешу без запиту — символи не витрачаються.
+        $dupes = [];
+        foreach ($groups as $gk => $segs) {
+            [$gLang] = explode('|', $gk);
+            $memory = tr_memory_lookup($pdo, $gLang, array_map(static fn(array $sg): string => $sg[3], $segs));
+            $uniq = [];
+            foreach ($segs as $sg) {
+                $hk = sha1($sg[3]);
+                if (isset($memory[$hk])) {
+                    $plan[$sg[0]][$sg[1]]['res'][$sg[2]] = $memory[$hk];
+                    $stats['memory'] = ($stats['memory'] ?? 0) + 1;
+                    continue;
+                }
+                if (isset($uniq[$hk])) {
+                    $dupes[] = [$uniq[$hk], $sg];
+                    continue;
+                }
+                $uniq[$hk] = $sg;
+            }
+            $groups[$gk] = array_values($uniq);
+            if ($groups[$gk] === []) {
+                unset($groups[$gk]);
+            }
+        }
+
         $attempted = [];
-        $waiting = [];   // рядки з пакета, на якому Gemini був недоступний: чекають, спроба не рахується
+        $waiting = [];   // рядки з пакета, на якому рушій був недоступний: чекають, спроба не рахується
         if ($stats['stopped'] !== null) {
             $groups = [];
         }
@@ -323,11 +365,11 @@ function tr_queue_process(array $opts = []): array
                     foreach ($batch as $n => $s) {
                         $plan[$s[0]][$s[1]]['res'][$s[2]] = $res[$n] ?? null;
                     }
-                    if ($res === null && !empty($GLOBALS['tr_gemini_down'])) {
+                    if ($res === null && !empty($GLOBALS['tr_engine_down'])) {
                         foreach ($batch as $s) {
                             $waiting[$s[0]] = true;
                         }
-                        $stats['stopped'] = 'gemini unavailable — queue waits';
+                        $stats['stopped'] = 'translation unavailable — queue waits';
                     }
                     $log(sprintf('%s: batch of %d texts, %d chars → %s', $lang, count($batch), $bchars,
                         $res === null ? 'FAILED' : count(array_filter($res, static fn($x) => $x !== null)) . ' ok'));
@@ -353,6 +395,16 @@ function tr_queue_process(array $opts = []): array
             $flush();
             if ($stats['stopped'] !== null) {
                 break;
+            }
+        }
+
+        foreach ($dupes as [$first, $dup]) {
+            $plan[$dup[0]][$dup[1]]['res'][$dup[2]] = $plan[$first[0]][$first[1]]['res'][$first[2]] ?? null;
+            if (isset($attempted[$first[0]])) {
+                $attempted[$dup[0]] = true;
+            }
+            if (isset($waiting[$first[0]])) {
+                $waiting[$dup[0]] = true;
             }
         }
 
@@ -397,6 +449,37 @@ function tr_queue_process(array $opts = []): array
     $stats['usage'] = $GLOBALS['tr_usage_totals'] ?? [];
 
     return $stats;
+}
+
+/**
+ * Пам'ять перекладів: готові переклади цих текстів мовою $lang (за sha1 оригіналу в таблицях із source_hash).
+ * @param list<string> $texts
+ * @return array<string, string> sha1(текст) => переклад
+ */
+function tr_memory_lookup(PDO $pdo, string $lang, array $texts): array
+{
+    $hashes = array_values(array_unique(array_map('sha1', $texts)));
+    $out = [];
+    foreach (['product_translations', 'pricing_plan_translations', 'ui_translations'] as $tbl) {
+        if ($hashes === [] || !translation_has_hash($pdo, $tbl)) {
+            continue;
+        }
+        foreach (array_chunk($hashes, 300) as $chunk) {
+            try {
+                $in = implode(',', array_fill(0, count($chunk), '?'));
+                $st = $pdo->prepare("SELECT source_hash, translated_text FROM {$tbl} WHERE lang = ? AND source_hash IN ({$in}) AND translated_text <> ''");
+                $st->execute(array_merge([$lang], $chunk));
+                foreach ($st->fetchAll(PDO::FETCH_NUM) as [$h, $t]) {
+                    $out[(string) $h] ??= (string) $t;
+                }
+            } catch (Throwable $e) {
+                // таблиці нема — без пам'яті
+            }
+        }
+        $hashes = array_values(array_diff($hashes, array_keys($out)));
+    }
+
+    return $out;
 }
 
 /* --------------------------------------------------------------------------------------------------------------
@@ -563,6 +646,15 @@ function tr_fill_language(string $lang, bool $dryRun = false): array
     $pdo = tr_pdo();
     $out = ['lang' => $lang, 'items' => 0, 'chars' => 0, 'sections' => []];
     if ($lang === translation_source_lang() || !isset(tr_languages()[$lang])) {
+        $out['estimate'] = tr_estimate_cost(0, 0);
+
+        return $out;
+    }
+    // Фонове масове наповнення мови вимкнене (безкоштовні ліміти): перекладається лише те, що відкривають відвідувачі,
+    // а наявний каталог — пакетами вручну (tools/translate-export.php / translate-import.php). Увімкнути — bulk_fill => true
+    // у config/translation-settings.php.
+    if (!$dryRun && empty(tr_settings()['bulk_fill'])) {
+        $out['error'] = 'bulk fill is disabled';
         $out['estimate'] = tr_estimate_cost(0, 0);
 
         return $out;

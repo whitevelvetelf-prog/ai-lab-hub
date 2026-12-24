@@ -5,9 +5,10 @@ declare(strict_types=1);
 /**
  * AI LAB HUB — CRM: переклад сайту (лише admin, роль перевіряється за БД).
  *
- *   1. Стан: ключ Gemini, модель, черга, символи й вартість за сьогодні / місяць, ліміти.
- *   2. Мови (таблиця languages): увімкнути / вимкнути без зміни коду, порядок у перемикачі (sort_order), заповненість у %, черга, dry-run
- *      («скільки символів піде на мову X») і «поставити все в чергу» (наповнення нової мови).
+ *   1. Стан: активний і запасний провайдер (DeepL Free / Google), ключі (маска — останні 4 символи), використано / ліміт
+ *      символів за місяць, попередження на 80 % і 100 %, пауза після збоїв, остання помилка, кнопка «Вимкнути переклад».
+ *   2. Мови: лише увімкнені в config/translation.php (uk + en) — заповненість у %, черга, dry-run. Вмикання інших мов і
+ *      «поставити все в чергу» приховано (довідник languages лишається для майбутнього).
  *   3. «Розібрати чергу зараз» — невеликою порцією (на хостингу, якщо cron ще не налаштовано).
  *   4. Глосарій (translation_glossary): терміни, що не перекладаються або мають фіксований переклад. Без видалення —
  *      лише вимкнення.
@@ -54,7 +55,26 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $ready) {
     $lang = (string) ($_POST['lang'] ?? '');
     $known = isset(tr_languages()[$lang]);
     $flash = ['ok' => false, 'msg' => 'Невідома дія.'];
-    if ($action === 'toggle' && $known && $lang !== $src) {
+    $enabledCodes = tr_enabled_codes();
+    if ($action === 'tr_off' || $action === 'tr_on') {
+        if (!tr_control_ready()) {
+            $flash = ['ok' => false, 'msg' => 'Спершу застосуйте міграцію database/migration-2026-12-24-translation-providers.sql.'];
+        } else {
+            tr_set_switched_off($action === 'tr_off');
+            if ($action === 'tr_on') {
+                foreach (['deepl', 'google', 'gemini'] as $pn) {
+                    tr_state_save($pn, ['paused_until' => null, 'fail_count' => 0]);
+                }
+            }
+            $flash = ['ok' => true, 'msg' => $action === 'tr_off'
+                ? 'Машинний переклад вимкнено: нові тексти не перекладаються, сайт показує готові переклади або оригінал.'
+                : 'Машинний переклад увімкнено (паузи після збоїв скинуто).'];
+        }
+    } elseif (in_array($action, ['toggle', 'fill', 'bv_redo'], true) && !in_array($lang, $enabledCodes, true)) {
+        $flash = ['ok' => false, 'msg' => 'Сайт працює лише мовами ' . implode(', ', $enabledCodes) . ' (enabled_languages у config/translation.php).'];
+    } elseif ($action === 'fill' && empty($cfg['bulk_fill'])) {
+        $flash = ['ok' => false, 'msg' => 'Фонове масове наповнення вимкнене: каталог перекладається пакетами вручну (tools/translate-export.php → tools/translate-import.php).'];
+    } elseif ($action === 'toggle' && $known && $lang !== $src) {
         $on = (int) ($_POST['on'] ?? 0) === 1 ? 1 : 0;
         $pdo->prepare('UPDATE languages SET is_enabled = :on WHERE code = :c')->execute([':on' => $on, ':c' => $lang]);
         $flash = ['ok' => true, 'msg' => ($on ? 'Увімкнено' : 'Вимкнено') . ' мову ' . $lang . '.'
@@ -71,7 +91,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $ready) {
         @set_time_limit(120);
         $res = tr_fill_language($lang, $action === 'dry');
         if (isset($res['error'])) {
-            $flash = ['ok' => false, 'msg' => 'Мова ' . $lang . ' вимкнена — спершу увімкніть її (або порахуйте dry-run).'];
+            $flash = ['ok' => false, 'msg' => 'Не поставлено в чергу: ' . $res['error'] . '.'];
         } else {
             $parts = [];
             foreach ($res['sections'] as $sec => $s) {
@@ -79,11 +99,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $ready) {
                     $parts[] = $sec . ': ' . $s['items'] . ' (' . number_format($s['chars'], 0, ',', ' ') . ' симв.)';
                 }
             }
-            $est = $res['estimate'];
-            $flash = ['ok' => true, 'msg' => ($action === 'dry' ? 'Dry-run ' : 'У черзі — ') . $lang . ': ' . $res['items'] . ' текстів, '
-                . number_format($res['chars'], 0, ',', ' ') . ' символів. Орієнтовно Gemini $' . number_format($est['usd_gemini'], 2)
-                . ' (~' . number_format($est['input_tokens'] + $est['output_tokens'], 0, ',', ' ') . ' токенів), Google Translate $'
-                . number_format($est['usd_google'], 2) . '.' . ($parts !== [] ? ' ' . implode('; ', $parts) . '.' : '')];
+            $flash = ['ok' => true, 'msg' => ($action === 'dry' ? 'Dry-run ' : 'У черзі — ') . $lang . ': ' . $res['items'] . ' текстів без перекладу, '
+                . number_format($res['chars'], 0, ',', ' ') . ' символів.' . ($parts !== [] ? ' ' . implode('; ', $parts) . '.' : '')];
         }
     } elseif ($action === 'bv_redo' && $known && $lang !== $src) {
         @set_time_limit(120);
@@ -123,7 +140,8 @@ $flash = $_SESSION['tr_admin_flash'] ?? null;
 unset($_SESSION['tr_admin_flash']);
 
 // ---- Дані для звіту
-$langs = tr_languages(true);
+$langs = array_intersect_key(tr_languages(true), array_flip(tr_enabled_codes()));
+$status = tr_status_summary();
 $queue = [];
 $usage = ['today' => [], 'month' => [], 'all' => []];
 $cover = [];
@@ -188,19 +206,11 @@ if ($ready) {
         $cover[$code] = $den > 0 ? min(100, (int) floor($num / $den * 100)) : 0;
     }
 }
-$cost = static function (array $u) use ($cfg): float {
-    $g = $u['gemini'] ?? ['in' => 0, 'out' => 0];
-    $gg = $u['google'] ?? ['chars' => 0];
-
-    return $g['in'] / 1e6 * (float) $cfg['gemini']['price_input_per_m'] + $g['out'] / 1e6 * (float) $cfg['gemini']['price_output_per_m']
-        + $gg['chars'] / 1e6 * (float) $cfg['google']['price_per_m_chars'];
-};
 $charsToday = array_sum(array_column($usage['today'], 'chars'));
 $pending = array_sum(array_map(static fn(array $q): int => $q['pending'] ?? 0, $queue));
 $failedN = array_sum(array_map(static fn(array $q): int => $q['failed'] ?? 0, $queue));
 $e = static fn(mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES);
 $fmt = static fn(int|float $n): string => number_format((float) $n, 0, ',', ' ');
-$enabledN = count(array_filter($langs, static fn(array $l): bool => $l['is_enabled'] === 1));
 ?>
 <!DOCTYPE html>
 <html lang="uk">
@@ -218,6 +228,8 @@ $enabledN = count(array_filter($langs, static fn(array $l): bool => $l['is_enabl
         .tr-sort input { width: 64px; padding: 4px 6px; }
         .tr-flash { margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; }
         .tr-flash--ok { background: rgba(52, 211, 153, .15); border: 1px solid rgba(52, 211, 153, .5); }
+        .tr-flash--warn { background: rgba(251, 191, 36, .15); border: 1px solid rgba(251, 191, 36, .55); }
+        .tr-btn--danger { background: #b91c1c; }
         .tr-flash--error { background: rgba(248, 113, 113, .15); border: 1px solid rgba(248, 113, 113, .55); }
         .tr-bar { display: inline-block; width: 90px; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .12); vertical-align: middle; overflow: hidden; }
         .tr-bar > i { display: block; height: 100%; background: linear-gradient(90deg, #2116ad, #5b8cff); }
@@ -234,7 +246,7 @@ $enabledN = count(array_filter($langs, static fn(array $l): bool => $l['is_enabl
 <main class="rep">
     <a class="rep__back" href="account.php#acc-crm">← Кабінет</a>
     <h1 class="rep__title">Переклад сайту</h1>
-    <p class="rep__sub">Основний рушій — Gemini (<?= $e($cfg['gemini']['model']) ?>), запасний — Google Translate. Відвідувач ніколи не чекає на API: чого ще нема — показується англійською (або мовою оригіналу) і стає в чергу; чергу розбирає cron кожні 5 хв. Налаштування й ліміти — config/translation-settings.php.</p>
+    <p class="rep__sub">Основний провайдер — <b><?= $e($status['provider']) ?></b>, запасний — <b><?= $e($status['fallback']) ?></b> (config/translation.php). Мови сайту: <?= $e(implode(', ', $status['languages'])) ?>. Відвідувач ніколи не чекає на API: чого ще нема — показується мовою оригіналу з позначкою і стає в чергу; чергу розбирає cron кожні 5 хв. Кожен провайдер — лише в межах місячного ліміту символів; вичерпано → оригінал, без платного продовження.</p>
 
     <?php if (is_array($flash)): ?>
     <div class="tr-flash <?= !empty($flash['ok']) ? 'tr-flash--ok' : 'tr-flash--error' ?>" role="status"><?= $e($flash['msg'] ?? '') ?></div>
@@ -244,17 +256,52 @@ $enabledN = count(array_filter($langs, static fn(array $l): bool => $l['is_enabl
     <div class="tr-flash tr-flash--error">Таблиць перекладу ще нема — застосуйте database/migration-2026-12-13-translation-engine.sql у phpMyAdmin.</div>
     <?php else: ?>
 
+    <?php if (!$status['ready']): ?>
+    <div class="tr-flash tr-flash--error">Таблиць лічильника ще нема — застосуйте database/migration-2026-12-24-translation-providers.sql. До того машинний переклад не запускається (сайт показує оригінал).</div>
+    <?php endif; ?>
+    <?php if ($status['off']): ?>
+    <div class="tr-flash tr-flash--error">Машинний переклад ВИМКНЕНО кнопкою. Нові тексти не перекладаються; сайт показує готові переклади або оригінал.</div>
+    <?php elseif ($status['paused_until'] !== null): ?>
+    <div class="tr-flash tr-flash--error">Переклад на паузі до <?= $e($status['paused_until']) ?> UTC після збоїв поспіль<?= $status['last_error'] ? ' (' . $e($status['last_error']) . ')' : '' ?>.</div>
+    <?php endif; ?>
+    <?php foreach ($status['providers'] as $pn => $ps): if (!in_array($pn, $status['chain'], true) || $ps['limit'] <= 0) { continue; } ?>
+        <?php if ($ps['pct'] >= 100): ?>
+    <div class="tr-flash tr-flash--error" role="alert"><?= $e($pn) ?>: місячний ліміт вичерпано (<?= $fmt($ps['used']) ?> / <?= $fmt($ps['limit']) ?> символів). Нові переклади цим провайдером не запускаються до 1-го числа.</div>
+        <?php elseif ($ps['pct'] >= $status['warn_percent']): ?>
+    <div class="tr-flash tr-flash--warn" role="alert"><?= $e($pn) ?>: використано <?= (int) $ps['pct'] ?> % місячного ліміту (<?= $fmt($ps['used']) ?> / <?= $fmt($ps['limit']) ?> символів).</div>
+        <?php endif; ?>
+    <?php endforeach; ?>
+
+    <h2 class="rep__h2">Провайдери · <?= $e($status['month']) ?></h2>
+    <div class="rep-table-wrap">
+        <table class="rep-table">
+            <thead><tr><th>Провайдер</th><th>Роль</th><th>Ключ</th><th>Використано / ліміт за місяць</th><th>Стан</th><th>Остання помилка</th></tr></thead>
+            <tbody>
+            <?php foreach ($status['providers'] as $pn => $ps): if ($ps['role'] === '—' && !$ps['configured']) { continue; } ?>
+            <tr>
+                <td><?= $e($pn) ?></td>
+                <td><?= $e($ps['role']) ?></td>
+                <td><?= $e($ps['key_mask']) ?></td>
+                <td><span class="tr-bar"><i style="width: <?= min(100, (int) $ps['pct']) ?>%<?= $ps['pct'] >= 100 ? '; background: #f87171' : ($ps['pct'] >= $status['warn_percent'] ? '; background: #fbbf24' : '') ?>"></i></span>
+                    <?= $fmt($ps['used']) ?> / <?= $fmt($ps['limit']) ?> (<?= (int) $ps['pct'] ?> %)</td>
+                <td><?= $ps['paused_until'] !== null ? 'пауза до ' . $e($ps['paused_until']) : (!$ps['configured'] ? 'нема ключа' : 'готовий') ?><?= $ps['last_ok_at'] ? '<br><span class="tr-muted">успіх: ' . $e($ps['last_ok_at']) . '</span>' : '' ?></td>
+                <td class="tr-muted"><?= $ps['last_error'] ? $e($ps['last_error']) . ' · ' . $e($ps['last_error_at']) : '—' ?></td>
+            </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+    <p style="margin-top: 12px;">
+        <form method="post" class="tr-inline"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="action" value="<?= $status['off'] ? 'tr_on' : 'tr_off' ?>">
+            <button class="tr-btn<?= $status['off'] ? '' : ' tr-btn--danger' ?>" type="submit"><?= $status['off'] ? 'Увімкнути переклад' : 'Вимкнути переклад' ?></button></form>
+    </p>
+
     <div class="rep-cards">
-        <div class="rep-card"><p class="rep-card__label">Ключ Gemini</p><p class="rep-card__value"><?= tr_gemini_key() !== '' ? 'є' : 'нема' ?></p></div>
-        <div class="rep-card"><p class="rep-card__label">Увімкнено мов</p><p class="rep-card__value"><?= $enabledN ?> / <?= count($langs) ?></p></div>
+        <div class="rep-card"><p class="rep-card__label">Мови сайту</p><p class="rep-card__value"><?= $e(implode(' + ', $status['languages'])) ?></p></div>
         <div class="rep-card"><p class="rep-card__label">У черзі</p><p class="rep-card__value"><?= $fmt($pending) ?></p></div>
         <div class="rep-card"><p class="rep-card__label">Не перекладаються</p><p class="rep-card__value"><?= $fmt($failedN) ?></p></div>
         <div class="rep-card"><p class="rep-card__label">Символів сьогодні (ліміт)</p><p class="rep-card__value"><?= $fmt($charsToday) ?> <span class="tr-muted">/ <?= $fmt((int) $cfg['daily_max_chars']) ?></span></p></div>
-        <div class="rep-card"><p class="rep-card__label">Google сьогодні (ліміт) · за весь час</p><p class="rep-card__value"><?= $fmt($usage['today']['google']['chars'] ?? 0) ?> <span class="tr-muted">/ <?= $fmt((int) $cfg['google']['daily_max_chars']) ?> · <?= $fmt($usage['all']['google']['chars'] ?? 0) ?> симв.</span></p></div>
-        <div class="rep-card"><p class="rep-card__label">Витрати сьогодні</p><p class="rep-card__value">$<?= number_format($cost($usage['today']), 2) ?></p></div>
-        <div class="rep-card"><p class="rep-card__label">Витрати за місяць</p><p class="rep-card__value">$<?= number_format($cost($usage['month']), 2) ?></p></div>
     </div>
-    <p class="tr-muted">Вартість — орієнтовна, за токенами з відповідей Gemini і цінами в config/translation-settings.php ($<?= $e($cfg['gemini']['price_input_per_m']) ?> / $<?= $e($cfg['gemini']['price_output_per_m']) ?> за 1 млн вхідних / вихідних токенів).</p>
     <?php foreach (['today' => 'Сьогодні', 'month' => 'Цей місяць', 'all' => 'За весь час'] as $k => $label): if ($usage[$k] === []) { continue; } ?>
     <p class="tr-muted"><?= $label ?>: <?php foreach ($usage[$k] as $p => $u): ?><?= $e($p) ?> — <?= $fmt($u['calls']) ?> запитів, <?= $fmt($u['chars']) ?> симв., <?= $fmt($u['in']) ?> / <?= $fmt($u['out']) ?> токенів, помилок <?= $u['err'] ?>; <?php endforeach; ?></p>
     <?php endforeach; ?>
@@ -268,35 +315,24 @@ $enabledN = count(array_filter($langs, static fn(array $l): bool => $l['is_enabl
     </p>
 
     <h2 class="rep__h2">Мови</h2>
-    <p class="rep__sub">Увімкнена мова одразу з'являється в перемикачі на всіх сторінках. Порядок — менше число стоїть вище в списку мов перемикача. Заповненість — приблизна: готові переклади / усі тексти сайту (інтерфейс, картки й тарифи, категорії, Marketplace, блог, Bugville). Dry-run рахує, скільки символів і грошей піде на мову, без запитів до API.</p>
-    <input type="search" class="tr-filter" id="trFilter" placeholder="Знайти мову…" aria-label="Знайти мову">
+    <p class="rep__sub">Сайт працює лише мовами з enabled_languages (config/translation.php). Заповненість — приблизна: готові переклади / усі тексти сайту. Dry-run рахує, скільки текстів і символів ще без перекладу, без запитів до API. Наявний каталог перекладається пакетами вручну: tools/translate-export.php → tools/translate-import.php.</p>
     <div class="rep-table-wrap">
         <table class="rep-table" id="trLangs">
             <thead><tr><th>Мова</th><th>Код</th><th>Напрям</th><th>Порядок</th><th>Заповненість</th><th class="num">Черга</th><th>Стан</th><th>Дії</th></tr></thead>
             <tbody>
-            <?php foreach ($langs as $code => $l): $isSrc = $code === $src; $on = $l['is_enabled'] === 1 || $isSrc; ?>
-            <tr class="<?= $on ? '' : 'tr-off' ?>" data-q="<?= $e(mb_strtolower($l['name_native'] . ' ' . $l['name_en'] . ' ' . $code)) ?>">
+            <?php foreach ($langs as $code => $l): $isSrc = $code === $src; ?>
+            <tr data-q="<?= $e(mb_strtolower($l['name_native'] . ' ' . $l['name_en'] . ' ' . $code)) ?>">
                 <td><?= $e($l['name_native']) ?> <span class="tr-muted"><?= $e($l['name_en']) ?></span></td>
                 <td><?= $e($code) ?></td>
                 <td><?= $e($l['dir']) ?></td>
-                <td><form method="post" class="tr-inline tr-sort"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="action" value="sort"><input type="hidden" name="lang" value="<?= $e($code) ?>">
-                    <input type="number" name="sort_order" value="<?= (int) $l['sort_order'] ?>" min="0" max="9999" step="1" aria-label="Порядок мови <?= $e($code) ?>">
-                    <button class="tr-btn tr-btn--ghost" type="submit">OK</button></form></td>
+                <td><?= (int) $l['sort_order'] ?></td>
                 <td><?php if ($isSrc): ?>оригінал<?php else: ?><span class="tr-bar"><i style="width: <?= (int) ($cover[$code] ?? 0) ?>%"></i></span> ≈<?= (int) ($cover[$code] ?? 0) ?>%<?php endif; ?></td>
                 <td class="num"><?= $fmt($queue[$code]['pending'] ?? 0) ?><?php if (!empty($queue[$code]['failed'])): ?> <span class="tr-muted">(+<?= (int) $queue[$code]['failed'] ?> помилок)</span><?php endif; ?></td>
-                <td><?= $isSrc ? 'оригінал' : ($on ? 'увімкнена' : 'вимкнена') ?></td>
+                <td><?= $isSrc ? 'оригінал' : 'увімкнена' ?></td>
                 <td>
                     <?php if (!$isSrc): ?>
-                    <form method="post" class="tr-inline"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="action" value="toggle"><input type="hidden" name="lang" value="<?= $e($code) ?>"><input type="hidden" name="on" value="<?= $on ? 0 : 1 ?>">
-                        <button class="tr-btn<?= $on ? ' tr-btn--ghost' : '' ?>" type="submit"><?= $on ? 'Вимкнути' : 'Увімкнути' ?></button></form>
                     <form method="post" class="tr-inline"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="action" value="dry"><input type="hidden" name="lang" value="<?= $e($code) ?>">
                         <button class="tr-btn tr-btn--ghost" type="submit">Dry-run</button></form>
-                    <?php if ($on): ?>
-                    <form method="post" class="tr-inline"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="action" value="fill"><input type="hidden" name="lang" value="<?= $e($code) ?>">
-                        <button class="tr-btn tr-btn--ghost" type="submit" data-confirm="Поставити в чергу весь сайт мовою <?= $e($code) ?>? Перекладатиметься поступово, в межах лімітів.">Поставити все в чергу</button></form>
-                    <form method="post" class="tr-inline"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="action" value="bv_redo"><input type="hidden" name="lang" value="<?= $e($code) ?>">
-                        <button class="tr-btn tr-btn--ghost" type="submit" data-confirm="Перекласти Багвіль мовою <?= $e($code) ?> заново за поточними правилами (звертання, глосарій)? Ручні переклади не зміняться.">Перекласти Багвіль заново</button></form>
-                    <?php endif; ?>
                     <?php endif; ?>
                 </td>
             </tr>
@@ -306,7 +342,7 @@ $enabledN = count(array_filter($langs, static fn(array $l): bool => $l['is_enabl
     </div>
 
     <h2 class="rep__h2">Глосарій</h2>
-    <p class="rep__sub">Терміни, які Gemini не перекладає (порожній переклад) або перекладає завжди однаково. Мова «*» — для всіх мов. Назви продуктів у картках не перекладаються й без глосарію.</p>
+    <p class="rep__sub">Терміни, які провайдер не перекладає (порожній переклад) або перекладає завжди однаково. Мова «*» — для всіх мов. Назви продуктів у картках не перекладаються й без глосарію.</p>
     <div class="rep-table-wrap">
         <table class="rep-table">
             <thead><tr><th>Термін</th><th>Мова</th><th>Переклад</th><th>Примітка</th><th>Стан</th></tr></thead>

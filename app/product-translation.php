@@ -225,8 +225,13 @@ function product_localized_field(PDO $pdo, array $product, string $field, ?strin
         tr_enqueue('product_translations', ['product_id' => $pid, 'field_name' => $field], $lang, $source, 'text', (string) ($product['name'] ?? '') ?: null);
         $fb = tr_fallback_lang($lang);
         $alt = $fb !== null ? translation_lookup($pdo, 'product_translations', ['product_id' => $pid, 'field_name' => $field], $fb) : null;
+        if ($alt !== null && trim($alt['translated_text']) !== '') {
+            return $alt['translated_text'];
+        }
+        // Показуємо оригінал — product.php виводить позначку «Текст мовою оригіналу: UA».
+        $GLOBALS['tr_original_shown'] = true;
 
-        return $alt !== null && trim($alt['translated_text']) !== '' ? $alt['translated_text'] : $source;
+        return $source;
     }
     if (!product_retranslate_gate($pdo, $pid)) {
         return $source;

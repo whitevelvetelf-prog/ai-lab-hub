@@ -409,17 +409,13 @@ function bv_tr_many(array $texts, ?string $lang = null, bool $api = true, bool $
             // який масове наповнення мов (продукти, тарифи) не витрачає.
             $prevPriority = $GLOBALS['tr_priority_mode'] ?? false;
             $GLOBALS['tr_priority_mode'] = true;
-            // Короткі написи гри — єдине місце, де дозволено запасний Google (якщо Gemini недоступний; ліміт доби
-            // і довжина — tr_google_allowed). З черги (tr_queue_mode) — однаково тільки Gemini.
-            $prevGoogle = $GLOBALS['tr_allow_google'] ?? false;
-            $GLOBALS['tr_allow_google'] = true;
+            // Провайдери, місячний ліміт і пауза після збоїв — спільні для всього сайту (tr_translate()).
             try {
                 $res = tr_translate(array_map(static fn(string $t): string => bv_tr_is_html($t) ? bv_tr_prepare_html($t) : bv_tr_prepare($t),
                     array_values($chunk)), $lang, translation_source_lang(), 'html');
             } finally {
                 $GLOBALS['tr_context'] = null;
                 $GLOBALS['tr_priority_mode'] = $prevPriority;
-                $GLOBALS['tr_allow_google'] = $prevGoogle;
             }
             if ($res === null) {
                 break;   // мережа / ключ / ліміт доби — показуємо оригінал; рядки — у чергу (нижче)

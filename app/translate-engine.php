@@ -3,23 +3,28 @@
 declare(strict_types=1);
 
 /**
- * AI LAB HUB — рушій автоперекладу сайту: Gemini (основний) → Google Translate (запасний, лише короткі тексти
- * інтерфейсу з явним дозволом і денним лімітом, tr_google_allowed()) → оригінал + черга.
+ * AI LAB HUB — рушій автоперекладу сайту: провайдери за єдиним інтерфейсом (app/translation/providers.php) —
+ * основний і запасний з config/translation.php (за замовчуванням DeepL API Free → Google Cloud Translation),
+ * місячний ліміт символів на кожного (translation_usage), пауза після збоїв, кнопка «Вимкнути переклад»
+ * (app/translation/control.php). Вичерпано / вимкнено / нема ключа → сайт показує оригінал із позначкою, гроші не
+ * списуються: автоматичного переходу на платний тариф нема.
  *
  *   tr_translate($texts, $target, $source, $format, $hints) — переклад пакета текстів ланцюжком провайдерів;
  *       повертає список у тому ж порядку (null на місці тексту, який не вдалося перекласти) або null, якщо не
- *       вдалося нічого (немає ключів / ліміт доби / мережа). Кожен запит пишеться в translation_usage_log.
+ *       вдалося нічого (немає ключів / ліміт / мережа). Кожен запит пишеться в translation_usage_log (без тексту).
  *   tr_enqueue(...) — поставити текст у чергу (translation_queue). Відвідувач ніколи не чекає на API: сторінка, якій
  *       бракує перекладу, показує запасну мову (fallback_lang, якщо готова) або оригінал і ставить текст у чергу;
  *       чергу розбирає cron/translate-queue.php (app/translate-worker.php).
  *   tr_languages() / tr_enabled_languages() / tr_lang_dir() — довідник мов (таблиця languages, міграція № 47);
  *       до міграції — config/languages.php.
  *
- * Налаштування — config/translation-settings.php (модель, ліміти, розмір пакета). Ключі — config/gemini.php і
- * config/translation.php (обидва в .gitignore). Асистентка Еля (Claude API) цим рушієм не користується.
+ * Налаштування черги — config/translation-settings.php (розмір пакета, денний ліміт). Провайдери, ключі, місячні
+ * ліміти й мови — config/translation.php (у .gitignore). Ключ Елі (config/ai-assistant.php) переклад не використовує.
  */
 
 require_once __DIR__ . '/translation-cache.php';
+require_once __DIR__ . '/translation/control.php';
+require_once __DIR__ . '/translation/providers.php';
 
 /** Налаштування (config/translation-settings.php), один раз за запит. */
 function tr_settings(): array
@@ -108,14 +113,28 @@ function tr_languages(bool $reload = false): array
     return $rows;
 }
 
-/** Увімкнені мови (мова оригіналу — завжди). @return array<string, array<string, mixed>> */
+/**
+ * Увімкнені мови: лише ті, що в enabled_languages (config/translation.php, за замовчуванням uk + en), у порядку
+ * довідника. Прапорець is_enabled у таблиці languages більше не вмикає мову сам по собі — довідник і таблиці
+ * перекладів лишаються, щоб пізніше додати мову без міграцій (дописати код в enabled_languages).
+ *
+ * @return array<string, array<string, mixed>>
+ */
 function tr_enabled_languages(): array
 {
-    $src = translation_source_lang();
+    $codes = tr_enabled_codes();
+    $all = tr_languages();
     $out = [];
-    foreach (tr_languages() as $code => $r) {
-        if ($r['is_enabled'] === 1 || $code === $src) {
+    foreach ($all as $code => $r) {
+        if (in_array((string) $code, $codes, true)) {
             $out[$code] = $r;
+        }
+    }
+    foreach ($codes as $c) {
+        if (!isset($out[$c])) {
+            $label = strtoupper($c === 'uk' ? 'ua' : $c);
+            $out[$c] = ['code' => $c, 'name_native' => $label, 'name_en' => $label, 'dir' => 'ltr',
+                'switch_label' => $label, 'google_code' => $c, 'is_enabled' => 1, 'sort_order' => 0];
         }
     }
 
@@ -158,22 +177,33 @@ function tr_fallback_lang(string $lang): ?string
  * Ключі й глосарій
  * ------------------------------------------------------------------------------------------------------------ */
 
-/** Ключ Gemini (config/gemini.php) або '' — файлу нема / там заглушка. */
+/**
+ * Ключ Gemini ДЛЯ ПЕРЕКЛАДУ — лише config/translation.php → 'gemini' => ['api_key' => …]. Старий config/gemini.php
+ * більше не читається. Якщо вписано той самий ключ, що в Елі (config/ai-assistant.php), — '' (переклад не має
+ * витрачати квоту асистентки).
+ */
 function tr_gemini_key(): string
 {
     if (PHP_SAPI === 'cli' && isset($GLOBALS['tr_test_gemini_key']) && is_string($GLOBALS['tr_test_gemini_key'])) {
         return $GLOBALS['tr_test_gemini_key'];   // лише тести: «зіпсований» ключ
     }
-    static $key = null;
-    if ($key === null) {
-        $f = __DIR__ . '/../config/gemini.php';
-        $key = is_file($f) ? trim((string) require $f) : '';
-        if ($key === '' || str_starts_with($key, 'YOUR_')) {
-            $key = '';
+    $key = trim((string) (tr_provider_config()['gemini']['api_key'] ?? ''));
+    if (!tr_key_usable($key)) {
+        return '';
+    }
+    static $eli = null;
+    if ($eli === null) {
+        $eli = '';
+        $f = __DIR__ . '/../config/ai-assistant.php';
+        try {
+            $a = is_file($f) ? require $f : [];
+            $eli = is_array($a) ? trim((string) ($a['gemini_api_key'] ?? '')) : '';
+        } catch (Throwable $e) {
+            $eli = '';
         }
     }
 
-    return $key;
+    return $eli !== '' && hash_equals($eli, $key) ? '' : $key;
 }
 
 /**
@@ -410,9 +440,6 @@ function tr_google_protect(string $html, string $target, array $keep): string
             $rules[] = [tr_term_regex(trim($name)), trim($name)];
         }
     }
-    if ($rules === []) {
-        return $html;
-    }
     $bits = preg_split('~(<[^>]*>)~', $html, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$html];
     $inNo = 0;
     foreach ($bits as $i => $bit) {
@@ -427,9 +454,19 @@ function tr_google_protect(string $html, string $target, array $keep): string
         if ($inNo > 0 || trim($bit) === '') {
             continue;
         }
-        foreach ($rules as [$re, $rep]) {
-            $bit = (string) preg_replace_callback($re, static fn(): string => "\x01" . htmlspecialchars($rep, ENT_QUOTES | ENT_HTML5) . "\x02", $bit);
+        // URL і e-mail — як є (вони вже в тексті вузла, тож без повторного екранування).
+        $bit = (string) preg_replace('~(?:https?://|www\.)[^\s<>"\x01\x02]+[^\s<>".,;:!?)\]\x01\x02]|[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}~u', "\x01\$0\x02", $bit);
+        $parts = preg_split('~(\x01[^\x02]*\x02)~', $bit, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$bit];
+        foreach ($parts as $pi => $part) {
+            if ($pi % 2 === 1) {
+                continue;
+            }
+            foreach ($rules as [$re, $rep]) {
+                $part = (string) preg_replace_callback($re, static fn(): string => "\x01" . htmlspecialchars($rep, ENT_QUOTES | ENT_HTML5) . "\x02", $part);
+            }
+            $parts[$pi] = $part;
         }
+        $bit = implode('', $parts);
         $bits[$i] = str_replace(["\x01", "\x02"], ['<span translate="no" data-g="1">', '</span>'], $bit);
     }
 
@@ -440,50 +477,6 @@ function tr_google_protect(string $html, string $target, array $keep): string
 function tr_google_unprotect(string $html): string
 {
     return (string) preg_replace('~<span translate="no" data-g="1">(.*?)</span>~su', '$1', $html);
-}
-
-/**
- * Google Translate (запасний). Імена й терміни глосарію захищені (tr_google_protect); плейсхолдери й теги
- * перевіряються так само, як для Gemini.
- *
- * @param list<string> $texts
- * @param list<list<string>> $hints
- * @return list<string|null>|null
- */
-function tr_google_batch(array $texts, string $target, string $source, string $format, array &$usage, array $hints = []): ?array
-{
-    $usage += ['error' => null];
-    if (empty(tr_settings()['google']['enabled'])) {
-        $usage['error'] = 'google disabled';
-
-        return null;
-    }
-    $send = [];
-    foreach (array_values($texts) as $i => $t) {
-        $h = $format === 'html' ? $t : str_replace("\n", "<br>\n", htmlspecialchars($t, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-        $send[] = tr_google_protect($h, $target, $hints[$i] ?? []);
-    }
-    $res = google_translate_batch($send, tr_google_code($target), tr_google_code($source), 'html');
-    if ($res === null) {
-        $usage['error'] = 'google request failed: ' . (string) ($GLOBALS['google_translate_last_error'] ?? 'network');
-
-        return null;
-    }
-    $out = [];
-    foreach (array_values($texts) as $i => $src) {
-        $tr = $res[$i] ?? null;
-        if (is_string($tr)) {
-            $tr = tr_google_unprotect($tr);
-            if ($format === 'text') {
-                $tr = html_entity_decode((string) preg_replace('~\s*<br\s*/?>\s*\n?~i', "\n", $tr), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                // Google додає пробіл перед/після переносу — як в оригіналі: без крайових пробілів у рядках
-                $tr = (string) preg_replace('~[ \t]+\n~', "\n", $tr);
-            }
-        }
-        $out[] = is_string($tr) && tr_valid($src, $tr) ? $tr : null;
-    }
-
-    return $out;
 }
 
 /* --------------------------------------------------------------------------------------------------------------
@@ -527,42 +520,6 @@ function tr_chars_today(): int
  * Ланцюжок провайдерів
  * ------------------------------------------------------------------------------------------------------------ */
 
-/** Символів, перекладених через Google за поточну добу UTC (лише вдалі запити). */
-function tr_google_chars_today(): int
-{
-    try {
-        $st = tr_pdo()->prepare("SELECT COALESCE(SUM(chars), 0) FROM translation_usage_log WHERE provider = 'google' AND created_at >= :d AND ok = 1");
-        $st->execute([':d' => gmdate('Y-m-d 00:00:00')]);
-
-        return (int) $st->fetchColumn();
-    } catch (Throwable $e) {
-        return PHP_INT_MAX;   // не знаємо, скільки вже пішло — не ризикуємо
-    }
-}
-
-/**
- * Чи можна віддати ці тексти запасному Google: лише якщо викликач явно дозволив ($GLOBALS['tr_allow_google'] —
- * короткі тексти інтерфейсу), це не черга ($GLOBALS['tr_queue_mode']), кожен текст не довший за max_text_chars
- * і денний ліміт Google (google.daily_max_chars) не перевищено. Інакше — null + причина в $why.
- *
- * @param list<string> $texts
- */
-function tr_google_allowed(array $texts, ?string &$why = null): bool
-{
-    $g = tr_settings()['google'];
-    $limit = (int) $g['daily_max_chars'];
-    $why = match (true) {
-        empty($g['enabled']) || $limit <= 0 => 'google disabled',
-        !empty($GLOBALS['tr_queue_mode']) => 'queue: gemini only',
-        empty($GLOBALS['tr_allow_google']) => 'gemini only for this text',
-        max(array_map('mb_strlen', $texts)) > (int) $g['max_text_chars'] => 'too long for google',
-        tr_google_chars_today() + array_sum(array_map('mb_strlen', $texts)) > $limit => 'google daily limit ' . $limit . ' chars reached',
-        default => null,
-    };
-
-    return $why === null;
-}
-
 /**
  * Gemini недоступний (немає ключа, вимкнений, мережа, невалідний ключ, 429, 5xx) — а не «зіпсував відповідь». Черга в такому разі
  * чекає: спроби не рахуються, рядки не стають failed.
@@ -582,14 +539,6 @@ function tr_gemini_unavailable(?string $error): bool
 }
 
 /**
- * Переклад пакета: Gemini → (те, що не вдалося) Google → null на місці неперекладеного.
- * null замість списку — не вдалося нічого (немає ключів, ліміт доби, мережа).
- *
- * @param list<string> $texts
- * @param list<list<string>> $hints назви, які не перекладаються, для кожного тексту (необов'язково)
- * @return list<string|null>|null
- */
-/**
  * Денний ліміт символів для поточного запуску: daily_max_chars, а в пріоритетному режимі черги (лише тексти інтерфейсу
  * й гри, tr_queue_process) — ще й priority_reserve_chars зверху, щоб масове наповнення мови не блокувало інтерфейс.
  */
@@ -604,76 +553,124 @@ function tr_daily_limit(): int
     return $daily;
 }
 
+/**
+ * Переклад пакета ланцюжком провайдерів (tr_provider_chain(): основний → запасний) → null на місці неперекладеного.
+ * null замість списку — не вдалося нічого (вимкнено, пауза, нема ключів, місячний / денний ліміт, мережа);
+ * тоді $GLOBALS['tr_engine_down'] = true, і черга чекає без зарахованих спроб. Кожен провайдер — лише в межах
+ * свого місячного ліміту (рахуються символи, фактично відправлені провайдеру).
+ *
+ * @param list<string> $texts
+ * @param list<list<string>> $hints назви, які не перекладаються, для кожного тексту (необов'язково)
+ * @return list<string|null>|null
+ */
 function tr_translate(array $texts, string $target, string $source, string $format = 'text', array $hints = []): ?array
 {
     $texts = array_values($texts);
     if ($texts === []) {
         return [];
     }
-    // Лічильник звернень до API за запит (тести перевіряють, що готові сторінки його не викликають).
+    // Лічильник звернень до рушія за запит (тести перевіряють, що готові сторінки його не викликають).
     $GLOBALS['translation_api_calls'] = (int) ($GLOBALS['translation_api_calls'] ?? 0) + 1;
+    // «Рушій недоступний» (вимкнено / пауза / ліміт / нема ключа / збій усіх провайдерів): черга не рахує це спробою.
+    $GLOBALS['tr_engine_down'] = false;
+    $GLOBALS['tr_gemini_down'] = false;   // стара назва прапорця (app/translate-worker.php до 2026-12-24)
+    $down = static function (): void {
+        $GLOBALS['tr_engine_down'] = true;
+        $GLOBALS['tr_gemini_down'] = true;
+    };
     $format = $format === 'html' ? 'html' : 'text';
+    $enabled = tr_enabled_codes();
+    if ($target === $source || !in_array($target, $enabled, true) || !in_array($source, $enabled, true)) {
+        return null;   // лише між увімкненими мовами (uk ↔ en)
+    }
+    if (!tr_control_ready()) {
+        $down();
+        error_log('[translate] translation_usage / translation_provider_state missing — apply migration 49; translation is off');
+
+        return null;
+    }
+    if (tr_translation_switched_off() || tr_paused('_all')) {
+        $down();
+
+        return null;
+    }
     $chars = array_sum(array_map('mb_strlen', $texts));
     $daily = tr_daily_limit();
     if ($daily > 0 && tr_chars_today() + $chars > $daily) {
         tr_log_usage('limit', null, $target, count($texts), 0, 0, 0, false, 'daily limit ' . $daily . ' chars reached');
+        $down();
 
         return null;
     }
 
     $result = array_fill(0, count($texts), null);
-    $usage = [];
-    $GLOBALS['tr_gemini_down'] = false;
-    $gem = tr_gemini_batch($texts, $target, $source, $format, $hints, $usage);
-    if ($usage['error'] !== 'no gemini key' && $usage['error'] !== 'gemini disabled') {
-        $okCount = $gem === null ? 0 : count(array_filter($gem, static fn($x): bool => $x !== null));
-        tr_log_usage('gemini', $usage['model'], $target, count($texts), $gem === null ? 0 : $chars,
-            (int) $usage['input_tokens'], (int) $usage['output_tokens'], $gem !== null, $usage['error']);
-        if ($gem !== null) {
-            $result = $gem;
+    $errors = 0;
+    $tried = 0;
+    foreach (tr_provider_chain() as $name) {
+        $missing = array_keys(array_filter($result, static fn($x): bool => $x === null));
+        if ($missing === []) {
+            break;
         }
-        unset($okCount);
+        $prov = tr_provider($name);
+        if ($prov === null || !$prov->configured() || tr_paused($name)) {
+            continue;   // нема ключа / пауза після збоїв — наступний провайдер
+        }
+        $sub = array_map(static fn(int $i): string => $texts[$i], $missing);
+        $subHints = array_map(static fn(int $i): array => array_values(array_filter((array) ($hints[$i] ?? []), 'is_string')), $missing);
+        $opts = ['format' => $format, 'keep' => $subHints];
+        $need = $prov->charsFor($sub, $source, $target, $opts);
+        if (!tr_limit_allows($name, $need)) {
+            // Місячний ліміт (безкоштовний обсяг) — далі не перекладаємо цим провайдером, ніякого платного продовження.
+            tr_log_usage($name, null, $target, count($sub), 0, 0, 0, false, 'monthly limit ' . tr_monthly_limit($name) . ' chars reached');
+            continue;
+        }
+        $tried++;
+        try {
+            $res = $prov->translate($sub, $source, $target, $opts);
+            $sent = $prov->lastChars();
+            tr_usage_add($name, $sent, true);
+            tr_state_ok($name);
+            $gu = $name === 'gemini' ? (array) ($GLOBALS['tr_last_gemini_usage'] ?? []) : [];
+            $bad = count(array_filter($res, static fn($x): bool => $x === null));
+            tr_log_usage($name, $gu['model'] ?? null, $target, count($sub), $sent, (int) ($gu['input_tokens'] ?? 0), (int) ($gu['output_tokens'] ?? 0),
+                true, $bad > 0 ? $bad . ' item(s) failed validation' : null);
+            foreach ($missing as $n => $i) {
+                $result[$i] = $res[$n] ?? null;
+            }
+        } catch (TranslationProviderError $e) {
+            $errors++;
+            tr_state_fail($name, $e->kind, $e->getMessage());
+            tr_usage_add($name, 0, false);
+            tr_log_usage($name, null, $target, count($sub), 0, 0, 0, false, $e->kind . ': ' . $e->getMessage());
+            // quota / auth / мережа — пробуємо запасний.
+        }
     }
-    if ($gem === null && tr_gemini_unavailable($usage['error'])) {
-        $GLOBALS['tr_gemini_down'] = true;   // черга (app/translate-worker.php) не рахує це спробою
-    }
-    // Переклад із літерами чужої письменності (збій моделі) не зберігаємо: цей текст піде в запасний Google нижче,
-    // а не вийде — лишиться в черзі на наступну спробу.
+    // Переклад із літерами чужої письменності (збій моделі) не зберігаємо — лишиться в черзі на наступну спробу.
     foreach ($result as $i => $tr) {
         // Оригінал разом із незмінними назвами з підказки: «Confucian Academy (孔教學院)» — назва, а не збій моделі.
         $orig = (string) $texts[$i] . ' ' . implode(' ', array_map('strval', array_filter((array) ($hints[$i] ?? []), 'is_scalar')));
         if (is_string($tr) && tr_foreign_script($tr, $target, $orig)) {
-            error_log('[translate] foreign script in ' . $target . ' result, dropped: ' . mb_substr($tr, 0, 80));
+            error_log('[translate] foreign script in ' . $target . ' result, dropped');
             $result[$i] = null;
         }
     }
 
-    $missing = array_keys(array_filter($result, static fn($x): bool => $x === null));
-    if ($missing !== []) {
-        $sub = array_map(static fn(int $i): string => $texts[$i], $missing);
+    $any = array_filter($result, static fn($x): bool => $x !== null) !== [];
+    if ($any) {
+        if ((int) (tr_state('_all')['fail_count'] ?? 0) !== 0) {
+            tr_state_save('_all', ['fail_count' => 0]);
+        }
+
+        return $result;
     }
-    $why = null;
-    if ($missing !== [] && !tr_google_allowed($sub, $why)) {
-        if ($why !== 'gemini only for this text' && $why !== 'queue: gemini only' && $why !== 'google disabled') {
-            error_log('[translate] google skipped: ' . $why);
-        }
-        $missing = [];
+    if ($tried === 0 || $errors > 0) {
+        $down();   // нікому було перекладати (ліміт / ключі / пауза) або всі провайдери впали — черга чекає
     }
-    if ($missing !== []) {
-        $u2 = [];
-        $g = tr_google_batch($sub, $target, $source, $format, $u2, array_map(static fn(int $i): array => $hints[$i] ?? [], $missing));
-        if ($u2['error'] !== 'google disabled') {
-            tr_log_usage('google', null, $target, count($sub), $g === null ? 0 : array_sum(array_map('mb_strlen', $sub)),
-                0, 0, $g !== null, $u2['error']);
-        }
-        if ($g !== null) {
-            foreach ($missing as $n => $i) {
-                $result[$i] = $g[$n] ?? null;
-            }
-        }
+    if ($errors > 0 && $errors >= $tried) {
+        tr_state_fail('_all', 'chain', $errors . ' provider error(s)');   // 2 поспіль — пауза всього перекладу на годину
     }
 
-    return array_filter($result, static fn($x): bool => $x !== null) === [] ? null : $result;
+    return null;
 }
 
 /**
@@ -767,17 +764,19 @@ function tr_enqueue(string $tbl, array $keys, string $lang, string $sourceText, 
         return;
     }
     $itemKey = implode('|', array_map('strval', $keys));
-    $sig = $tbl . '|' . $itemKey . '|' . $lang;
+    $sig = $tbl . '|' . $itemKey . '|' . $lang . '|' . tr_hash($sourceText);
     if (isset($seen[$sig]) || $count >= (int) tr_settings()['enqueue_per_request']) {
         return;
     }
     $seen[$sig] = true;
     $count++;
+    // hits (міграція № 49) — скільки разів сторінки просили цей текст: черга перекладає найпопулярніше першим.
+    $hits = tr_queue_has_hits();
     try {
         tr_pdo()->prepare(
             "INSERT INTO translation_queue (tbl, item_key, keys_json, lang, source_lang, source_text, source_hash, format, hint, created_at)
              VALUES (:t, :k, :kj, :l, :sl, :s, :h, :f, :hint, :c)
-             ON DUPLICATE KEY UPDATE
+             ON DUPLICATE KEY UPDATE" . ($hits ? ' hits = hits + 1,' : '') . "
                 status = IF(source_hash <> VALUES(source_hash) OR status = 'done', 'pending', status),
                 attempts = IF(source_hash <> VALUES(source_hash), 0, attempts),
                 source_text = VALUES(source_text), source_hash = VALUES(source_hash), source_lang = VALUES(source_lang),
@@ -788,4 +787,19 @@ function tr_enqueue(string $tbl, array $keys, string $lang, string $sourceText, 
     } catch (Throwable $e) {
         // черги ще нема (міграцію не застосовано) — сторінка просто показує запасний текст
     }
+}
+
+/** Чи має translation_queue стовпець hits (міграція № 49). */
+function tr_queue_has_hits(): bool
+{
+    static $has = null;
+    if ($has === null) {
+        try {
+            $has = tr_pdo()->query("SHOW COLUMNS FROM translation_queue LIKE 'hits'")->fetch() !== false;
+        } catch (Throwable $e) {
+            $has = false;
+        }
+    }
+
+    return $has;
 }

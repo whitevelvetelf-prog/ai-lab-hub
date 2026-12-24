@@ -21,8 +21,10 @@ $check = static function (string $name, bool $ok) use (&$fail, &$n): void {
     }
 };
 
+// Сайт працює лише uk + en; логіку Елі для інших мов перевіряємо, увімкнувши de лише в цьому процесі (CLI).
+$GLOBALS['tr_test_provider_config'] = ['enabled_languages' => ['uk', 'en', 'de']];
 $active = active_lang_codes();
-$check('мова de увімкнена (інакше тест неповний)', in_array('de', $active, true));
+$check('мова de увімкнена (лише для тесту)', in_array('de', $active, true));
 
 $_COOKIE[LANG_COOKIE] = 'de';
 $p = eli_system_prompt('[1] X | Video Editing | free | test', 'de');

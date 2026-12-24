@@ -1446,7 +1446,7 @@ function current_lang(): string
         }
     }
 
-    return translation_source_lang();
+    return function_exists('tr_default_lang') ? tr_default_lang() : translation_source_lang();
 }
 
 /** Чи людина вже обирала мову на цьому пристрої (кукі alh_lang з увімкненою мовою). */
@@ -1550,7 +1550,7 @@ function lang_strip_param(string $uri): string
     $parts = array_filter(explode('&', substr($uri, $q + 1)), static function (string $kv): bool {
         $k = strtolower(urldecode(explode('=', $kv, 2)[0]));
 
-        return $kv !== '' && $k !== 'lang' && $k !== 'hl';
+        return $kv !== '' && preg_match('/^(lang|hl)(\[.*\])?$/', $k) !== 1;
     });
 
     return $path . ($parts !== [] ? '?' . implode('&', $parts) : '') . $hash;
@@ -2019,11 +2019,26 @@ function localized_short_descriptions(PDO $pdo, array $products): array
 /*
  * ?lang=<код> в адресі — так працює перемикач мови (app/lang-switch.php): посилання на ту саму сторінку з ?lang=xx.
  * Вибір зберігається (сесія + кукі alh_lang на рік) і сторінка показується одразу цією мовою — без перенаправлення,
- * параметр лишається в адресі (її можна скопіювати й поділитися). Невідома або вимкнена мова тихо ігнорується —
- * сторінка відкривається мовою за замовчуванням (або раніше обраною), без помилки.
+ * параметр лишається в адресі (її можна скопіювати й поділитися). Невідома або вимкнена мова (сайт — лише uk і en,
+ * enabled_languages у config/translation.php) → українська і 301 на адресу без lang, без помилки.
  */
-if (isset($_GET['lang']) && is_string($_GET['lang']) && lang_request_is_navigation()) {
-    set_lang($_GET['lang']);
+if (isset($_GET['lang']) && lang_request_is_navigation()) {
+    $alhLangParam = is_string($_GET['lang']) ? strtolower(trim($_GET['lang'])) : '';
+    if (!set_lang($alhLangParam)) {
+        // Мови нема серед увімкнених (сайт лише uk + en; старі посилання ?lang=de, ?lang=fr, ?lang=ru …) — українська,
+        // і 301 на ту саму адресу без lang (без помилки й без циклу: у новій адресі lang уже нема).
+        set_lang(tr_default_lang());
+        if (PHP_SAPI !== 'cli' && !headers_sent()) {
+            $alhTo = lang_strip_param((string) ($_SERVER['REQUEST_URI'] ?? '/'));
+            if ($alhTo === '' || $alhTo[0] !== '/' || str_starts_with($alhTo, '//')) {
+                $alhTo = '/';
+            }
+            header('Cache-Control: no-store');
+            header('Location: ' . $alhTo, true, 301);
+            exit;
+        }
+    }
+    unset($alhLangParam);
     // Сторінка, що змінює тексти на місці (місія Багвіля, public/assets/js/lang-switch.js), запитує ту саму адресу
     // з ?lang=xx лише щоб зберегти вибір: кукі й сесію вже записано — сторінку не рендеримо (і не рахуємо переглядом).
     if (($_SERVER['HTTP_X_ALH_LANG_ONLY'] ?? '') === '1') {

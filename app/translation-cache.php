@@ -63,95 +63,31 @@ function active_lang_codes(): array
     return array_keys(active_languages());
 }
 
-/** Ключ Google Cloud Translation API (config/translation.php), прочитаний один раз. */
+/** Ключ Google Cloud Translation API (config/translation.php → google.api_key; старий формат — рядок). */
 function translation_api_key(): string
 {
-    static $apiKey = null;
-    if ($apiKey === null) {
-        $apiKey = (string) require __DIR__ . '/../config/translation.php';
-    }
-
-    return $apiKey;
+    return trim((string) (tr_provider_config()['google']['api_key'] ?? ''));
 }
 
 /**
- * Переклад кількох текстів ОДНИМ запитом до Google Cloud Translation API
- * (v2 приймає масив у 'q') — для батч-прогріву кешу, щоб не робити по
- * одному HTTP-запиту на кожне поле. null — весь запит не вдався (мережа,
- * ключ, порожня/невалідна відповідь); викликач має самостійно розв'язати,
- * що робити з цим блоком (за замовчуванням — не кешувати й не показувати
- * помилку користувачу, лишити оригінал).
+ * Стара точка входу (scripts/warm-translation-cache.php тощо). З 2026-12-24 нічого не надсилає напряму: іде через
+ * tr_translate() — ті самі провайдери, місячний ліміт символів і пауза після збоїв. null — не вдалося (весь пакет).
  *
  * @param list<string> $texts
- * @param string $format 'text' або 'html' (теги й translate="no" зберігаються — переклад гри, app/bugville/bv-i18n.php)
- * @return list<string>|null Переклади в тому самому порядку, що й $texts.
+ * @return list<string>|null
  */
 function google_translate_batch(array $texts, string $targetLang, string $sourceLang, string $format = 'text'): ?array
 {
     if ($texts === []) {
         return [];
     }
-    // Лічильник спроб звернення до API за запит (тести перевіряють, що сторінки з готовими перекладами його не викликають).
-    $GLOBALS['translation_api_calls'] = (int) ($GLOBALS['translation_api_calls'] ?? 0) + 1;
+    $res = tr_translate_strict(array_values($texts), $targetLang, $sourceLang, $format);
 
-    $apiKey = translation_api_key();
-    if ($apiKey === '' || $apiKey === 'YOUR_API_KEY_HERE') {
-        return null;
-    }
-
-    $payload = json_encode([
-        'q' => array_values($texts),
-        'source' => $sourceLang,
-        'target' => $targetLang,
-        'format' => $format === 'html' ? 'html' : 'text',
-    ], JSON_UNESCAPED_UNICODE);
-
-    if ($payload === false) {
-        return null;
-    }
-
-    $ch = curl_init('https://translation.googleapis.com/language/translate/v2?key=' . urlencode($apiKey));
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_POST => true,
-        CURLOPT_HTTPHEADER => ['Content-Type: application/json; charset=utf-8'],
-        CURLOPT_POSTFIELDS => $payload,
-        CURLOPT_CONNECTTIMEOUT => 10,
-        CURLOPT_TIMEOUT => 30,
-    ]);
-    $body = curl_exec($ch);
-    $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-    $curlErr = curl_error($ch);
-    curl_close($ch);
-
-    if (!is_string($body) || $body === '' || $code >= 400) {
-        // Причина — для журналу витрат (app/translate-engine.php), без ключа.
-        $err = is_string($body) ? (string) (json_decode($body, true)['error']['message'] ?? '') : '';
-        $GLOBALS['google_translate_last_error'] = 'HTTP ' . $code . ($curlErr !== '' ? ' ' . $curlErr : '') . ($err !== '' ? ': ' . str_replace($apiKey, '***', $err) : '');
-
-        return null;
-    }
-
-    $data = json_decode($body, true);
-    $translations = $data['data']['translations'] ?? null;
-    if (!is_array($translations) || count($translations) !== count($texts)) {
-        return null;
-    }
-
-    $result = [];
-    foreach ($translations as $item) {
-        $text = $item['translatedText'] ?? null;
-        if (!is_string($text)) {
-            return null;
-        }
-        $result[] = $text;
-    }
-
-    return $result;
+    return $res === null ? null : array_map('strval', $res);
 }
 
 /**
- * Переклад одного тексту через Google Cloud Translation API. null —
+ * Переклад одного тексту (через tr_translate()). null —
  * переклад не вдався (мережа, ключ, порожня відповідь); викликач має
  * показати оригінал, а не порожній текст.
  */

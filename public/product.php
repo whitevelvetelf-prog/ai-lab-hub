@@ -383,6 +383,14 @@ if ($product === false) {
         }
 
         /* 3. Короткий опис */
+        .orig-lang-note {
+            margin: 24px 0 0;
+            padding: 8px 14px;
+            border: 1px solid rgba(251, 191, 36, 0.5);
+            border-radius: 12px;
+            background: rgba(251, 191, 36, 0.12);
+            font-size: 0.85rem;
+        }
         .product-summary {
             margin-top: 32px;
         }
@@ -665,8 +673,11 @@ if ($product === false) {
         </div>
 
         <!-- 3. Короткий опис -->
+        <?php if (!empty($GLOBALS['tr_original_shown'])): // перекладу ще нема (ліміт / черга) — чесно кажемо, що це оригінал ?>
+        <p class="orig-lang-note" role="note"><?= htmlspecialchars(sprintf(t('mp_original_lang'), 'UA'), ENT_QUOTES) ?></p>
+        <?php endif; ?>
         <div class="product-summary">
-            <p><?= htmlspecialchars($summaryText, ENT_QUOTES) ?></p>
+            <p<?= !empty($GLOBALS['tr_original_shown']) ? ' lang="' . htmlspecialchars(translation_source_lang(), ENT_QUOTES) . '"' : '' ?>><?= htmlspecialchars($summaryText, ENT_QUOTES) ?></p>
             <a class="btn btn--ghost" href="#"><?= htmlspecialchars(t('btn_details'), ENT_QUOTES) ?></a>
         </div>
 
