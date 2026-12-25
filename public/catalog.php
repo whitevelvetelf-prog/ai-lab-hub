@@ -14,6 +14,8 @@ declare(strict_types=1);
  *                       вибору підказки веде саме сюди, api-search.php
  *                       живить сам випадаючий список під час вводу).
  *
+ *   ?page={n}         — сторінка списку: по CATALOG_PER_PAGE карток.
+ *
  * Категорія/підкатегорія — звичайний перегляд розділу, заголовок дорівнює
  * його назві. Пошук — окрема гілка нижче, заголовок містить сам запит.
  */
@@ -29,6 +31,9 @@ require_once __DIR__ . '/../app/subcategory-note.php';
 
 /** @var PDO $pdo */
 $pdo = require __DIR__ . '/../config/database.php';
+
+/** Карток на сторінці списку: ділиться на 3, 2 і 1 колонку сітки. */
+const CATALOG_PER_PAGE = 60;
 
 $subcategoryId = (int) ($_GET['subcategory'] ?? 0);
 $categoryId    = (int) ($_GET['category'] ?? 0);
@@ -46,6 +51,24 @@ analytics_log_view($pdo, 'other', null, $isSearch ? 'search'
 
 $pageHeading = t('catalog_default_title');
 $backLink    = null;
+$listTotal   = 0;
+$listPages   = 1;
+$listNo      = 1;
+
+/** Одна сторінка списку опублікованих продуктів; кількість і номер сторінки — у $listTotal / $listPages / $listNo. */
+$listPage = static function (string $join = '', string $where = '1 = 1', array $params = []) use ($pdo, &$listTotal, &$listPages, &$listNo): array {
+    $cnt = $pdo->prepare("SELECT COUNT(*) FROM products p $join WHERE $where AND p.status = 'published'");
+    $cnt->execute($params);
+    $listTotal = (int) $cnt->fetchColumn();
+    $listPages = max(1, (int) ceil($listTotal / CATALOG_PER_PAGE));
+    $listNo = min($listPages, max(1, (int) (is_scalar($_GET['page'] ?? 1) ? $_GET['page'] ?? 1 : 1)));
+    $st = $pdo->prepare("SELECT p.id, p.name, p.short_description FROM products p $join
+                          WHERE $where AND p.status = 'published' ORDER BY p.id
+                          LIMIT " . CATALOG_PER_PAGE . ' OFFSET ' . (($listNo - 1) * CATALOG_PER_PAGE));
+    $st->execute($params);
+
+    return $st->fetchAll();
+};
 
 if ($isSearch) {
     $pageHeading = sprintf(t('search_results_heading'), $searchQuery);
@@ -94,15 +117,7 @@ if ($isSearch) {
         $pageHeading = localized_name($subcategory);
         $backLink = ['href' => 'category.php?id=' . (int) $subcategory['category_id'], 'label' => t('back_to_direction')];
 
-        $stmt = $pdo->prepare(
-            "SELECT p.id, p.name, p.short_description
-             FROM products p
-             JOIN product_subcategories ps ON ps.product_id = p.id
-             WHERE ps.subcategory_id = :id AND p.status = 'published'
-             ORDER BY p.id"
-        );
-        $stmt->execute([':id' => $subcategoryId]);
-        $products = $stmt->fetchAll();
+        $products = $listPage("JOIN product_subcategories ps ON ps.product_id = p.id", 'ps.subcategory_id = :id', [':id' => $subcategoryId]);
     }
 } elseif ($categoryId > 0) {
     $catStmt = $pdo->prepare("SELECT id, name, name_en FROM categories WHERE id = :id");
@@ -116,23 +131,10 @@ if ($isSearch) {
         $pageHeading = localized_name($category);
         $backLink = ['href' => 'category.php?id=' . (int) $category['id'], 'label' => t('back_to_direction')];
 
-        $stmt = $pdo->prepare(
-            "SELECT p.id, p.name, p.short_description
-             FROM products p
-             JOIN product_categories pc ON pc.product_id = p.id
-             WHERE pc.category_id = :id AND p.status = 'published'
-             ORDER BY p.id"
-        );
-        $stmt->execute([':id' => $categoryId]);
-        $products = $stmt->fetchAll();
+        $products = $listPage("JOIN product_categories pc ON pc.product_id = p.id", 'pc.category_id = :id', [':id' => $categoryId]);
     }
 } else {
-    $products = $pdo->query(
-        "SELECT id, name, short_description
-         FROM products
-         WHERE status = 'published'
-         ORDER BY id"
-    )->fetchAll();
+    $products = $listPage();
 }
 
 // Тарифні плани — для бейджа ціни на картці.
@@ -140,8 +142,11 @@ if ($isSearch) {
 $shortDescs = localized_short_descriptions($pdo, $products);
 
 $plansByProduct = [];
-foreach ($pdo->query("SELECT product_id, price, period FROM pricing_plans ORDER BY price ASC") as $plan) {
-    $plansByProduct[(int) $plan['product_id']][] = $plan;
+if ($products !== []) {
+    $planIds = implode(',', array_map(static fn($p) => (int) $p['id'], $products));
+    foreach ($pdo->query("SELECT product_id, price, period FROM pricing_plans WHERE product_id IN ($planIds) ORDER BY price ASC") as $plan) {
+        $plansByProduct[(int) $plan['product_id']][] = $plan;
+    }
 }
 
 // Які продукти вже в добірці поточного користувача — для стану кнопки-лапки.
@@ -195,7 +200,7 @@ $cardColors = [
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>AI LAB HUB — <?= htmlspecialchars($pageHeading, ENT_QUOTES) ?></title>
+    <title>AI LAB HUB — <?= htmlspecialchars($pageHeading, ENT_QUOTES) ?><?= !$isSearch && $listNo > 1 ? ' — ' . htmlspecialchars(sprintf(t('search_page_of'), $listNo, $listPages), ENT_QUOTES) : '' ?></title>
     <style>
         *,
         *::before,
@@ -442,6 +447,8 @@ $cardColors = [
         .search-tile:hover { background: rgba(255, 255, 255, 0.1); }
         .search-tile span { color: var(--text-muted); }
         .search-pager { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center; margin: 24px 0 8px; }
+        .search-pager__num { min-width: 42px; padding: 9px 12px; text-align: center; }
+        .search-pager__num.is-current { background: rgba(91, 140, 255, 0.35); border-color: var(--accent); }
         .search-eli { margin: 16px 0; }
         .search-eli--small { text-align: center; font-size: 0.85rem; }
         .search-eli--small a { color: var(--text-muted); }
@@ -513,6 +520,9 @@ $cardColors = [
             $adPopupCats = [(int) $category['id']];
         }
         ?>
+        <?php if (!$isSearch && $listPages > 1): ?>
+        <p class="search-note"><?= htmlspecialchars(sprintf(t('catalog_shown'), ($listNo - 1) * CATALOG_PER_PAGE + 1, ($listNo - 1) * CATALOG_PER_PAGE + count($products), $listTotal), ENT_QUOTES) ?></p>
+        <?php endif; ?>
         <div class="catalog-grid">
             <?php foreach ($products as $i => $product): ?>
                 <?php
@@ -544,14 +554,26 @@ $cardColors = [
                 </article>
             <?php endforeach; ?>
         </div>
-        <?php if ($isSearch && $sStatus === 'ok' && (int) $searchResult['pages'] > 1):
-            $pg = (int) $searchResult['page'];
-            $pages = (int) $searchResult['pages'];
-            $pgUrl = static fn(int $n): string => 'catalog.php?' . http_build_query(['search' => $searchQuery] + ($n > 1 ? ['page' => $n] : []));
+        <?php
+        $pg = $isSearch ? (int) ($searchResult['page'] ?? 1) : $listNo;
+        $pages = $isSearch ? ($sStatus === 'ok' ? (int) $searchResult['pages'] : 1) : $listPages;
+        if ($pages > 1):
+            $pgBase = $isSearch ? ['search' => $searchQuery]
+                : ($subcategoryId > 0 ? ['subcategory' => $subcategoryId] : ($categoryId > 0 ? ['category' => $categoryId] : []));
+            $pgUrl = static function (int $n) use ($pgBase): string {
+                $q = http_build_query($pgBase + ($n > 1 ? ['page' => $n] : []));
+
+                return 'catalog.php' . ($q !== '' ? '?' . $q : '');
+            };
+            // Номери: перша, остання й по одній біля поточної.
+            $pgNums = array_values(array_filter(array_unique([1, $pg - 1, $pg, $pg + 1, $pages]), static fn(int $n): bool => $n >= 1 && $n <= $pages));
         ?>
         <nav class="search-pager" aria-label="<?= htmlspecialchars(sprintf(t('search_page_of'), $pg, $pages), ENT_QUOTES) ?>">
             <?php if ($pg > 1): ?><a class="btn" href="<?= htmlspecialchars($pgUrl($pg - 1), ENT_QUOTES) ?>" rel="prev"><?= htmlspecialchars(t('search_page_prev'), ENT_QUOTES) ?></a><?php endif; ?>
-            <span><?= htmlspecialchars(sprintf(t('search_page_of'), $pg, $pages), ENT_QUOTES) ?></span>
+            <?php foreach ($pgNums as $k => $n): ?>
+            <?php if ($k > 0 && $n - $pgNums[$k - 1] > 1): ?><span aria-hidden="true">…</span><?php endif; ?>
+            <?php if ($n === $pg): ?><span class="btn search-pager__num is-current" aria-current="page"><?= $n ?></span><?php else: ?><a class="btn search-pager__num" href="<?= htmlspecialchars($pgUrl($n), ENT_QUOTES) ?>" aria-label="<?= htmlspecialchars(sprintf(t('search_page_of'), $n, $pages), ENT_QUOTES) ?>"><?= $n ?></a><?php endif; ?>
+            <?php endforeach; ?>
             <?php if ($pg < $pages): ?><a class="btn" href="<?= htmlspecialchars($pgUrl($pg + 1), ENT_QUOTES) ?>" rel="next"><?= htmlspecialchars(t('search_page_next'), ENT_QUOTES) ?></a><?php endif; ?>
         </nav>
         <?php endif; ?>

@@ -63,6 +63,18 @@ function analytics_log_view(PDO $pdo, string $pageType, ?int $pageId = null, ?st
     if (site_stats_skip_view($pdo)) {
         return;
     }
+    // Боти — погодинним лічильником (міграція № 51), а не рядком на кожен перегляд; без таблиці — рядком, як раніше.
+    if (analytics_device_class() === 'bot') {
+        try {
+            $pdo->prepare('INSERT INTO page_views_bots (hour_utc, page_type, views) VALUES (?, ?, 1)
+                           ON DUPLICATE KEY UPDATE views = views + 1')
+                ->execute([gmdate('Y-m-d H:00:00'), $pageType]);
+
+            return;
+        } catch (PDOException $e) {
+            // таблиці ще нема — нижче звичайний запис
+        }
+    }
     $lang = function_exists('current_lang') ? substr(current_lang(), 0, 5) : null;
     try {
         $stmt = $pdo->prepare(

@@ -65,7 +65,7 @@ $blogViews = $pdo->query(
     "SELECT COUNT(*) AS views,
             SUM(viewed_at >= NOW() - INTERVAL 30 DAY) AS views_30d
      FROM page_views
-     WHERE page_type = 'article'"
+     WHERE page_type = 'article' AND (device_class IS NULL OR device_class <> 'bot')"
 )->fetch();
 
 /**
@@ -93,7 +93,7 @@ $topViewed = $pdo->prepare(
     "SELECT pv.page_id AS product_id, p.name, COUNT(*) AS views
      FROM page_views pv
      JOIN products p ON p.id = pv.page_id
-     WHERE pv.page_type = 'product'
+     WHERE pv.page_type = 'product' AND (pv.device_class IS NULL OR pv.device_class <> 'bot')
        AND (:since1 IS NULL OR pv.viewed_at >= :since2)
      GROUP BY pv.page_id, p.name
      ORDER BY views DESC
@@ -165,7 +165,7 @@ try {
     $stmt = $pdo->prepare(
         "SELECT page_slug, COUNT(*) AS views
          FROM page_views
-         WHERE page_type = 'article'
+         WHERE page_type = 'article' AND (device_class IS NULL OR device_class <> 'bot')
            AND page_slug IS NOT NULL
            AND (:since1 IS NULL OR viewed_at >= :since2)
          GROUP BY page_slug
@@ -437,7 +437,7 @@ try {
             <div class="stat-card">
                 <p class="stat-card__label">Перегляди статей блогу</p>
                 <p class="stat-card__value"><?= (int) $blogViews['views'] ?></p>
-                <p class="stat-card__sub"><?= (int) $blogViews['views_30d'] ?> за останні 30 днів</p>
+                <p class="stat-card__sub"><?= (int) $blogViews['views_30d'] ?> за останні 30 днів, без ботів</p>
             </div>
         </div>
 
@@ -461,7 +461,7 @@ try {
 
         <section class="section">
             <h2 class="section__title">Топ-10 продуктів за переглядами картки</h2>
-            <p class="stat-card__sub" style="margin-bottom: 16px;">Період: <?= e($periodLabels[$period]) ?></p>
+            <p class="stat-card__sub" style="margin-bottom: 16px;">Період: <?= e($periodLabels[$period]) ?>, без ботів</p>
             <div class="table-wrap">
                 <table class="table">
                     <thead>
