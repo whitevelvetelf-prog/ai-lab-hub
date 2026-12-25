@@ -259,6 +259,7 @@ function lst_select_sql(): string
             FROM mp_listings l
             LEFT JOIN mp_sellers s ON s.id = l.seller_id
             LEFT JOIN mp_listing_translations tc ON tc.listing_id = l.id AND tc.lang = :lang
+                AND (tc.is_auto = 0 OR EXISTS (SELECT 1 FROM mp_sellers sp WHERE sp.id = l.seller_id AND sp.is_platform = 1))
             LEFT JOIN mp_listing_translations ts ON ts.listing_id = l.id AND ts.lang = l.source_lang";
 }
 
@@ -280,7 +281,7 @@ function lst_hydrate(PDO $pdo, array $rows, string $lang): array
     }
     unset($r);
 
-    return mp_attach_categories($pdo, mp_auto_translate($pdo, $rows, $lang, ['title', 'short_desc', 'full_desc']), $lang);
+    return mp_attach_categories($pdo, $rows, $lang);
 }
 
 /**
@@ -349,6 +350,7 @@ function lst_search(PDO $pdo, string $lang, string $type, array $f, int $page, i
     $cnt = $pdo->prepare(
         "SELECT COUNT(*) FROM mp_listings l
          LEFT JOIN mp_listing_translations tc ON tc.listing_id = l.id AND tc.lang = :lang
+                AND (tc.is_auto = 0 OR EXISTS (SELECT 1 FROM mp_sellers sp WHERE sp.id = l.seller_id AND sp.is_platform = 1))
          LEFT JOIN mp_listing_translations ts ON ts.listing_id = l.id AND ts.lang = l.source_lang
          WHERE $whereSql"
     );
@@ -1324,6 +1326,7 @@ function lst_card_html(array $row): string
     return '<article class="mp-card lst-card">'
         . '<p class="mp-card__tag">' . lst_e(lst_tr('type1_' . $row['section'])) . ' · ' . lst_e((string) $row['company_name']) . '</p>'
         . '<h3 class="mp-card__name"><a href="' . lst_e($url) . '"' . $lang . '>' . lst_e($row['title']) . '</a></h3>'
+        . lang_only_note((string) ($row['text_lang'] ?? ''))
         . (!empty($row['short_desc']) ? '<p class="mp-card__desc mp-card__info"' . $lang . '>' . lst_e($row['short_desc']) . '</p>' : '')
         . ($row['section'] === 'job' && function_exists('mpj_card_line')
             ? '<p class="mp-card__price mp-card__info lst-card__jobline">' . lst_e(mpj_card_line($row)) . '</p>'

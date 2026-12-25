@@ -5,9 +5,7 @@ declare(strict_types=1);
 /**
  * AI LAB HUB — перемикач мови: ОДИН спільний компонент для всіх шаблонів сайту.
  *
- * Мови — увімкнені в довіднику languages (адмінка crm-translations.php: вмикання й порядок). Вигляд — завжди
- * кнопка «🌐 UA» і випадаючий список; більше switch_search_after мов (config/translation-settings.php) — з пошуком.
- * Для RTL-мов (ar, he, fa, ur, ps) — dir="rtl" на <html> і assets/css/rtl.css (lang_switch_rtl_head()).
+ * Мови — з config/languages.php (uk, en): кнопка «🌐 UA» і випадаючий список.
  *
  *   echo lang_switch_html();          // розмітка (кнопка «🌐 UA» + список мов)
  *   lang_switch_assets(true);         // скрипт (+ стилі для сторінок без app/footer.php)
@@ -40,8 +38,7 @@ function lang_switch_url(string $code): string
 
 /**
  * Розмітка перемикача: кнопка «🌐 UA» (іконка глобуса + код поточної мови, без прапорів) і випадаючий список
- * УВІМКНЕНИХ мов рідною назвою, поточна позначена. Більше switch_search_after мов (config/translation-settings.php,
- * типово 8) — зверху поле пошуку (за рідною й англійською назвою та кодом: «Deu», «German», «Deutsch»).
+ * мов рідною назвою, поточна позначена.
  * $mod — додатковий клас (напр. 'site-lang--bv' у шапці гри).
  * <details>/<summary> — список відкривається й без JavaScript; клавіатуру (стрілки, Enter, Esc) додає lang-switch.js.
  * data-posted — сторінку відкрито POST-запитом: посилання мов ведуть на ту саму адресу GET-ом.
@@ -54,10 +51,8 @@ function lang_switch_html(string $mod = ''): string
     $current = current_lang();
     $label = t('lang_switch');
     $langs = active_languages();
-    $all = tr_languages();
-    $curNative = (string) ($all[$current]['name_native'] ?? ($langs[$current] ?? $current));
+    $curNative = lang_native_name($current);
     $curShort = (string) ($langs[$current] ?? strtoupper($current));
-    $search = count($langs) > (int) (tr_settings()['switch_search_after'] ?? 8);
 
     $globe = '<svg class="site-lang__globe" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">'
         . '<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/>'
@@ -72,29 +67,20 @@ function lang_switch_html(string $mod = ''): string
         . $globe . '<span class="site-lang__cur" lang="' . $e($current) . '">' . $e($curShort) . '</span>'
         . '<span class="site-lang__caret" aria-hidden="true">▾</span></summary>'
         . '<div class="site-lang__panel" id="' . $id . '">';
-    if ($search) {
-        $h .= '<input type="search" class="site-lang__search" data-lang-filter autocomplete="off" spellcheck="false"'
-            . ' placeholder="' . $e(t('lang_search')) . '" aria-label="' . $e(t('lang_search')) . '"'
-            . ' aria-controls="' . $id . '-list">';
-    }
     $h .= '<ul class="site-lang__list" id="' . $id . '-list" aria-label="' . $e($label) . '">';
     foreach ($langs as $code => $short) {
         $code = (string) $code;
-        $native = (string) ($all[$code]['name_native'] ?? $short);
-        $q = mb_strtolower($native . ' ' . ($all[$code]['name_en'] ?? '') . ' ' . $code . ' ' . $short);
+        $native = lang_native_name($code);
         $on = $code === $current;
-        $h .= '<li data-q="' . $e($q) . '"><a class="site-lang__opt' . ($on ? ' is-active' : '') . '"'
+        $h .= '<li><a class="site-lang__opt' . ($on ? ' is-active' : '') . '"'
             . ' href="' . $e(lang_switch_url($code)) . '" data-set-lang="' . $e($code) . '"'
             . ' lang="' . $e($code) . '" hreflang="' . $e($code) . '" rel="nofollow"'
             . ($on ? ' aria-current="true"' : '') . '>'
-            . '<span class="site-lang__name" dir="' . tr_lang_dir($code) . '">' . $e($native) . '</span>'
+            . '<span class="site-lang__name">' . $e($native) . '</span>'
             . '<span class="site-lang__code">' . $e((string) $short) . '</span>'
             . ($on ? '<span class="site-lang__check" aria-hidden="true">✓</span>' : '') . '</a></li>';
     }
     $h .= '</ul>';
-    if ($search) {
-        $h .= '<p class="site-lang__empty" hidden>' . $e(t('lang_none')) . '</p>';
-    }
 
     return $h . '</div></details></div>';
 }
@@ -145,27 +131,10 @@ function lang_hreflang_tags(): string
     return $out . '<link rel="alternate" hreflang="x-default" href="' . $url(null) . '">' . "\n";
 }
 
-/**
- * RTL-мова (ar, he, fa, ur, ps): dir="rtl" на <html> ще до показу сторінки + базові правила assets/css/rtl.css.
- * Викликається з app/header.php (усі звичайні сторінки) і lang_switch_assets() (гра, CRM); один раз на сторінку.
- */
-function lang_switch_rtl_head(): void
-{
-    static $done = false;
-    if ($done || !function_exists('tr_lang_dir') || tr_lang_dir(current_lang()) !== 'rtl') {
-        return;
-    }
-    $done = true;
-    $f = __DIR__ . '/../public/assets/css/rtl.css';
-    echo '<script>document.documentElement.setAttribute("dir","rtl");</script>' . "\n"
-        . '<link rel="stylesheet" href="/assets/css/rtl.css?v=' . (is_file($f) ? (int) filemtime($f) : 0) . '">' . "\n";
-}
-
 /** Скрипт перемикача (один раз на сторінку); $withCss — ще й стилі (сторінки без app/footer.php). */
 function lang_switch_assets(bool $withCss = false): void
 {
     static $done = ['js' => false, 'css' => false, 'dd' => false];
-    lang_switch_rtl_head();
     $ver = static function (string $rel): string {
         $f = __DIR__ . '/../public/' . $rel;
 

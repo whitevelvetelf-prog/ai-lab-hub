@@ -80,13 +80,13 @@ if ($product !== false) {
     $plans = $planStmt->fetchAll();
 }
 
-/** Переклад поля картки продукту поточною мовою (кеш у product_translations; ліміт повторного перекладу — app/product-translation.php). */
+/** Переклад поля картки продукту поточною мовою (EN — product_translations). */
 function localized_product_field(PDO $pdo, array $product, string $field): string
 {
     return product_localized_field($pdo, $product, $field);
 }
 
-/** Переклад поля тарифного плану поточною мовою (кеш у pricing_plan_translations). */
+/** Переклад поля тарифного плану поточною мовою (EN — pricing_plan_translations). */
 function localized_plan_field(PDO $pdo, array $plan, string $field): string
 {
     return localized_field($pdo, 'pricing_plan_translations', 'plan_id', $plan, $field);
@@ -383,14 +383,6 @@ if ($product === false) {
         }
 
         /* 3. Короткий опис */
-        .orig-lang-note {
-            margin: 24px 0 0;
-            padding: 8px 14px;
-            border: 1px solid rgba(251, 191, 36, 0.5);
-            border-radius: 12px;
-            background: rgba(251, 191, 36, 0.12);
-            font-size: 0.85rem;
-        }
         .product-summary {
             margin-top: 32px;
         }
@@ -673,9 +665,7 @@ if ($product === false) {
         </div>
 
         <!-- 3. Короткий опис -->
-        <?php if (!empty($GLOBALS['tr_original_shown'])): // перекладу ще нема (ліміт / черга) — чесно кажемо, що це оригінал ?>
-        <p class="orig-lang-note" role="note"><?= htmlspecialchars(sprintf(t('mp_original_lang'), 'UA'), ENT_QUOTES) ?></p>
-        <?php endif; ?>
+        <?= !empty($GLOBALS['tr_original_shown']) ? lang_only_note(translation_source_lang()) : '' ?>
         <div class="product-summary">
             <p<?= !empty($GLOBALS['tr_original_shown']) ? ' lang="' . htmlspecialchars(translation_source_lang(), ENT_QUOTES) . '"' : '' ?>><?= htmlspecialchars($summaryText, ENT_QUOTES) ?></p>
             <a class="btn btn--ghost" href="#"><?= htmlspecialchars(t('btn_details'), ENT_QUOTES) ?></a>
@@ -733,7 +723,13 @@ if ($product === false) {
                     <div class="plan<?= $featured ? ' plan--featured' : '' ?>">
                         <h3 class="plan__name"><?= htmlspecialchars(localized_plan_field($pdo, $plan, 'plan_name'), ENT_QUOTES) ?></h3>
                         <p class="plan__price"><?= plan_price($plan) ?></p>
-                        <p class="plan__desc"><?= htmlspecialchars(localized_plan_field($pdo, $plan, 'description'), ENT_QUOTES) ?></p>
+                        <?php
+                        $planDesc = localized_plan_field($pdo, $plan, 'description');
+                        $planUkOnly = current_lang() !== translation_source_lang() && $planDesc === (string) $plan['description']
+                            && preg_match('/[А-Яа-яІіЇїЄєҐґ]/u', $planDesc) === 1;
+                        ?>
+                        <?= $planUkOnly ? lang_only_note(translation_source_lang()) : '' ?>
+                        <p class="plan__desc"<?= $planUkOnly ? ' lang="uk"' : '' ?>><?= htmlspecialchars($planDesc, ENT_QUOTES) ?></p>
                         <a class="btn <?= $featured ? 'btn--primary' : 'btn--ghost' ?> btn--block" href="#"><?= htmlspecialchars(t('product_plan_select'), ENT_QUOTES) ?></a>
                     </div>
                 <?php endforeach; ?>

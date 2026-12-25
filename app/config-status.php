@@ -51,25 +51,6 @@ function config_status(?PDO $pdo): array
     // База
     $add('База', 'config/database.php — підключення', $pdo instanceof PDO ? 'ok' : 'missing');
 
-    // Переклад
-    $tr = cfgs_load('translation.php');
-    if (is_string($tr)) {
-        $add('Переклад', 'ключ Google (старий формат config/translation.php — замініть шаблоном translation.example.php)', cfgs_filled($tr) ? 'ok' : 'missing');
-    } else {
-        $trProv = is_array($tr) ? strtolower((string) ($tr['provider'] ?? 'deepl')) : 'deepl';
-        $trFb = is_array($tr) ? strtolower((string) ($tr['fallback'] ?? 'google')) : 'google';
-        foreach (['deepl' => 'DeepL API Free', 'google' => 'Google Cloud Translation'] as $trP => $trName) {
-            $role = $trP === $trProv ? 'основний' : ($trP === $trFb ? 'запасний' : '');
-            if ($role === '') {
-                continue;
-            }
-            $add('Переклад', 'ключ ' . $trName . ' (' . $role . ', config/translation.php)', is_array($tr) && cfgs_filled($tr[$trP]['api_key'] ?? null) ? 'ok' : 'missing');
-        }
-        if ($trProv === 'none') {
-            $add('Переклад', 'машинний переклад вимкнено (provider = none)', 'off');
-        }
-    }
-
     // Еля
     $ai = cfgs_load('ai-assistant.php');
     $provider = is_array($ai) ? strtolower((string) ($ai['provider'] ?? 'gemini')) : '';

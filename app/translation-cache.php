@@ -3,26 +3,20 @@
 declare(strict_types=1);
 
 /**
- * AI LAB HUB — мовонезалежний рушій кешування перекладу.
+ * AI LAB HUB — дві мови сайту (UA / EN) і збережені англійські тексти.
  *
- * Тут немає жодного хардкоду 'uk' / 'en' — лише читання
- * config/languages.php. Використовується і для контенту з БД
- * (product_translations, pricing_plan_translations), і для статичних
- * написів інтерфейсу (ui_translations, через app/translations.php).
+ * З 2026-12-25 автоматичного перекладу немає: сайт не звертається до жодного сервісу перекладу. Обидві версії
+ * публікує редакція:
+ *   • інтерфейс — lang/uk.php і lang/en.php (функція t(), app/translations.php);
+ *   • картки продуктів — українська в products / pricing_plans, англійська в product_translations /
+ *     pricing_plan_translations (lang = 'en'), поля «EN» у CRM;
+ *   • категорії — колонки name / name_en; статті блогу — пара файлів content/blog/*-ua.md і *-en.md;
+ *   • Marketplace — mp_listing_translations (рядок на мову).
+ * Нема англійської — показується українська з позначкою «Available in Ukrainian only» (lang_only_note()).
  *
- * Правило кешування, однакове для всіх трьох таблиць:
- *   1. Мова = мова оригіналу (translation_source_lang()) → переклад не
- *      шукається й не кешується взагалі, повертається сам оригінал.
- *   2. Є рядок у таблиці перекладів для (сутність, поле, мова) →
- *      повертається він, байдуже — auto чи manual.
- *   3. Нема рядка → текст стає в чергу (app/translate-engine.php, cron/translate-queue.php:
- *      Gemini, запасний — Google Translate), сторінка показує запасну мову або оригінал.
- *   4. Рядок із source='manual' (вручну вичитаний у CRM) — автопереклад
- *      НІКОЛИ не перезаписує його повторно (INSERT ... ON DUPLICATE KEY
- *      UPDATE нижче лишає manual-рядки недоторканими).
+ * source: 'manual' — текст редакції, 'auto' — збережений результат колишнього автоперекладу (нічого не видалено,
+ * у CRM такі тексти можна вичитати й зберегти — тоді вони стають 'manual').
  */
-
-require_once __DIR__ . '/../config/languages.php';
 
 /** Конфіг мов (config/languages.php), прочитаний один раз за запит. */
 function languages_config(): array
@@ -35,74 +29,81 @@ function languages_config(): array
     return $config;
 }
 
-/** Мова оригіналу контенту (наразі 'uk') — єдине місце, що це знає. */
+/** Мова оригіналу контенту ('uk'); вона ж — мова за замовчуванням. */
 function translation_source_lang(): string
 {
-    return languages_config()['source'];
+    return (string) languages_config()['source'];
 }
 
-/**
- * Увімкнені мови інтерфейсу: код => підпис перемикача (UA, EN, DE…), у порядку показу.
- * Джерело — таблиця languages (прапорець is_enabled, вмикається в адмінці crm-translations.php без зміни коду);
- * до міграції № 47 — config/languages.php.
- */
+/** Мови сайту: код => підпис перемикача (UA, EN), у порядку показу. @return array<string, string> */
 function active_languages(): array
 {
-    $out = [];
-    foreach (tr_enabled_languages() as $code => $r) {
-        $label = (string) ($r['switch_label'] ?? '');
-        $out[$code] = $label !== '' ? $label : strtoupper((string) $code);
-    }
-
-    return $out;
+    return languages_config()['active'];
 }
 
-/** Коди активних мов (без підписів) — для перевірки/валідації вибору. */
+/** @return list<string> */
 function active_lang_codes(): array
 {
     return array_keys(active_languages());
 }
 
-/** Ключ Google Cloud Translation API (config/translation.php → google.api_key; старий формат — рядок). */
-function translation_api_key(): string
+/** Назва мови: рідна (перемикач) або англійська (підказка для Елі). */
+function lang_native_name(string $code): string
 {
-    return trim((string) (tr_provider_config()['google']['api_key'] ?? ''));
+    return ['uk' => 'Українська', 'en' => 'English'][$code] ?? strtoupper($code);
+}
+
+function lang_english_name(string $code): string
+{
+    return ['uk' => 'Ukrainian', 'en' => 'English'][$code] ?? $code;
+}
+
+/** Тексти інтерфейсу мовою $lang: масив із lang/<код>.php (один раз за запит). @return array<string, mixed> */
+function lang_file(string $lang): array
+{
+    static $cache = [];
+    if (!isset($cache[$lang])) {
+        $f = __DIR__ . '/../lang/' . preg_replace('/[^a-z]/', '', $lang) . '.php';
+        $cache[$lang] = is_file($f) ? (array) require $f : [];
+    }
+
+    return $cache[$lang];
 }
 
 /**
- * Стара точка входу (scripts/warm-translation-cache.php тощо). З 2026-12-24 нічого не надсилає напряму: іде через
- * tr_translate() — ті самі провайдери, місячний ліміт символів і пауза після збоїв. null — не вдалося (весь пакет).
- *
- * @param list<string> $texts
- * @return list<string>|null
+ * Розділ мовних файлів парами [українською, англійською] — для словників promo_tr(), lst_tr(), ast_tr(), mpf_tr(), mpl_tr().
+ * @return array<string, array{0: string, 1: string}>
  */
-function google_translate_batch(array $texts, string $targetLang, string $sourceLang, string $format = 'text'): ?array
+function lang_pairs(string $section): array
 {
-    if ($texts === []) {
-        return [];
+    $en = lang_file('en')[$section] ?? [];
+    $out = [];
+    foreach (lang_file('uk')[$section] ?? [] as $k => $uk) {
+        $out[$k] = [$uk, ($en[$k] ?? '') !== '' ? $en[$k] : $uk];
     }
-    $res = tr_translate_strict(array_values($texts), $targetLang, $sourceLang, $format);
 
-    return $res === null ? null : array_map('strval', $res);
+    return $out;
 }
 
 /**
- * Переклад одного тексту (через tr_translate()). null —
- * переклад не вдався (мережа, ключ, порожня відповідь); викликач має
- * показати оригінал, а не порожній текст.
+ * Позначка «текст є лише іншою мовою»: $textLang — мова тексту, показується мовою інтерфейсу.
+ * Збігаються — порожній рядок. $class — клас абзацу/мітки на сторінці.
  */
-function google_translate_text(string $text, string $targetLang, string $sourceLang): ?string
+function lang_only_note(string $textLang, string $class = 'lang-only-note', string $tag = 'p'): string
 {
-    if (trim($text) === '') {
-        return null;
+    if ($textLang === '' || $textLang === current_lang()) {
+        return '';
     }
+    $key = 'lang_only_' . $textLang;
+    $text = in_array($textLang, active_lang_codes(), true) ? t($key) : sprintf(t('mp_original_lang'), strtoupper($textLang));
 
-    $batch = google_translate_batch([$text], $targetLang, $sourceLang);
-    if ($batch === null || !isset($batch[0]) || $batch[0] === '') {
-        return null;
-    }
+    return '<' . $tag . ' class="' . htmlspecialchars($class, ENT_QUOTES) . '" role="note">' . htmlspecialchars($text, ENT_QUOTES) . '</' . $tag . '>';
+}
 
-    return $batch[0];
+/** sha1 українського тексту: зберігається поруч з EN, щоб CRM бачила, що оригінал після цього змінили. */
+function tr_hash(string $text): string
+{
+    return sha1($text);
 }
 
 /** Чи має таблиця перекладів стовпець source_hash (міграція № 47). Один запит на таблицю за запит. */
@@ -148,77 +149,100 @@ function translation_lookup(PDO $pdo, string $table, array $keyColumns, string $
 }
 
 /**
- * Кешує переклад. manual-рядки (вичитані вручну в CRM) ніколи не
- * перезаписуються повторним викликом із source='auto' — саме тому
- * автопереклад надалі не затирає вручну виправлений текст.
+ * Зберігає текст мовою $lang. 'manual' (форма CRM, імпорт) перезаписує завжди, зокрема порожнім значенням —
+ * порожній рядок усі читачі вважають відсутнім перекладом. 'auto' ніколи не затирає 'manual'.
  *
  * @param array<string, int|string> $keyColumns Те саме, що й у translation_lookup().
+ * @param string|null $sourceHash tr_hash() українського тексту, якому відповідає цей переклад
  */
 function translation_store(PDO $pdo, string $table, array $keyColumns, string $lang, string $text, string $source, ?string $sourceHash = null): void
 {
-    $columns = $keyColumns;
-    $columns['lang'] = $lang;
-    $columns['translated_text'] = $text;
-    $columns['source'] = $source;
+    $columns = $keyColumns + ['lang' => $lang, 'translated_text' => $text, 'source' => $source];
     $withHash = $sourceHash !== null && translation_has_hash($pdo, $table);
     if ($withHash) {
         $columns['source_hash'] = $sourceHash;
     }
+    $set = $source === 'manual'
+        ? static fn(string $c): string => "{$c} = VALUES({$c})"
+        : static fn(string $c): string => "{$c} = IF(source = 'manual', {$c}, VALUES({$c}))";
+    // source — останнім: умови вище читають його старе значення.
+    $update = array_merge([$set('translated_text')], $withHash ? [$set('source_hash')] : [], [$set('source')]);
 
     $names = array_keys($columns);
-    $placeholders = array_map(static fn (string $name): string => ":{$name}", $names);
-
-    $sql = "INSERT INTO {$table} (" . implode(', ', $names) . ') VALUES (' . implode(', ', $placeholders) . ') '
-        . "ON DUPLICATE KEY UPDATE "
-        . "translated_text = IF(source = 'manual', translated_text, VALUES(translated_text)), "
-        . ($withHash ? "source_hash = IF(source = 'manual', source_hash, VALUES(source_hash)), " : '')
-        . "source = IF(source = 'manual', source, VALUES(source))";
-
+    $sql = "INSERT INTO {$table} (" . implode(', ', $names) . ') VALUES (:' . implode(', :', $names) . ') '
+        . 'ON DUPLICATE KEY UPDATE ' . implode(', ', $update);
     $params = [];
     foreach ($columns as $name => $value) {
         $params[":{$name}"] = $value;
     }
-
     $pdo->prepare($sql)->execute($params);
 }
 
 /**
- * Головна функція: переклад тексту сутності поточною мовою з кешуванням. Відвідувач ніколи не чекає на API.
- *
- * Мова = мова оригіналу → $sourceText без звернення до таблиці.
- * Є переклад → він (ручний — завжди; автоматичний зі зміненим оригіналом — показується, а текст стає в чергу).
- * Нема → текст у чергу (cron/translate-queue.php), а показуємо готовий переклад запасною мовою (fallback_lang,
- * зазвичай EN) або оригінал.
- *
- * @param string|null $hint назва продукту тощо — не перекладається (підказка для Gemini)
+ * Текст сутності мовою $lang: збережений переклад, а якщо його нема — український оригінал.
  */
-function cached_translation(PDO $pdo, string $table, array $keyColumns, string $lang, string $sourceText, string $format = 'text', ?string $hint = null): string
+function cached_translation(PDO $pdo, string $table, array $keyColumns, string $lang, string $sourceText): string
 {
     if ($lang === translation_source_lang() || trim($sourceText) === '') {
         return $sourceText;
     }
-
-    $cached = translation_lookup($pdo, $table, $keyColumns, $lang);
-    if ($cached !== null && trim($cached['translated_text']) !== '') {
-        $h = $cached['source_hash'] ?? null;
-        if ($cached['source'] !== 'manual' && $h !== null && $h !== '' && $h !== tr_hash($sourceText)) {
-            tr_enqueue($table, $keyColumns, $lang, $sourceText, $format, $hint);   // оригінал змінився — переклад застарів
-        }
-
-        return $cached['translated_text'];
-    }
-
-    tr_enqueue($table, $keyColumns, $lang, $sourceText, $format, $hint);
-
-    $fb = tr_fallback_lang($lang);
-    if ($fb !== null) {
-        $alt = translation_lookup($pdo, $table, $keyColumns, $fb);
-        if ($alt !== null && trim($alt['translated_text']) !== '') {
-            return $alt['translated_text'];
-        }
+    $row = translation_lookup($pdo, $table, $keyColumns, $lang);
+    if ($row !== null && trim((string) $row['translated_text']) !== '') {
+        return (string) $row['translated_text'];
     }
 
     return $sourceText;
 }
 
-require_once __DIR__ . '/translate-engine.php';
+/**
+ * Письменності, яких у тексті певної мови бути не може: модель (Gemini) зрідка вставляє посеред слова літери іншої
+ * письменності — «Videob<перські літери>dschnitt» у німецькій відповіді Елі (2026-12-14). Ключ — назва, значення —
+ * [регулярний клас символів, мови, яким ця письменність належить]. Кирилиця, латиниця й грецька не перевіряються:
+ * назви брендів і формули законно змішують їх із будь-якою мовою.
+ */
+const TR_SCRIPTS = [
+    'arabic'     => ['\x{0600}-\x{06FF}\x{0750}-\x{077F}\x{08A0}-\x{08FF}\x{FB50}-\x{FDFF}\x{FE70}-\x{FEFF}', ['ar', 'fa', 'ur', 'ps', 'sd', 'ug', 'ku', 'ckb']],
+    'hebrew'     => ['\x{0590}-\x{05FF}', ['he', 'iw', 'yi']],
+    'armenian'   => ['\x{0530}-\x{058F}', ['hy']],
+    'devanagari' => ['\x{0900}-\x{097F}', ['hi', 'mr', 'ne', 'sa', 'mai', 'bho', 'doi', 'gom']],
+    'bengali'    => ['\x{0980}-\x{09FF}', ['bn', 'as', 'mni']],
+    'gurmukhi'   => ['\x{0A00}-\x{0A7F}', ['pa']],
+    'gujarati'   => ['\x{0A80}-\x{0AFF}', ['gu']],
+    'oriya'      => ['\x{0B00}-\x{0B7F}', ['or']],
+    'tamil'      => ['\x{0B80}-\x{0BFF}', ['ta']],
+    'telugu'     => ['\x{0C00}-\x{0C7F}', ['te']],
+    'kannada'    => ['\x{0C80}-\x{0CFF}', ['kn']],
+    'malayalam'  => ['\x{0D00}-\x{0D7F}', ['ml']],
+    'sinhala'    => ['\x{0D80}-\x{0DFF}', ['si']],
+    'thai'       => ['\x{0E00}-\x{0E7F}', ['th']],
+    'lao'        => ['\x{0E80}-\x{0EFF}', ['lo']],
+    'tibetan'    => ['\x{0F00}-\x{0FFF}', ['bo', 'dz']],
+    'myanmar'    => ['\x{1000}-\x{109F}', ['my']],
+    'georgian'   => ['\x{10A0}-\x{10FF}\x{1C90}-\x{1CBF}', ['ka']],
+    'ethiopic'   => ['\x{1200}-\x{139F}', ['am', 'ti']],
+    'khmer'      => ['\x{1780}-\x{17FF}', ['km']],
+    'hangul'     => ['\x{1100}-\x{11FF}\x{3130}-\x{318F}\x{AC00}-\x{D7AF}', ['ko']],
+    'kana'       => ['\x{3040}-\x{30FF}\x{31F0}-\x{31FF}', ['ja']],
+    'cjk'        => ['\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}\x{F900}-\x{FAFF}', ['zh', 'ja', 'ko', 'yue']],
+];
+
+/**
+ * Чи є в тексті мовою $lang літери чужої для неї письменності (якої нема й в оригіналі $original — назву чи цитату
+ * іншою письменністю модель має право лишити як є). Для мов, письменності яких тут нема (uk, en, de…), будь-яка
+ * з перелічених — чужа.
+ */
+function tr_foreign_script(string $text, string $lang, string $original = ''): bool
+{
+    $base = strtolower((string) preg_replace('/[-_].*$/', '', $lang));
+    foreach (TR_SCRIPTS as [$class, $langs]) {
+        if (in_array($base, $langs, true)) {
+            continue;
+        }
+        $re = '/[' . $class . ']/u';
+        if (preg_match($re, $text) === 1 && preg_match($re, $original) !== 1) {
+            return true;
+        }
+    }
+
+    return false;
+}

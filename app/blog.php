@@ -276,77 +276,8 @@ function blog_file_lang(array $files, string $lang): string
     if (isset($files[$lang])) {
         return $lang;
     }
-    // Мови без окремого файлу (DE, AR…): поки машинного перекладу нема — англійська версія, якщо вона є.
-    if ($lang !== BLOG_DEFAULT_LANG && isset($files['en'])) {
-        return 'en';
-    }
 
     return BLOG_DEFAULT_LANG;
-}
-
-/**
- * Джерело для машинного перекладу статті: файл мовою оригіналу (BLOG_DEFAULT_LANG), заголовок/опис/HTML і
- * sha1 — за ним видно, що оригінал змінився.
- * @return array{title: string, description: string, html: string, hash: string, payload: string}|null
- */
-function blog_translation_source(array $files): ?array
-{
-    $filename = $files[BLOG_DEFAULT_LANG] ?? reset($files);
-    $a = is_string($filename) ? blog_read_file($filename) : null;
-    if ($a === null) {
-        return null;
-    }
-    $payload = (string) json_encode(['title' => $a['title'], 'description' => $a['description'],
-        'html' => blog_markdown_to_html($a['body'])], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-
-    return ['title' => $a['title'], 'description' => $a['description'], 'html' => '', 'hash' => tr_hash($payload), 'payload' => $payload];
-}
-
-/**
- * Машинні переклади статей мовою $lang (blog_translations, міграція № 47): slug => рядок. Один запит на мову.
- * @return array<string, array{title: string, description: ?string, html: string, source_hash: ?string, source: string}>
- */
-function blog_machine_translations(string $lang): array
-{
-    static $cache = [];
-    if (!isset($cache[$lang])) {
-        $cache[$lang] = [];
-        if (function_exists('tr_enqueue') && $lang !== BLOG_DEFAULT_LANG) {
-            try {
-                $st = tr_pdo()->prepare('SELECT slug, title, description, html, source_hash, source FROM blog_translations WHERE lang = :l');
-                $st->execute([':l' => $lang]);
-                foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
-                    $cache[$lang][(string) $r['slug']] = $r;
-                }
-            } catch (Throwable $e) {
-                // таблиці ще нема
-            }
-        }
-    }
-
-    return $cache[$lang];
-}
-
-/**
- * Машинний переклад статті мовою, для якої нема файлу: готовий → рядок (застарілий — показуємо, а стаття в черзі);
- * нема → стаття в чергу (cron/translate-queue.php) і null (сторінка покаже запасну версію з позначкою).
- */
-function blog_machine_article(string $slug, array $files, string $lang): ?array
-{
-    if ($lang === BLOG_DEFAULT_LANG || isset($files[$lang]) || !function_exists('tr_enqueue')
-        || !in_array($lang, active_lang_codes(), true)) {
-        return null;
-    }
-    $row = blog_machine_translations($lang)[$slug] ?? null;
-    $src = null;
-    if ($row === null || ($row['source'] !== 'manual' && !empty($row['source_hash']))) {
-        $src = blog_translation_source($files);
-    }
-    if ($src !== null && ($row === null || $row['source_hash'] !== $src['hash'])) {
-        tr_enqueue('blog_translations', ['slug' => $slug], $lang, $src['payload'], 'html', null, BLOG_DEFAULT_LANG);
-    }
-
-    return $row;
 }
 
 /**
@@ -375,20 +306,6 @@ function blog_load_article(string $slug, string $lang, bool $withDrafts = false)
     $article = blog_read_file($filename);
     if ($article === null) {
         return null;
-    }
-
-    $machine = blog_machine_article($slug, $files, $lang);
-    if ($machine !== null) {
-        return [
-            'title' => (string) $machine['title'],
-            'description' => (string) ($machine['description'] ?? ''),
-            'date' => $article['date'],
-            'updated' => $article['updated'],
-            'html' => (string) $machine['html'],
-            'lang' => $lang,
-            'draft' => $draft,
-            'machine' => true,
-        ];
     }
 
     return [
@@ -424,14 +341,12 @@ function blog_list_articles(string $lang): array
         if ($article === null) {
             continue;
         }
-        // Мова без файлу: машинний переклад заголовка й опису, якщо готовий (без постановки в чергу — список).
-        $m = !isset($files[$lang]) && $lang !== BLOG_DEFAULT_LANG ? (blog_machine_translations($lang)[$slug] ?? null) : null;
 
         $list[] = [
             'slug' => $slug,
-            'title' => $m !== null ? (string) $m['title'] : $article['title'],
-            'description' => $m !== null ? (string) ($m['description'] ?? '') : $article['description'],
-            'lang' => $m !== null ? $lang : $fileLang,
+            'title' => $article['title'],
+            'description' => $article['description'],
+            'lang' => $fileLang,
         ];
     }
 

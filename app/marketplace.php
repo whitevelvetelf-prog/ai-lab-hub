@@ -817,7 +817,7 @@ function mp_public_listings(PDO $pdo, string $lang, array $opts = []): array
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
 
-    return mp_attach_categories($pdo, mp_auto_translate($pdo, $stmt->fetchAll(PDO::FETCH_ASSOC), $lang, MP_SOLUTION_TEXT_FIELDS), $lang);
+    return mp_attach_categories($pdo, $stmt->fetchAll(PDO::FETCH_ASSOC), $lang);
 }
 
 /** Одна опублікована пропозиція за id або null (чернетки/архів/невідомий id → null). */
@@ -829,7 +829,6 @@ function mp_public_listing(PDO $pdo, int $id, string $lang): ?array
     if ($row === false) {
         return null;
     }
-    $row = mp_auto_translate($pdo, [$row], $lang, MP_SOLUTION_TEXT_FIELDS)[0];
     $row['platform'] = mp_translate_platform($pdo, (string) ($row['platform'] ?? ''), $lang);
 
     return mp_attach_categories($pdo, [$row], $lang)[0];
@@ -837,8 +836,7 @@ function mp_public_listing(PDO $pdo, int $id, string $lang): ?array
 
 /**
  * Поле «Платформа» (mp_listings.platform — коротка фраза, у CRM пишеться українською) мовою інтерфейсу.
- * Окремого стовпця в mp_listing_translations для нього немає, тож переклад кешується в ui_translations
- * під ключем 'mp_platform_' . md5(текст): змінений у CRM текст отримає новий ключ і перекладеться заново.
+ * EN — рядок ui_translations з ключем 'mp_platform_' . md5(українського тексту), пише форма mp-add-offer.php; нема — оригінал.
  */
 function mp_translate_platform(PDO $pdo, string $platform, string $lang): string
 {
@@ -849,42 +847,8 @@ function mp_translate_platform(PDO $pdo, string $platform, string $lang): string
     return cached_translation($pdo, 'ui_translations', ['key_name' => 'mp_platform_' . md5($platform)], $lang, $platform);
 }
 
-/** Текстові поля «Готових рішень», які перекладаються автоматично (стовпці mp_listing_translations). */
+/** Текстові поля «Готових рішень» (стовпці mp_listing_translations). */
 const MP_SOLUTION_TEXT_FIELDS = ['title', 'short_desc', 'full_desc', 'features', 'for_whom'];
-
-/**
- * Автопереклад пропозицій / оголошень мовою інтерфейсу — через чергу (app/translate-engine.php), без очікування API.
- * Рядки, де тексту мовою $lang ще немає (text_lang ≠ $lang), стають у чергу translation_queue (одним елементом на
- * оголошення: JSON із полями $fields); cron/translate-queue.php перекладає (Gemini, запасний — Google) і зберігає в
- * mp_listing_translations з is_auto = 1 — наступні перегляди беруть переклад з бази (mp_public_select).
- * Поки перекладу нема — рядки лишаються мовою оригіналу (сторінка показує відповідну примітку).
- *
- * @param list<array<string,mixed>> $rows   рядки з text_lang, id і полями $fields
- * @param list<string>              $fields стовпці mp_listing_translations; перший — 'title'
- * @return list<array<string,mixed>>
- */
-function mp_auto_translate(PDO $pdo, array $rows, string $lang, array $fields): array
-{
-    $fields = array_values(array_intersect($fields, MP_SOLUTION_TEXT_FIELDS));
-    if ($rows === [] || ($fields[0] ?? '') !== 'title' || !function_exists('tr_enqueue')
-        || !in_array($lang, active_lang_codes(), true)) {
-        return $rows;
-    }
-    foreach ($rows as $r) {
-        $src = (string) ($r['text_lang'] ?? '');
-        if ($src === '' || $src === $lang || trim((string) ($r['title'] ?? '')) === '') {
-            continue;
-        }
-        $payload = [];
-        foreach ($fields as $field) {
-            $payload[$field] = (string) ($r[$field] ?? '');
-        }
-        tr_enqueue('mp_listing_translations', ['listing_id' => (int) $r['id']], $lang,
-            (string) json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'text', null, $src);
-    }
-
-    return $rows;
-}
 
 /**
  * Додає до рядків ключ 'categories' (назви поточною мовою). Один запит на всі рядки.
@@ -914,10 +878,6 @@ function mp_attach_categories(PDO $pdo, array $rows, string $lang): array
     $stmt->execute(array_merge([$lang, mp_source_lang()], $ids));
     $byListing = [];
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
-        if ($r['tname'] === null && $r['sname'] !== null && function_exists('tr_enqueue')) {
-            // Назви категорії цією мовою ще нема — у чергу (cron/translate-queue.php), поки — мовою оригіналу.
-            tr_enqueue('mp_category_translations', ['category_id' => (int) $r['id']], $lang, (string) $r['sname'], 'text', null, mp_source_lang());
-        }
         $byListing[(int) $r['listing_id']][] = ['id' => (int) $r['id'], 'name' => (string) $r['name'], 'icon' => (string) $r['icon']];
     }
     foreach ($rows as &$row) {

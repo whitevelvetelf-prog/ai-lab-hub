@@ -367,7 +367,7 @@ if ($article !== null) {
                 <p class="blog-draft">Чернетка: стаття ще не опублікована, її бачать лише працівники й адміністратори.</p>
             <?php endif; ?>
             <?php if ($translationPending): ?>
-                <p class="translation-pending"><?= htmlspecialchars(t('blog_translation_pending'), ENT_QUOTES) ?></p>
+                <?= lang_only_note($article['lang']) ?>
             <?php endif; ?>
             <h1 class="stub__title" lang="<?= htmlspecialchars($article['lang'], ENT_QUOTES) ?>"><?= htmlspecialchars($article['title'], ENT_QUOTES) ?></h1>
             <div class="article" lang="<?= htmlspecialchars($article['lang'], ENT_QUOTES) ?>"><?= $article['html'] ?></div>

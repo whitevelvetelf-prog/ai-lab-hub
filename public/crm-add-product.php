@@ -22,6 +22,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../app/auth.php';
 require_once __DIR__ . '/../app/translations.php';
+require_once __DIR__ . '/../app/product-translation.php';
 require_once __DIR__ . '/../app/search.php';
 
 /** @var PDO $pdo */
@@ -375,12 +376,6 @@ $partnershipOptions = [
     'no_partnership' => 'Без партнерки',
 ];
 // --- Мова(и) перекладу для полів "(EN)" у формі --------------------------
-// Форма зараз показує лише одну додаткову мову (EN) — але сам запис у
-// product_translations / pricing_plan_translations не хардкодить 'en':
-// бере код мови з config/languages.php (усе, що лишилось після виключення
-// мови оригіналу зі списку активних).
-$targetLang = array_values(array_diff(active_lang_codes(), [translation_source_lang()]))[0] ?? null;
-
 // --- Стан сторінки -----------------------------------------------------------
 $errors = [];
 $similar = [];
@@ -408,7 +403,6 @@ $old = [
     'main_features_en' => '',
     'target_audience' => '',
     'target_audience_en' => '',
-    'en_verified' => false,
     'categories' => [],
     'subcategories' => [],
     'platform' => [],
@@ -428,7 +422,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $old['official_url'] = trim((string) ($_POST['official_url'] ?? ''));
     $old['short_description'] = trim((string) ($_POST['short_description'] ?? ''));
     $old['short_description_en'] = trim((string) ($_POST['short_description_en'] ?? ''));
-    $old['en_verified'] = ($_POST['en_verified'] ?? '') === '1';
 
     // --- Логотип: завантажений файл має пріоритет над полем URL ------------
     $logoFile = $_FILES['logo_file'] ?? null;
@@ -638,33 +631,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
             $savedProductId = (int) $pdo->lastInsertId();
 
-            // Ручний переклад (EN) продукту, якщо staff одразу вписав його
-            // у форму: кешується в product_translations. source='manual', лише
-            // якщо позначено чекбокс «EN перевірено вручну» — інакше 'auto'
-            // (текст все одно збережеться, але автопереклад ще зможе його
-            // замінити, якщо колись знадобиться перегенерувати).
-            if ($targetLang !== null) {
-                $enSource = $old['en_verified'] ? 'manual' : 'auto';
-                $productEnFields = [
-                    'short_description' => $old['short_description_en'],
-                    'full_description' => $old['full_description_en'],
-                    'main_features' => $old['main_features_en'],
-                    'target_audience' => $old['target_audience_en'],
-                ];
-                foreach ($productEnFields as $fieldName => $fieldValue) {
-                    if (trim($fieldValue) === '') {
-                        continue;
-                    }
-                    translation_store(
-                        $pdo,
-                        'product_translations',
-                        ['product_id' => $savedProductId, 'field_name' => $fieldName],
-                        $targetLang,
-                        $fieldValue,
-                        $enSource
-                    );
-                }
-            }
+            // Поля EN — у product_translations; порожні лишаються без перекладу (сайт покаже українську з позначкою).
+            translation_save_fields($pdo, 'product_translations', 'product_id', (int) $savedProductId, $old, [
+                'short_description' => $old['short_description_en'],
+                'full_description' => $old['full_description_en'],
+                'main_features' => $old['main_features_en'],
+                'target_audience' => $old['target_audience_en'],
+            ]);
 
             if ($old['categories'] !== []) {
                 $pcStmt = $pdo->prepare(
@@ -699,25 +672,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ]);
                     $savedPlanId = (int) $pdo->lastInsertId();
 
-                    if ($targetLang !== null) {
-                        $planEnFields = [
-                            'plan_name' => $plan['plan_name_en'],
-                            'description' => $plan['description_en'],
-                        ];
-                        foreach ($planEnFields as $fieldName => $fieldValue) {
-                            if (trim($fieldValue) === '') {
-                                continue;
-                            }
-                            translation_store(
-                                $pdo,
-                                'pricing_plan_translations',
-                                ['plan_id' => $savedPlanId, 'field_name' => $fieldName],
-                                $targetLang,
-                                $fieldValue,
-                                $enSource
-                            );
-                        }
-                    }
+                    translation_save_fields($pdo, 'pricing_plan_translations', 'plan_id', (int) $pdo->lastInsertId(), $plan, [
+                        'plan_name' => $plan['plan_name_en'],
+                        'description' => $plan['description_en'],
+                    ]);
                 }
             }
 
@@ -733,8 +691,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'full_description' => '', 'full_description_en' => '',
                 'main_features' => '', 'main_features_en' => '',
                 'target_audience' => '', 'target_audience_en' => '',
-                'en_verified' => false,
-                'categories' => [], 'subcategories' => [], 'platform' => [], 'skill_level' => '',
+                            'categories' => [], 'subcategories' => [], 'platform' => [], 'skill_level' => '',
             ]);
             $plans = [];
             $similar = [];
@@ -983,6 +940,23 @@ $displayPlans = $plans !== []
         .plan-row .textarea {
             padding: 9px 11px;
             font-size: 0.92rem;
+        }
+
+        /* Пара полів «UA | EN» поруч */
+        .bi {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0 16px;
+        }
+
+        .bi > .field:last-child:nth-child(odd) {
+            grid-column: 1 / -1;
+        }
+
+        @media (max-width: 820px) {
+            .bi {
+                grid-template-columns: minmax(0, 1fr);
+            }
         }
 
         .plan-row__en {
@@ -1342,45 +1316,31 @@ $displayPlans = $plans !== []
                 </p>
             </div>
 
+            <p class="field__hint">Поля EN не обов'язкові для публікації: без них англійська версія показує український текст із позначкою «Available in Ukrainian only».</p>
+            <div class="bi">
             <div class="field">
                 <label class="field__label" for="short_description">Короткий опис (UA) <span class="req">*</span></label>
                 <textarea class="textarea" id="short_description" name="short_description" required
                           placeholder="1–2 речення для картки в каталозі"><?= e($old['short_description']) ?></textarea>
             </div>
-
             <div class="field">
                 <label class="field__label" for="short_description_en">Короткий опис (EN)</label>
                 <textarea class="textarea" id="short_description_en" name="short_description_en"
                           placeholder="1–2 sentences for the catalog card"><?= e($old['short_description_en']) ?></textarea>
-                <p class="field__hint">Не обов'язково — якщо порожнє, на сторінці з EN-мовою покажеться українська версія (і згодом автоматично перекладеться).</p>
+            </div>
             </div>
 
-            <div class="field">
-                <label class="check">
-                    <input type="checkbox" id="en_verified" name="en_verified" value="1"
-                        <?= $old['en_verified'] ? 'checked' : '' ?>>
-                    EN текст перевірено вручну
-                </label>
-                <p class="field__hint">
-                    Стосується всіх полів (EN) нижче — короткий/повний опис, основні функції, для кого,
-                    назви й описи тарифних планів. Позначте, якщо самостійно написали або вичитали цей
-                    текст: він збережеться як «перевірений вручну» (source='manual') і автопереклад більше
-                    ніколи його не перезапише. Без позначки текст теж збережеться, але лишається «auto» —
-                    його ще можна буде перегенерувати автоперекладом.
-                </p>
-            </div>
-
+            <div class="bi">
             <div class="field">
                 <label class="field__label" for="full_description">Повний опис (UA)</label>
                 <textarea class="textarea" id="full_description" name="full_description"
                           placeholder="Розгорнутий опис для сторінки продукту"><?= e($old['full_description']) ?></textarea>
             </div>
-
             <div class="field">
                 <label class="field__label" for="full_description_en">Повний опис (EN)</label>
                 <textarea class="textarea" id="full_description_en" name="full_description_en"
                           placeholder="Full description for the product page"><?= e($old['full_description_en']) ?></textarea>
-                <p class="field__hint">Не обов'язково — якщо порожнє, на сторінці з EN-мовою покажеться українська версія.</p>
+            </div>
             </div>
 
             <div class="field">
@@ -1410,30 +1370,30 @@ $displayPlans = $plans !== []
                 <p class="field__hint">Показуються лише підкатегорії обраних категорій.</p>
             </div>
 
+            <div class="bi">
             <div class="field">
                 <label class="field__label" for="main_features">Основні функції (UA)</label>
                 <textarea class="textarea" id="main_features" name="main_features"
                           placeholder="По одному пункту на рядок"><?= e($old['main_features']) ?></textarea>
             </div>
-
             <div class="field">
                 <label class="field__label" for="main_features_en">Основні функції (EN)</label>
                 <textarea class="textarea" id="main_features_en" name="main_features_en"
                           placeholder="One item per line"><?= e($old['main_features_en']) ?></textarea>
-                <p class="field__hint">Не обов'язково — той самий порядок рядків, що й в українській версії.</p>
+            </div>
             </div>
 
+            <div class="bi">
             <div class="field">
                 <label class="field__label" for="target_audience">Для кого призначений (UA)</label>
                 <textarea class="textarea" id="target_audience" name="target_audience"
                           placeholder="Хто цільова аудиторія продукту"><?= e($old['target_audience']) ?></textarea>
             </div>
-
             <div class="field">
                 <label class="field__label" for="target_audience_en">Для кого призначений (EN)</label>
                 <textarea class="textarea" id="target_audience_en" name="target_audience_en"
                           placeholder="Who the product is for"><?= e($old['target_audience_en']) ?></textarea>
-                <p class="field__hint">Не обов'язково — якщо порожнє, на сторінці з EN-мовою покажеться українська версія.</p>
+            </div>
             </div>
 
             <div class="field">

@@ -54,6 +54,7 @@ $cardDate = !empty($card['published_at']) ? date('d.m.Y', (int) strtotime((strin
     <?php endif; ?>
     <h3 class="mp-card__name"><a href="<?= mp_e($cardUrl) ?>"><?= mp_e($card['title']) ?></a></h3>
     <?php if (!empty($card['short_desc'])): ?>
+        <?= lang_only_note((string) ($card['text_lang'] ?? '')) ?>
         <p class="mp-card__desc mp-card__info"<?= $cardFallback ? ' lang="' . mp_e($card['text_lang']) . '"' : '' ?>><?= mp_e($card['short_desc']) ?></p>
     <?php endif; ?>
     <?php if ($cardPrice !== ''): ?>

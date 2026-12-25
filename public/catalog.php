@@ -533,6 +533,7 @@ $cardColors = [
                     <div class="product-card__logo" style="background: <?= htmlspecialchars($color, ENT_QUOTES) ?>;"></div>
                     <h2 class="product-card__name"><?= htmlspecialchars($product['name'], ENT_QUOTES) ?></h2>
                     <?php $desc = $shortDescs[$pid] ?? ['text' => (string) $product['short_description'], 'fallback' => false]; ?>
+                    <?= $desc['fallback'] ? lang_only_note(translation_source_lang()) : '' ?>
                     <p class="product-card__desc"<?= $desc['fallback'] ? ' lang="' . htmlspecialchars(translation_source_lang(), ENT_QUOTES) . '"' : '' ?>><?= htmlspecialchars($desc['text'], ENT_QUOTES) ?></p>
                     <div class="product-card__footer">
                         <span class="price-badge<?= $isFree ? ' price-badge--free' : '' ?>">

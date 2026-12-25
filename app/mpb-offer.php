@@ -37,8 +37,6 @@ if ($isLive) {
 } else {
     social_og_off();
 }
-$fallbackLang = (string) $board['text_lang'] !== $lang ? (string) $board['text_lang'] : null;
-$langNames = active_languages();
 $isFav = $viewerId !== null && $isLive && mpb_is_favorite($pdo, $viewerId, $bid);
 $others = $isLive && $board['seller_id'] !== null ? mpb_seller_other($pdo, (int) $board['seller_id'], $bid, $lang) : [];
 $priceText = mpb_price_label($board);   // '' — ціну не вказано
@@ -81,11 +79,7 @@ mpb_open((string) $board['title'], !$isLive, 'home', $platformCta !== null && $i
         <p class="mp-note mp-note--box mp-note--disclaimer" role="note"><?= mp_e(t('mpb_disclaimer')) ?></p>
         <?php endif; ?>
 
-        <?php if ($fallbackLang !== null): ?>
-            <p class="mp-note"><?= mp_e(sprintf(t('mp_original_lang'), $langNames[$fallbackLang] ?? strtoupper($fallbackLang))) ?></p>
-        <?php elseif ((int) ($board['text_is_auto'] ?? 0) === 1): ?>
-            <p class="mp-note"><?= mp_e(t('mp_auto_translated')) ?></p>
-        <?php endif; ?>
+        <?= lang_only_note((string) $board['text_lang']) ?>
 
         <?php // Поля — у порядку форми подачі (marketplace-post.php); усе, крім заголовка, одним стилем (.mp-info). ?>
         <div class="mp-info">

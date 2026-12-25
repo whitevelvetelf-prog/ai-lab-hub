@@ -773,11 +773,13 @@ function ast_select_sql(): string
                    s.display_name AS seller_name, s.user_id AS seller_user_id,
                    COALESCE(NULLIF(tc.title, ''), ts.title) AS title,
                    COALESCE(NULLIF(tc.full_desc, ''), ts.full_desc) AS full_desc,
+                   IF(tc.title IS NULL OR tc.title = '', l.source_lang, tc.lang) AS text_lang,
                    a.*
             FROM mp_listings l
             JOIN mp_assets a ON a.listing_id = l.id
             LEFT JOIN mp_sellers s ON s.id = l.seller_id
             LEFT JOIN mp_listing_translations tc ON tc.listing_id = l.id AND tc.lang = :lang
+                AND (tc.is_auto = 0 OR EXISTS (SELECT 1 FROM mp_sellers sp WHERE sp.id = l.seller_id AND sp.is_platform = 1))
             LEFT JOIN mp_listing_translations ts ON ts.listing_id = l.id AND ts.lang = l.source_lang";
 }
 

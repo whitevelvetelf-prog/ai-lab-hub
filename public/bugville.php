@@ -337,7 +337,7 @@ bv_page_start('Місто', ['user' => $account, 'back' => '/', 'next' => 'bugvi
             $bvpSrc[] = $t[0];
             $bvpSrc[] = $d[0];
         }
-        $bvpMap = bv_tr_many($bvpSrc, bv_tr_lang(), false);
+        $bvpMap = bv_tr_many($bvpSrc, bv_tr_lang());
         $bvpPick = static fn(array $pair): string => $bvpMap[$pair[0]] ?? $pair[1];
     } ?>
     <nav class="bvh-modes" aria-label="<?= bv_h($bvpPick($bvpNav)) ?>" translate="no"<?= $bvpOther ? '' : ' lang="' . $bvpL . '"' ?>>

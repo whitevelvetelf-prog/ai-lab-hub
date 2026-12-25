@@ -7,7 +7,7 @@ declare(strict_types=1);
  *
  *   php tests/lang-switch-tests.php http://ai-lab-hub.test
  *
- * 1. Accept-Language → мова (опція browser_lang_detect).
+ * 1. Дві мови, lang/*.php, позначка «лише українською», жодних звернень до сервісів перекладу.
  * 2. lang_canonical(): ?lang= у canonical і переадресаціях.
  * 3. Сторінки по HTTP: <html lang>, dir="rtl" для ar, hreflang для всіх увімкнених мов + x-default, посилання
  *    перемикача на ту саму адресу з ?lang=xx і з іншими параметрами, невідома мова — без помилки й без 3xx.
@@ -41,12 +41,24 @@ function fetch(string $url): array
 }
 
 $active = active_lang_codes();
-echo "== 1. Accept-Language (увімкнені: " . implode(', ', $active) . ")\n";
-ok(lang_from_accept_language('en-US,en;q=0.9,uk;q=0.8', ['uk', 'en']) === 'en', 'en-US → en');
-ok(lang_from_accept_language('ru-RU,ru;q=0.9,uk;q=0.8', ['uk', 'en']) === 'uk', 'ru (нема в довіднику) → наступна: uk');
-ok(lang_from_accept_language('fr;q=0.5,en;q=0.9', ['uk', 'en']) === 'en', 'вага q враховується');
-ok(lang_from_accept_language('ja,zh', ['uk', 'en']) === null, 'жодна не ввімкнена → null (мова за замовчуванням)');
-ok(empty(tr_settings()['browser_lang_detect']), 'автовизначення мови браузера типово вимкнене');
+echo "== 1. Мови й тексти\n";
+ok($active === ['uk', 'en'], 'рівно дві мови: uk, en');
+$_COOKIE[LANG_COOKIE] = 'en';
+ok(t('nav_home') === 'Home', 't(): en — lang/en.php');
+ok(lang_only_note('uk') !== '' && str_contains(lang_only_note('uk'), 'Available in Ukrainian only') && lang_only_note('en') === '', 'позначка «Available in Ukrainian only»');
+$_COOKIE[LANG_COOKIE] = 'uk';
+ok(t('nav_home') === 'Головна' && t('no_such_key_x') === 'no_such_key_x', 't(): uk; невідомий ключ — сам ключ');
+unset($_COOKIE[LANG_COOKIE]);
+// Жодного коду, що звертається до сервісів перекладу.
+$hits = [];
+foreach (['app', 'public', 'cron', 'config'] as $dir) {
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . '/../' . $dir, FilesystemIterator::SKIP_DOTS)) as $f) {
+        if ($f->getExtension() === 'php' && preg_match('~translation\.googleapis|language/translate|api(-free)?\.deepl\.com|cognitive\.microsofttranslator|\btr_(translate|enqueue|queue_process)\(~i', (string) file_get_contents($f->getPathname())) === 1) {
+            $hits[] = $f->getFilename();
+        }
+    }
+}
+ok($hits === [], 'у коді сайту нема звернень до сервісів перекладу' . ($hits ? ': ' . implode(', ', $hits) : ''));
 
 echo "== 2. canonical з ?lang=\n";
 $_GET = ['lang' => 'en'];

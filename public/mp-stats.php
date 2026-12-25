@@ -32,6 +32,7 @@ $st = $pdo->prepare(
      FROM mp_listings l
      LEFT JOIN mp_sellers s ON s.id = l.seller_id
      LEFT JOIN mp_listing_translations tc ON tc.listing_id = l.id AND tc.lang = :lang
+                AND (tc.is_auto = 0 OR EXISTS (SELECT 1 FROM mp_sellers sp WHERE sp.id = l.seller_id AND sp.is_platform = 1))
      LEFT JOIN mp_listing_translations ts ON ts.listing_id = l.id AND ts.lang = l.source_lang
      WHERE l.id = :id"
 );

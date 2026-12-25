@@ -27,6 +27,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../app/auth.php';
 require_once __DIR__ . '/../app/translations.php';
+require_once __DIR__ . '/../app/product-translation.php';
 
 /** @var PDO $pdo */
 $pdo = require __DIR__ . '/../config/database.php';
@@ -275,6 +276,11 @@ $products = $pdo->query(
      ORDER BY p.updated_at DESC, p.id DESC"
 )->fetchAll();
 
+// EN-версія: яких продуктів бракує (хоч одне поле картки чи опис тарифу) і де український текст змінили пізніше.
+$enMissing = array_flip(array_map('intval', $pdo->query('SELECT p.id FROM products p WHERE ' . product_missing_en_sql())->fetchAll(PDO::FETCH_COLUMN)));
+$enStale = array_flip(array_map('intval', $pdo->query('SELECT p.id FROM products p WHERE ' . product_stale_en_sql())->fetchAll(PDO::FETCH_COLUMN)));
+$enFilter = in_array($_GET['en'] ?? '', ['missing', 'stale'], true) ? (string) $_GET['en'] : '';
+
 // Тарифні плани всіх продуктів — одним запитом, згруповані за product_id.
 $plansByProduct = [];
 foreach ($pdo->query("SELECT product_id, price, period FROM pricing_plans")->fetchAll() as $pl) {
@@ -290,6 +296,10 @@ foreach ($products as $row) {
     }
 }
 $total = count($products);
+if ($enFilter !== '') {
+    $enSet = $enFilter === 'missing' ? $enMissing : $enStale;
+    $products = array_values(array_filter($products, static fn(array $r): bool => isset($enSet[(int) $r['id']])));
+}
 
 ?>
 <!DOCTYPE html>
@@ -613,6 +623,10 @@ $total = count($products);
             font-size: 0.9rem;
         }
 
+        .badge--en-missing { background: rgba(248, 113, 113, 0.22); border-color: rgba(248, 113, 113, 0.6); }
+        .badge--en-stale { background: rgba(251, 191, 36, 0.2); border-color: rgba(251, 191, 36, 0.6); }
+        .badge--en-ok { background: rgba(52, 211, 153, 0.16); border-color: rgba(52, 211, 153, 0.5); }
+
         .toolbar {
             display: flex;
             flex-wrap: wrap;
@@ -646,12 +660,19 @@ $total = count($products);
             <span>Ніякий: <strong><?= (int) $counts['none'] ?></strong></span>
         </div>
 
+        <nav class="toolbar en-filter" aria-label="Фільтр за англійською версією">
+            <a class="btn btn--sm <?= $enFilter === '' ? 'btn--primary' : 'btn--ghost' ?>" href="crm-list.php"<?= $enFilter === '' ? ' aria-current="page"' : '' ?>>Усі</a>
+            <a class="btn btn--sm <?= $enFilter === 'missing' ? 'btn--primary' : 'btn--ghost' ?>" href="crm-list.php?en=missing"<?= $enFilter === 'missing' ? ' aria-current="page"' : '' ?>>Без EN (<?= count($enMissing) ?>)</a>
+            <a class="btn btn--sm <?= $enFilter === 'stale' ? 'btn--primary' : 'btn--ghost' ?>" href="crm-list.php?en=stale"<?= $enFilter === 'stale' ? ' aria-current="page"' : '' ?>>EN застаріла (<?= count($enStale) ?>)</a>
+        </nav>
+
         <div class="table-wrap">
             <table class="table">
                 <thead>
                     <tr>
                         <th>Статус</th>
                         <th>Назва продукту</th>
+                        <th>EN</th>
                         <th>Логотип</th>
                         <th>Офіційний сайт</th>
                         <th>Короткий опис</th>
@@ -675,9 +696,9 @@ $total = count($products);
                 <tbody>
                     <?php if ($products === []): ?>
                         <tr>
-                            <td class="empty-state" colspan="<?= $isAdmin ? 18 : 17 ?>">
-                                Ще немає жодного продукту.
-                                <a href="crm-add-product.php">Додати перший</a>.
+                            <td class="empty-state" colspan="<?= $isAdmin ? 19 : 18 ?>">
+                                <?php if ($enFilter !== ''): ?>Таких продуктів немає ✓<?php else: ?>Ще немає жодного продукту.
+                                <a href="crm-add-product.php">Додати перший</a>.<?php endif; ?>
                             </td>
                         </tr>
                     <?php else: ?>
@@ -699,6 +720,11 @@ $total = count($products);
                                 <td class="table__nowrap">
                                     <a class="table__name" href="crm-edit-product.php?id=<?= $pid ?>"><?= e($row['name']) ?></a>
                                     <span class="table__id">#<?= $pid ?></span>
+                                </td>
+                                <td class="table__nowrap">
+                                    <?php if (isset($enMissing[$pid])): ?><span class="badge badge--en-missing" title="Бракує англійської версії хоча б одного поля">нема EN</span>
+                                    <?php elseif (isset($enStale[$pid])): ?><span class="badge badge--en-stale" title="Український текст змінили після перекладу">EN застаріла</span>
+                                    <?php else: ?><span class="badge badge--en-ok" title="Англійська версія є">EN ✓</span><?php endif; ?>
                                 </td>
                                 <td>
                                     <?php if ((string) $row['logo_url'] !== ''): ?>

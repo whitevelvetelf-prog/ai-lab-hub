@@ -326,7 +326,7 @@ $topicLabels = static function (string $slug) use ($taxonomy): array {
                         <h2 class="blog-card__title" lang="<?= htmlspecialchars($article['lang'], ENT_QUOTES) ?>"><?= htmlspecialchars($article['title'], ENT_QUOTES) ?></h2>
                         <p class="blog-card__text" lang="<?= htmlspecialchars($article['lang'], ENT_QUOTES) ?>"><?= htmlspecialchars($article['description'], ENT_QUOTES) ?></p>
                         <?php if ($article['lang'] !== current_lang()): ?>
-                            <p class="blog-card__pending"><?= htmlspecialchars(t('blog_translation_pending'), ENT_QUOTES) ?></p>
+                            <?= lang_only_note($article['lang']) ?>
                         <?php endif; ?>
                     </a>
                 <?php endforeach; ?>

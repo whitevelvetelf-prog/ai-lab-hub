@@ -56,7 +56,8 @@ $whereSql = implode(' AND ', $where);
 $stmt = $pdo->prepare(
     "SELECT l.id, l.section, l.post_form, l.status, l.delivery_type, l.claims_count, l.updated_at,
             (SELECT COUNT(*) FROM mp_reports r WHERE r.listing_id = l.id AND r.created_at > COALESCE(l.moderated_at, '1970-01-01 00:00:00')) AS reports_count,
-            t.title,
+            t.title, l.source_lang, COALESCE(s.is_platform, 0) AS is_platform,
+            EXISTS (SELECT 1 FROM mp_listing_translations te WHERE te.listing_id = l.id AND te.lang = 'en' AND te.title <> '') AS has_en,
             s.display_name AS seller_name,
             u.name AS creator_name, u.employee_number AS creator_number,
             (SELECT GROUP_CONCAT(COALESCE(ct.name, c.slug) ORDER BY c.sort_order, c.id SEPARATOR ', ')
@@ -189,7 +190,7 @@ $deliveryLabels = mp_delivery_labels();
                             <tr>
                                 <td><span class="badge badge--<?= mp_e($status) ?>"><?= mp_e($statusLabels[$status] ?? $status) ?></span></td>
                                 <td class="table__nowrap">
-                                    <a class="table__name" href="<?= mp_e($editUrl) ?>"><?= mp_e($r['title'] ?? '(без назви)') ?></a>
+                                    <a class="table__name" href="<?= mp_e($editUrl) ?>"><?= mp_e($r['title'] ?? '(без назви)') ?></a><?php if ((int) $r['is_platform'] === 1 && (int) $r['has_en'] === 0): ?> <span class="table__muted" title="Оголошення платформи без англійської версії">· нема EN</span><?php endif; ?>
                                     <span class="table__id">#<?= $id ?><?= $isBoard ? ' · оголошення' : '' ?></span>
                                 </td>
                                 <td class="cell-clip"><?= $r['categories_list'] !== null && $r['categories_list'] !== '' ? mp_e($r['categories_list']) : '<span class="table__muted">—</span>' ?></td>

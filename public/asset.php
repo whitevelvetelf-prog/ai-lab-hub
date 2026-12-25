@@ -62,6 +62,7 @@ ast_open((string) $row['title'], $head);
         <article class="mp-panel ast-item">
             <p class="mp-card__tag"><?= ast_e(ast_tr('kind_' . $row['asset_kind'])) ?> · <?= ast_origin_badge((string) $row['origin']) ?></p>
             <h1 class="mp-title"><?= ast_e($row['title']) ?></h1>
+            <?= lang_only_note((string) ($row['text_lang'] ?? current_lang())) ?>
             <figure class="ast-figure ast-guard">
                 <img src="<?= ast_e(ast_preview_url($pdo, $id)) ?>" alt="<?= ast_e($row['alt_text']) ?>" width="<?= (int) $row['preview_w'] ?>" height="<?= (int) $row['preview_h'] ?>" draggable="false" decoding="async">
                 <figcaption class="mp-hint"><?= ast_e(ast_tr('preview_note')) ?></figcaption>

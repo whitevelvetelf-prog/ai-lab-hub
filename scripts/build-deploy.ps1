@@ -12,6 +12,7 @@
     INCLUDED (discovered dynamically, so new files are picked up automatically
     without editing this script):
       - app/*.php
+      - lang/*.php (interface texts UA / EN)
       - database/schema.sql, database/seed.sql, database/migration-*.sql
       - every public/*.php (top-level only)
       - public/manifest.json, public/sw.js, public/logo.png, public/favicon.ico
@@ -26,7 +27,7 @@
     DELIBERATELY EXCLUDED:
       - config/            Real config with secrets is set up on the server
                            (templates in the repo: config/database.example.php,
-                           config/translation.example.php, config/ai-assistant.example.php)
+                           config/ai-assistant.example.php)
                            EXCEPTION: config/languages.php IS included below —
                            it holds no secret (just the active-language list) and
                            the site fatal-errors without it on the server.
@@ -88,7 +89,7 @@ $prevEap = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
 $branch = (& git -C $root rev-parse --abbrev-ref HEAD 2>$null | Out-String).Trim()
 $gitExit = $LASTEXITCODE
-$dirty = @(& git -C $root status --porcelain -- public app 2>$null | Where-Object { $_ -ne '' })
+$dirty = @(& git -C $root status --porcelain -- public app lang 2>$null | Where-Object { $_ -ne '' })
 $statusExit = $LASTEXITCODE
 $ErrorActionPreference = $prevEap
 if ($gitExit -ne 0 -or $statusExit -ne 0) {
@@ -139,6 +140,9 @@ $files.AddRange([string[]](Get-RelativeFiles -Dir 'app' -Filter '*.php'))
 # config/ is excluded (real secrets live on the server) EXCEPT this one file —
 # no secret in it, and app/translation-cache.php requires it at runtime.
 $files.Add('config/languages.php')
+
+# Interface texts (UA / EN), read by app/translations.php.
+$files.AddRange([string[]](Get-RelativeFiles -Dir 'lang' -Filter '*.php'))
 
 $files.Add('database/schema.sql')
 $files.Add('database/seed.sql')

@@ -223,35 +223,11 @@ function eli_index(PDO $pdo, bool $refresh = false): array
     } catch (Throwable $e) {
         $rows = $pdo->query(sprintf($sql, '0'))->fetchAll(); // міграцію 2026-10-23 ще не застосовано
     }
-    // Назви підкатегорій і категорій іншими мовами сайту (de, fr, pl…: ui_translations, ключ 'cat_' . md5(назва),
-    // див. localized_name()) — щоб «Präsentationen» знаходило підкатегорію «Презентації».
-    $otherLangs = eli_index_other_langs();
-    $trNames = [];
-    if ($otherLangs !== []) {
-        try {
-            $keys = [];
-            foreach ($rows as $r) {
-                $keys['cat_' . md5((string) $r['name'])] = true;
-                $keys['cat_' . md5((string) $r['cat_name'])] = true;
-            }
-            foreach (array_chunk(array_keys($keys), 500) as $chunk) {
-                $st = $pdo->prepare('SELECT key_name, translated_text FROM ui_translations WHERE lang IN (' . implode(',', array_fill(0, count($otherLangs), '?'))
-                    . ') AND key_name IN (' . implode(',', array_fill(0, count($chunk), '?')) . ')');
-                $st->execute(array_merge($otherLangs, $chunk));
-                foreach ($st->fetchAll(PDO::FETCH_NUM) as [$k, $txt]) {
-                    $trNames[(string) $k] = ($trNames[(string) $k] ?? '') . ' ' . (string) $txt;
-                }
-            }
-        } catch (Throwable $e) {
-            // без перекладів — лише uk/en
-        }
-    }
     foreach ($rows as $r) {
         $subcats[(int) $r['id']] = [
             'name' => (string) $r['name'], 'name_en' => (string) ($r['name_en'] ?? ''),
             'cat' => (int) $r['category_id'], 'cnt' => (int) $r['cnt'],
-            'k' => eli_haystack($r['name'] . ' ' . ($r['name_en'] ?? '') . ' ' . $r['cat_name'] . ' ' . ($r['cat_name_en'] ?? '')
-                . ($trNames['cat_' . md5((string) $r['name'])] ?? '') . ($trNames['cat_' . md5((string) $r['cat_name'])] ?? '')),
+            'k' => eli_haystack($r['name'] . ' ' . ($r['name_en'] ?? '') . ' ' . $r['cat_name'] . ' ' . ($r['cat_name_en'] ?? '')),
             'sens' => (int) $r['sens'] === 1,
             'trig' => [], 'focus' => [],
         ];
@@ -280,21 +256,6 @@ function eli_index(PDO $pdo, bool $refresh = false): array
     } catch (Throwable $e) {
         // таблиці перекладів може не бути — шукаємо лише українською
     }
-    // Перше речення короткого опису іншими мовами сайту — лише для пошуку (у промпт не йде).
-    $otherDesc = [];
-    if ($otherLangs !== []) {
-        try {
-            $st = $pdo->prepare("SELECT product_id, translated_text FROM product_translations WHERE field_name = 'short_description' AND lang IN ("
-                . implode(',', array_fill(0, count($otherLangs), '?')) . ')');
-            $st->execute($otherLangs);
-            foreach ($st->fetchAll(PDO::FETCH_NUM) as [$pid, $txt]) {
-                $otherDesc[(int) $pid] = ($otherDesc[(int) $pid] ?? '') . ' ' . eli_first_sentence((string) $txt);
-            }
-        } catch (Throwable $e) {
-            // без перекладів
-        }
-    }
-
     $pop = [];
     try {
         $st = $pdo->query(
@@ -355,7 +316,7 @@ function eli_index(PDO $pdo, bool $refresh = false): array
             'pr' => $money[$pid][1] ?? '',
             'p' => $pop[$pid] ?? 0,
             'kn' => eli_haystack((string) $r['name']),
-            'kd' => eli_haystack($desc . ' ' . $descEn . ($otherDesc[$pid] ?? '')),
+            'kd' => eli_haystack($desc . ' ' . $descEn),
         ];
     }
 
@@ -367,16 +328,6 @@ function eli_index(PDO $pdo, bool $refresh = false): array
     }
 
     return $mem;
-}
-
-/** Увімкнені мови сайту, крім uk і en (для них індекс уже має назви й описи). @return list<string> */
-function eli_index_other_langs(): array
-{
-    if (!function_exists('active_lang_codes')) {
-        return [];
-    }
-
-    return array_values(array_diff(active_lang_codes(), [translation_source_lang(), 'en']));
 }
 
 /** Текст для пошуку за початком слова: нижній регістр, слова через пробіл, пробіл попереду. */
@@ -594,7 +545,7 @@ function eli_ungated_products(array $index, array $open): array
 /** Назва мови для моделі: «German (de)», а не лише код (код «de» модель часто ігнорувала в назвах груп). */
 function eli_lang_label(string $lang): string
 {
-    return function_exists('tr_lang_name') ? tr_lang_name($lang) : $lang;
+    return lang_english_name($lang);
 }
 
 /**

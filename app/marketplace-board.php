@@ -437,6 +437,7 @@ function mpb_select_sql(?PDO $pdo = null): string
             FROM mp_listings l
             LEFT JOIN mp_sellers s ON s.id = l.seller_id
             LEFT JOIN mp_listing_translations tc ON tc.listing_id = l.id AND tc.lang = :lang
+                AND (tc.is_auto = 0 OR EXISTS (SELECT 1 FROM mp_sellers sp WHERE sp.id = l.seller_id AND sp.is_platform = 1))
             LEFT JOIN mp_listing_translations ts ON ts.listing_id = l.id AND ts.lang = l.source_lang";
 }
 
@@ -535,6 +536,7 @@ function mpb_search(PDO $pdo, string $lang, array $f, int $page): array
     $whereSql = implode(' AND ', $where);
     $from = ($geoJoin !== '' ? $geoJoin : 'FROM mp_listings l') . "
              LEFT JOIN mp_listing_translations tc ON tc.listing_id = l.id AND tc.lang = :lang
+                AND (tc.is_auto = 0 OR EXISTS (SELECT 1 FROM mp_sellers sp WHERE sp.id = l.seller_id AND sp.is_platform = 1))
              LEFT JOIN mp_listing_translations ts ON ts.listing_id = l.id AND ts.lang = l.source_lang
              WHERE $whereSql AND COALESCE(NULLIF(tc.title, ''), ts.title) IS NOT NULL";
 
@@ -556,7 +558,7 @@ function mpb_search(PDO $pdo, string $lang, array $f, int $page): array
             ORDER BY $order LIMIT " . MPB_PER_PAGE . ' OFFSET ' . (($page - 1) * MPB_PER_PAGE);
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params + [':lang' => $lang]);
-    $rows = mp_attach_categories($pdo, mpb_auto_translate($pdo, $stmt->fetchAll(PDO::FETCH_ASSOC), $lang), $lang);
+    $rows = mp_attach_categories($pdo, $stmt->fetchAll(PDO::FETCH_ASSOC), $lang);
     // Вакансії/курси/послуги компаній — власний вигляд картки (app/listing.php); решта — картка оголошення.
     $lstIds = [];
     foreach ($rows as $r) {
@@ -596,12 +598,6 @@ function mpb_categories(PDO $pdo, string $lang, ?string $section = null): array
     return $out;
 }
 
-/** Автопереклад оголошень дошки (заголовок і описи) — див. mp_auto_translate() в app/marketplace.php. */
-function mpb_auto_translate(PDO $pdo, array $rows, string $lang): array
-{
-    return mp_auto_translate($pdo, $rows, $lang, ['title', 'short_desc', 'full_desc']);
-}
-
 /** Оголошення за id з текстами (без контактів) — будь-який статус; видимість перевіряє викликач. */
 function mpb_listing(PDO $pdo, int $id, string $lang): ?array
 {
@@ -611,7 +607,6 @@ function mpb_listing(PDO $pdo, int $id, string $lang): ?array
     if ($row === false) {
         return null;
     }
-    $row = mpb_auto_translate($pdo, [$row], $lang)[0];
     $row = mp_attach_categories($pdo, [$row], $lang)[0];
     $row['photos'] = mpb_photos($pdo, $id);
 
@@ -633,7 +628,7 @@ function mpb_seller_other(PDO $pdo, int $sellerId, int $exceptId, string $lang, 
     );
     $stmt->execute([':lang' => $lang, ':sid' => $sellerId, ':ex' => $exceptId]);
 
-    return mp_attach_categories($pdo, mpb_auto_translate($pdo, $stmt->fetchAll(PDO::FETCH_ASSOC), $lang), $lang);
+    return mp_attach_categories($pdo, $stmt->fetchAll(PDO::FETCH_ASSOC), $lang);
 }
 
 /** Лічильник переглядів: не частіше 1 разу на сесію на оголошення; власник не рахується. */

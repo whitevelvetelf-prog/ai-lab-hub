@@ -434,6 +434,7 @@ function mpt_search(PDO $pdo, string $lang, array $f, int $page = 1, int $perPag
     };
     $from = "FROM mp_listings l
              LEFT JOIN mp_listing_translations tc ON tc.listing_id = l.id AND tc.lang = :lang
+                AND (tc.is_auto = 0 OR EXISTS (SELECT 1 FROM mp_sellers sp WHERE sp.id = l.seller_id AND sp.is_platform = 1))
              LEFT JOIN mp_listing_translations ts ON ts.listing_id = l.id AND ts.lang = l.source_lang
              WHERE " . implode(' AND ', $where) . " AND COALESCE(NULLIF(tc.title, ''), ts.title) IS NOT NULL";
     $params[':lang'] = $lang;
@@ -511,7 +512,7 @@ function mpt_rows(PDO $pdo, string $lang, array $ids): array
         $byId[(int) $r['id']] = $r;
     }
     $adRows = $fetch(mpb_select_sql($pdo), $adIds);
-    foreach (mp_attach_categories($pdo, mpb_auto_translate($pdo, $adRows, $lang), $lang) as $r) {
+    foreach (mp_attach_categories($pdo, $adRows, $lang) as $r) {
         $r['kind'] = mpt_is_platform_solution($r) ? 'platform' : 'ad';
         $byId[(int) $r['id']] = $r;
     }

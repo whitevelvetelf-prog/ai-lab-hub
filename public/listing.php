@@ -71,7 +71,6 @@ if ($live) {
 $type = (string) $row['section'];
 $facts = lst_facts($row);
 $row += mpl_listing_extras($pdo, $id);   // AI-медіа (п. 4.5)
-$autoText = (int) $row['text_is_auto'] === 1;
 $textLangAttr = (string) $row['text_lang'] !== $lang ? ' lang="' . lst_e($row['text_lang']) . '"' : '';
 $freeLabel = $live && !empty($row['free_until']) && (string) $row['free_until'] >= date('Y-m-d') ? lst_tr('free_until', lst_date((string) $row['free_until'])) : '';
 $host = lst_host((string) $row['delivery_url']);
@@ -103,6 +102,7 @@ lst_open((string) $row['title'], !($live && mp_public_enabled()), $head, 'home')
             <p class="mp-card__tag"><?= lst_e(lst_tr('type1_' . $type)) ?> · <?= lst_e($row['company_name']) ?></p>
             <h1 class="mp-title"<?= $textLangAttr ?>><?= lst_e($row['title']) ?></h1>
             <?= mpl_ai_badge_html($row) ?>
+            <?= lang_only_note((string) $row['text_lang']) ?>
             <?php if (!empty($row['short_desc'])): ?><p class="mp-offer__lead"<?= $textLangAttr ?>><?= lst_e($row['short_desc']) ?></p><?php endif; ?>
             <?php if (!empty($row['categories'])): ?>
                 <p class="lst-card__tags"><?php foreach ($row['categories'] as $c): ?><span class="mp-badge"><?= lst_e($c['name']) ?></span> <?php endforeach; ?></p>
@@ -125,7 +125,6 @@ lst_open((string) $row['title'], !($live && mp_public_enabled()), $head, 'home')
                     <div class="mp-text mp-text--pre"<?= $textLangAttr ?>><?= lst_e($row['full_desc']) ?></div>
                 </div>
             <?php endif; ?>
-            <?php if ($autoText): ?><p class="mp-hint"><?= lst_e(lst_tr('text_auto')) ?></p><?php endif; ?>
 
             <?php if (!$expired): ?>
                 <p class="mp-offer__actions">

@@ -99,10 +99,6 @@ function stop($proc): void
     }
     proc_close($proc);
 }
-function calls(string $file): int
-{
-    return is_file($file) ? count(array_filter(explode("\n", (string) file_get_contents($file)))) : 0;
-}
 function tr(PDO $pdo, int $pid, string $field): ?array
 {
     $st = $pdo->prepare("SELECT translated_text, source FROM product_translations WHERE product_id = :p AND field_name = :f AND lang = 'en'");
@@ -185,8 +181,7 @@ try {
             ->execute([':p' => $pid, ':f' => $f, ':t' => $t]);
     }
 
-    $callsFile = $tmp . DIRECTORY_SEPARATOR . 'calls.txt';
-    [$procs[], $base] = serve(['PT_CALLS_FILE' => $callsFile], 8793);
+    [$procs[], $base] = serve([], 8793);
     $listUrl = $base . '/catalog.php?subcategory=' . $ids['sub'];
 
     [, $html] = http($listUrl, null, 'en');
@@ -212,54 +207,44 @@ try {
             unset($p['csrf']);
         }
         [$code, $body] = http($editUrl, $ids['user'], null, $p, $jar);
-        ok($code === 200 && str_contains($body, 'Сесія застаріла') && !str_contains($body, 'Продукт оновлено') && $short0() === 'Старий короткий опис ПТ' && calls($callsFile) === 0,
-            "POST $label: не збережено, показано помилку, API не викликано");
+        ok($code === 200 && str_contains($body, 'Сесія застаріла') && !str_contains($body, 'Продукт оновлено') && $short0() === 'Старий короткий опис ПТ',
+            "POST $label: не збережено, показано помилку");
     }
     [$code, $body] = http($editUrl, $ids['user'], null, $form('Новий короткий опис ПТ'), $jar);
     ok($code === 200 && str_contains($body, 'Продукт оновлено'), "POST у CRM: збережено (HTTP $code)");
-    ok(str_contains($body, 'Переклад змінених полів оновлено автоматично: short_description'), 'CRM показує примітку про оновлений переклад');
-    ok(calls($callsFile) === 1, 'одне звернення до API (одна мова, лише змінене поле); є: ' . calls($callsFile));
+    // Стара вкладка форми без полів EN: англійські тексти лишаються, CRM попереджає, що вони застаріли.
     $t = tr($pdo, $pid, 'short_description');
-    ok($t !== null && $t['translated_text'] === 'EN: Новий короткий опис ПТ' && $t['source'] === 'auto', 'short_description EN перекладено заново (auto): «' . ($t['translated_text'] ?? '—') . '»');
-    $full = tr($pdo, $pid, 'full_description');
-    ok($full !== null && $full['translated_text'] === 'Full PT (manual)' && $full['source'] === 'manual', 'незмінене поле full_description: переклад не чіпали');
-    $col = $pdo->query('SELECT short_description_en, full_description_en FROM products WHERE id = ' . $pid)->fetch(PDO::FETCH_ASSOC);
-    ok($col['short_description_en'] === null && $col['full_description_en'] === 'Full PT (manual)', 'products.short_description_en очищено, full_description_en лишився');
+    ok($t !== null && $t['translated_text'] === 'Old short PT (manual)', 'EN без полів у запиті не стерто');
+    ok(str_contains($body, 'id="en-stale"') && str_contains($body, 'EN застаріла: короткий опис'), 'CRM: «EN застаріла: короткий опис»');
+    [, $list] = http($base . '/crm-list.php?en=stale', $ids['user'], null, null, $jar);
+    ok(str_contains($list, 'PT-TEST Product') && str_contains($list, 'EN застаріла (1)'), 'таблиця CRM: фільтр «EN застаріла» показує продукт');
 
-    [, $html] = http($listUrl, null, 'en');
-    ok(str_contains(card_text($html, 'Новий короткий опис'), 'EN: Новий короткий опис ПТ'), 'картка в списку підкатегорії (EN) — новий переклад');
-    ok(!str_contains($html, 'Old short PT'), 'старого EN-тексту в списку немає');
-
-    // Друге редагування в межах 5 хв: переклад скидається, але API не викликається.
-    [$code, $body] = http($editUrl, $ids['user'], null, $form('Третій короткий опис ПТ'), $jar);
-    ok($code === 200 && str_contains($body, 'новий з’явиться автоматично протягом 5 хв'), 'друге збереження в межах 5 хв: примітка про відкладений переклад');
-    ok(calls($callsFile) === 1, 'друге збереження: нових звернень до API немає (є ' . calls($callsFile) . ')');
+    // EN змінено у формі, UA — ні; тариф з EN.
+    $enForm = $form('Новий короткий опис ПТ') + ['short_description_en' => 'New short PT', 'full_description_en' => 'Full PT (manual)',
+        'main_features_en' => 'Feature PT (manual)', 'target_audience_en' => '', 'plan_name' => ['Базовий'], 'plan_price' => ['5'],
+        'plan_period' => ['month'], 'plan_desc' => ['Опис тарифу ПТ'], 'plan_name_en' => ['Basic'], 'plan_desc_en' => ['Plan PT EN']];
+    [$code, $body] = http($editUrl, $ids['user'], null, $enForm, $jar);
     $t = tr($pdo, $pid, 'short_description');
-    ok($t !== null && $t['translated_text'] === '' && $t['source'] === 'auto', 'старий переклад short_description очищено (рядок лишився міткою часу)');
+    ok($t !== null && $t['translated_text'] === 'New short PT' && $t['source'] === 'manual' && !str_contains($body, 'id="en-stale"'), 'EN збережено з форми (manual), позначки «застаріла» нема');
+    ok(str_contains($body, 'Немає EN: для кого'), 'очищене поле EN: «Немає EN: для кого»');
+    [, $list] = http($base . '/crm-list.php?en=missing', $ids['user'], null, null, $jar);
+    ok(str_contains($list, 'PT-TEST Product'), 'таблиця CRM: фільтр «Без EN» показує продукт');
     [, $html] = http($listUrl, null, 'en');
-    $c = card_text($html, 'Третій короткий опис');
-    ok(str_contains($c, 'Третій короткий опис ПТ') && str_contains($c, 'lang="uk"'), 'картка EN поки показує оригінал з lang="uk" (без старого перекладу)');
+    ok(str_contains(card_text($html, 'New short PT'), 'New short PT') && !str_contains($html, 'Old short PT'), 'картка в списку EN — новий текст');
     [, $page] = http($base . '/product.php?id=' . $pid, null, 'en');
-    // На product.php короткий опис не виводиться, коли є повний, — перевіряємо результат за рядком перекладу.
-    ok(!str_contains($page, 'EN: Новий') && calls($callsFile) === 1 && (tr($pdo, $pid, 'short_description')['translated_text'] ?? null) === '',
-        'сторінка продукту EN у межах 5 хв: без звернення до API, старого перекладу немає');
+    ok(str_contains($page, 'Plan PT EN') && str_contains($page, 'Basic') && str_contains($page, 'Аудиторія ПТ') && str_contains($page, 'Available in Ukrainian only'),
+        'сторінка EN: тариф англійською, поле без EN — українською з позначкою');
+    [, $page] = http($base . '/product.php?id=' . $pid, null, null);
+    ok(!str_contains($page, 'class="lang-only-note"') && str_contains($page, 'Опис тарифу ПТ'), 'сторінка UA — без позначки');
 
-    // Минуло 5 хв (зсуваємо час останнього автоперекладу) → сторінка продукту перекладає відсутнє.
-    $pdo->exec("UPDATE product_translations SET updated_at = NOW() - INTERVAL 6 MINUTE WHERE product_id = $pid AND source = 'auto'");
-    [, $page] = http($base . '/product.php?id=' . $pid, null, 'en');
-    ok((tr($pdo, $pid, 'short_description')['translated_text'] ?? null) === 'EN: Третій короткий опис ПТ', 'через 5 хв сторінка продукту EN перекладає змінене поле');
-    ok(str_contains($page, 'Full PT (manual)'), 'незмінений повний опис на сторінці — наявний переклад');
-    ok(calls($callsFile) === 2, 'рівно одне нове звернення до API (лише відсутнє поле); всього ' . calls($callsFile));
-    [, $html] = http($listUrl, null, 'en');
-    ok(str_contains(card_text($html, 'Третій короткий опис'), 'EN: Третій короткий опис ПТ'), 'після цього картка в списку EN — новий переклад');
-    [, $page] = http($base . '/product.php?id=' . $pid, null, 'en');
-    ok(calls($callsFile) === 2, 'повторний перегляд — з кешу, без API');
-
-    // Збереження без зміни тексту — переклади не чіпаються.
-    $before = $pdo->query("SELECT COUNT(*) FROM product_translations WHERE product_id = $pid")->fetchColumn();
-    http($editUrl, $ids['user'], null, $form('Третій короткий опис ПТ'), $jar);
-    ok($pdo->query("SELECT COUNT(*) FROM product_translations WHERE product_id = $pid")->fetchColumn() === $before && calls($callsFile) === 2, 'збереження без зміни тексту: переклади й API без змін');
-    ok(product_text_changes(['short_description' => 'a', 'full_description' => null], ['short_description' => 'a ', 'full_description' => '']) === [], 'product_text_changes: NULL = порожнє, пробіли не зміна');
+    // Повторне збереження тих самих даних: EN тарифу не губиться (плани записуються заново).
+    http($editUrl, $ids['user'], null, array_diff_key($enForm, ['plan_name_en' => 1, 'plan_desc_en' => 1]), $jar);
+    $planEn = $pdo->query("SELECT t.translated_text FROM pricing_plan_translations t JOIN pricing_plans p ON p.id = t.plan_id WHERE p.product_id = $pid AND t.field_name = 'description' AND t.lang = 'en'")->fetchColumn();
+    ok($planEn === 'Plan PT EN', 'EN тарифу зберігається після повторного збереження');
+    // UA змінено разом із підтвердженням «EN відповідає».
+    [, $body] = http($editUrl, $ids['user'], null, ['short_description' => 'Ще новіший опис ПТ', 'en_confirm' => '1'] + $enForm, $jar);
+    ok(!str_contains($body, 'id="en-stale"'), 'UA змінено, EN підтверджено — не «застаріла»');
+    ok(str_contains($body, 'name="full_description_en"') && str_contains($body, 'name="plan_desc_en[]"'), 'форма має поля EN');
 
     echo "== 2b. CSRF у формі додавання продукту
 ";
