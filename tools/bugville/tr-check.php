@@ -160,7 +160,11 @@ $list = array_keys($strings);
 $found = bv_tr_many($list, $lang);
 $rows = [];
 $miss = 0;
+$js = array_flip(bv_tr_js_literals());   // рядки bugville.js — окремо: tests/bugville-js-en-tests.php
 foreach ($GLOBALS['BV_TR_LOG'] as $s => $_) {
+    if (isset($js[$s])) {
+        continue;
+    }
     $inDb = isset($found[$s]) || bv_tr_many([(string) $s], $lang) !== [];
     $miss += $inDb ? 0 : 1;
     $rows[] = ($inDb ? 'db' : 'miss') . "\t" . str_replace(["\t", "\n"], ' ', (string) $s);

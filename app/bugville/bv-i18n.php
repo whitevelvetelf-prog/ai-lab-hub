@@ -427,7 +427,7 @@ function bv_tr_js_literals(): array
         return $list;
     }
     $src = (string) @file_get_contents(dirname(__DIR__, 2) . '/public/assets/js/bugville.js');
-    $src = (string) preg_replace('~^\s*//.*$|/\*.*?\*/~msu', '', $src);   // коментарі
+    $src = (string) preg_replace('~^[ \t]*//[^\r\n]*|/\*.*?\*/~msu', '', $src);   // коментарі
     preg_match_all("~'((?:[^'\\\\\\n]|\\\\.)*)'~u", $src, $m);
     $list = [];
     foreach ($m[1] as $lit) {
