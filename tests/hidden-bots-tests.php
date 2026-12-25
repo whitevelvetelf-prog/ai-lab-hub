@@ -34,7 +34,7 @@ $req = static function (string $url, string $ua = DESK, ?string $post = null, ar
 
     return [curl_getinfo($h, CURLINFO_RESPONSE_CODE), $b];
 };
-$token = static fn(string $html): string => preg_match('~v:"(\d+\.\d+\.[0-9a-f]{32})"~', $html, $m) ? $m[1] : '';
+$token = static fn(string $html): string => preg_match('~v:"(\d+\.\d+\.[bld]*\.[0-9a-f]{32})"~', $html, $m) ? $m[1] : '';
 $class = static fn(string $tok): string => (string) $pdo->query('SELECT device_class FROM page_views WHERE id = ' . (int) $tok)->fetchColumn();
 
 $one = static fn(string $sql): int => (int) $pdo->query($sql)->fetchColumn();
@@ -66,10 +66,10 @@ foreach ($urls as $u) {
 }
 
 // Відмови: підробка, чужий сайт, GET, бот, старий токен.
-[$id, $time, $sig] = explode('.', $tok);
-$fake = [$id . '.' . $time . '.' . str_repeat('0', 32), ((int) $id - 1) . ".$time.$sig", 'x', ''];
+[$id, $time, $flags, $sig] = explode('.', $tok);
+$fake = ["$id.$time.$flags." . str_repeat('0', 32), ((int) $id - 1) . ".$time.$flags.$sig", "$id.$time.bld.$sig", 'x', ''];
 $oldT = (string) (time() - ANALYTICS_SEEN_MAX_AGE - 60);
-$fake[] = "$id.$oldT." . analytics_seen_sig((int) $id, (int) $oldT);
+$fake[] = "$id.$oldT.$flags." . analytics_seen_sig((int) $id, (int) $oldT, $flags);
 foreach ($fake as $f) {
     $ok($req('seen.php', DESK, $f)[0] === 204 && $class($tok) === 'hidden', "підробка «{$f}»");
 }
@@ -90,6 +90,34 @@ $ok($b['views'] === $a['views'] && $b['hidden'] === $a['hidden'] - 1 && $b['bots
 $ok($pdo->query("SELECT viewed_at FROM page_views WHERE id = $id")->fetchColumn() === $at, 'час перегляду не змінився');
 $req('seen.php', DESK, $tok);
 $ok($class($tok) === 'mobile', 'повтор нічого не змінює');
+// Лічильники оголошень: до підтвердження — без змін, після — рівно +1, повтор токена нічого не додає.
+foreach (['marketplace-offer.php' => 'bd', 'listing.php' => 'ld', 'asset.php' => 'b'] as $page => $want) {
+    if (!isset($kinds[$page])) {
+        echo "$page: нема оголошення для перевірки\n";
+        continue;
+    }
+    preg_match('~id=(\d+)~', $kinds[$page], $m);
+    $lid = (int) $m[1];
+    $cnt = static fn(): array => [
+        'b' => $one("SELECT views_count FROM mp_listings WHERE id = $lid"),
+        'l' => $one("SELECT COALESCE(SUM(views), 0) FROM mp_listing_stats_daily WHERE listing_id = $lid"),
+        'd' => $one("SELECT COALESCE(SUM(views), 0) FROM mp_listing_views_daily WHERE listing_id = $lid"),
+    ];
+    $c0 = $cnt();
+    $req($kinds[$page], 'GPTBot/1.4');
+    $lt = $token($req($kinds[$page])[1]);
+    $got = explode('.', $lt)[2] ?? '';
+    $ok($cnt() === $c0, "$page: бот і непідтверджений перегляд не рахуються");
+    $req('seen.php', DESK, $lt);
+    $req('seen.php', DESK, $lt);
+    $exp = $c0;
+    foreach (str_split($got) as $f) {
+        $exp[$f] = ($exp[$f] ?? 0) + 1;
+    }
+    $ok(($got === $want || ($page === 'marketplace-offer.php' && $got === 'd')) && $cnt() === $exp, "$page: +1 після підтвердження ($got)");
+    echo "$page: лічильники $got\n";
+}
+
 $ok($token($req('catalog.php', 'GPTBot/1.4')[1]) === '', 'відомому боту скрипт не потрібен');
 $ok($token($req('contacts.php')[1]) === '', 'сторінка без обліку — без скрипта');
 echo $bad === 0 ? "OK $n/$n\n" : "FAILED $bad з $n\n";

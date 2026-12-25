@@ -890,14 +890,14 @@ function lst_stat_bump(PDO $pdo, int $id, string $col): void
     }
 }
 
-/** Перегляд: 1 раз на сесію на оголошення. */
+/** Перегляд: 1 раз на сесію на оголошення. Після analytics_log_view(). */
 function lst_count_view(PDO $pdo, int $id, ?int $ownerUserId): void
 {
     if (!empty($_SESSION['lst_viewed'][$id]) || !lst_countable($ownerUserId)) {
         return;
     }
     $_SESSION['lst_viewed'][$id] = 1;
-    lst_stat_bump($pdo, $id, 'views');
+    analytics_count_listing($pdo, 'l', $id);
 }
 
 /** Перехід: не частіше 1 разу на 30 хв у сесії на оголошення. */

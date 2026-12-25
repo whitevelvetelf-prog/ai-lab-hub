@@ -631,18 +631,18 @@ function mpb_seller_other(PDO $pdo, int $sellerId, int $exceptId, string $lang, 
     return mp_attach_categories($pdo, $stmt->fetchAll(PDO::FETCH_ASSOC), $lang);
 }
 
-/** Лічильник переглядів: не частіше 1 разу на сесію на оголошення; власник не рахується. */
+/** Лічильник переглядів: не частіше 1 разу на сесію на оголошення; власник і боти не рахуються. Після analytics_log_view(). */
 function mpb_count_view(PDO $pdo, int $id, ?int $sellerUserId): void
 {
-    if ($sellerUserId !== null && $sellerUserId === auth_user_id()) {
+    require_once __DIR__ . '/analytics.php';
+    if (analytics_device_class() === 'bot' || ($sellerUserId !== null && $sellerUserId === auth_user_id())) {
         return;
     }
     if (!empty($_SESSION['mpb_viewed'][$id])) {
         return;
     }
     $_SESSION['mpb_viewed'][$id] = 1;
-    $stmt = $pdo->prepare('UPDATE mp_listings SET views_count = views_count + 1 WHERE id = :id');
-    $stmt->execute([':id' => $id]);
+    analytics_count_listing($pdo, 'b', $id);
 }
 
 // =========================================================================

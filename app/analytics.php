@@ -79,9 +79,48 @@ function analytics_pending_view(?int $id = null): int
     return $pending;
 }
 
-function analytics_seen_sig(int $id, int $time): string
+/**
+ * Лічильники переглядів оголошення Marketplace: b — mp_listings.views_count, l — mp_listing_stats_daily,
+ * d — mp_listing_views_daily (статистика автора).
+ */
+const ANALYTICS_LISTING_COUNTERS = [
+    'b' => 'UPDATE mp_listings SET views_count = views_count + 1 WHERE id = :id',
+    'l' => 'INSERT INTO mp_listing_stats_daily (listing_id, day, views) VALUES (:id, CURDATE(), 1) ON DUPLICATE KEY UPDATE views = views + 1',
+    'd' => 'INSERT INTO mp_listing_views_daily (listing_id, stat_date, views) VALUES (:id, CURDATE(), 1) ON DUPLICATE KEY UPDATE views = views + 1',
+];
+
+/** Лічильники, які чекають підтвердження цієї сторінки (літери ANALYTICS_LISTING_COUNTERS). */
+function analytics_pending_counters(string $add = ''): string
 {
-    return substr(hash_hmac('sha256', "seen|$id|$time", analytics_seen_secret()), 0, 32);
+    static $flags = '';
+    if ($add !== '' && !str_contains($flags, $add)) {
+        $flags .= $add;
+    }
+
+    return $flags;
+}
+
+/**
+ * +1 перегляд оголошення. Якщо перегляд сторінки чекає підтвердження браузера (analytics_log_view() викликано
+ * раніше) — додасться разом із ним у seen.php; інакше (співробітник, нема секрету) — одразу.
+ */
+function analytics_count_listing(PDO $pdo, string $counter, int $listingId): void
+{
+    if (analytics_pending_view() > 0) {
+        analytics_pending_counters($counter);
+
+        return;
+    }
+    try {
+        $pdo->prepare(ANALYTICS_LISTING_COUNTERS[$counter])->execute([':id' => $listingId]);
+    } catch (Throwable $e) {
+        error_log('[analytics] listing ' . $counter . ': ' . $e->getMessage());
+    }
+}
+
+function analytics_seen_sig(int $id, int $time, string $counters = ''): string
+{
+    return substr(hash_hmac('sha256', "seen|$id|$time|$counters", analytics_seen_secret()), 0, 32);
 }
 
 /** Скрипт підтвердження для підвалу; порожньо, якщо підтверджувати нема чого. */
@@ -92,7 +131,8 @@ function analytics_seen_html(): string
         return '';
     }
     $now = time();
-    $token = "$id.$now." . analytics_seen_sig($id, $now);
+    $counters = analytics_pending_counters();
+    $token = "$id.$now.$counters." . analytics_seen_sig($id, $now, $counters);
 
     return '<script>(function(){if(navigator.webdriver)return;var d=document,done=false;function go(){'
         . 'if(done||d.visibilityState!=="visible")return;done=true;var b=new URLSearchParams({v:"' . $token . '"});'
@@ -103,18 +143,29 @@ function analytics_seen_html(): string
 /** Підтвердити перегляд за токеном: 'hidden' → справжній клас пристрою. Повторний виклик нічого не змінює. */
 function analytics_confirm_view(PDO $pdo, string $token): bool
 {
-    if (analytics_seen_secret() === '' || !preg_match('/^([1-9]\d{0,9})\.(\d{10})\.([0-9a-f]{32})$/D', $token, $m)) {
+    if (analytics_seen_secret() === '' || !preg_match('/^([1-9]\d{0,9})\.(\d{10})\.([bld]{0,3})\.([0-9a-f]{32})$/D', $token, $m)) {
         return false;
     }
     [$id, $time] = [(int) $m[1], (int) $m[2]];
     $device = analytics_device_class();
-    if ($device === 'bot' || abs(time() - $time) > ANALYTICS_SEEN_MAX_AGE || !hash_equals(analytics_seen_sig($id, $time), $m[3])) {
+    if ($device === 'bot' || abs(time() - $time) > ANALYTICS_SEEN_MAX_AGE || !hash_equals(analytics_seen_sig($id, $time, $m[3]), $m[4])) {
         return false;
     }
     $st = $pdo->prepare("UPDATE page_views SET device_class = :d, viewed_at = viewed_at WHERE id = :id AND device_class = 'hidden'");
     $st->execute([':d' => $device, ':id' => $id]);
+    if ($st->rowCount() !== 1) {
+        return false;   // уже підтверджено — лічильники вдруге не додаються
+    }
+    if ($m[3] !== '') {
+        $row = $pdo->prepare("SELECT page_id FROM page_views WHERE id = :id AND page_type = 'marketplace_listing'");
+        $row->execute([':id' => $id]);
+        $listingId = (int) $row->fetchColumn();
+        foreach ($listingId > 0 ? str_split($m[3]) : [] as $counter) {
+            analytics_count_listing($pdo, $counter, $listingId);
+        }
+    }
 
-    return $st->rowCount() === 1;
+    return true;
 }
 
 /**

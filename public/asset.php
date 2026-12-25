@@ -34,8 +34,8 @@ if (!$live && !$isOwner && !mp_is_staff()) {
     mp_not_found();
 }
 if ($live && !$isOwner) {
-    mpb_count_view($pdo, $id, $row['seller_user_id'] !== null ? (int) $row['seller_user_id'] : null);
     analytics_log_view($pdo, 'marketplace_listing', $id, 'asset');
+    mpb_count_view($pdo, $id, $row['seller_user_id'] !== null ? (int) $row['seller_user_id'] : null);
 }
 $lic = ast_licenses($pdo)[(string) $row['license_code']] ?? null;
 $licText = (string) $row['license_code'] === 'custom'

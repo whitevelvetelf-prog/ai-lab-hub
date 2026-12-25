@@ -23,9 +23,9 @@ require_once __DIR__ . '/mp-stats.php';
 require_once __DIR__ . '/mp-seller.php';
 require_once __DIR__ . '/mp-legal-ui.php';
 if ($isLive) {
+    analytics_log_view($pdo, 'marketplace_listing', $bid, implode(',', $mpSections));
     mpb_count_view($pdo, $bid, $board['seller_user_id'] !== null ? (int) $board['seller_user_id'] : null);
     mpst_count_view($pdo, $bid, $board['seller_user_id'] !== null ? (int) $board['seller_user_id'] : null);   // по днях (статистика автора)
-    analytics_log_view($pdo, 'marketplace_listing', $bid, implode(',', $mpSections));
 }
 
 $photos = $board['photos'];

@@ -54,9 +54,9 @@ if ($live && (string) $row['slug'] !== '' && $slug !== (string) $row['slug'] && 
 }
 
 if ($live) {
+    analytics_log_view($pdo, 'marketplace_listing', $id, (string) $row['section']);
     lst_count_view($pdo, $id, $row['seller_user_id'] !== null ? (int) $row['seller_user_id'] : null);
     mpst_count_view($pdo, $id, $row['seller_user_id'] !== null ? (int) $row['seller_user_id'] : null);   // по днях (статистика автора)
-    analytics_log_view($pdo, 'marketplace_listing', $id, (string) $row['section']);
 } elseif ($expired) {
     http_response_code(410);
 }
