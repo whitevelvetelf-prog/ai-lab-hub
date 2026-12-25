@@ -68,7 +68,7 @@ if (!isset($campaign) || $campaign === null) {
 
 $isExternal = str_starts_with($campaign['target_url'], 'http://') || str_starts_with($campaign['target_url'], 'https://');
 
-// Текст банера — мовою інтерфейсу: ручний переклад або автопереклад з кешем у campaign_translations
+// Текст банера — мовою інтерфейсу: ручний переклад або збережений у campaign_translations
 // (database/migration-2026-10-10-campaign-translations.sql). Якщо таблиці ще немає — показуємо оригінал.
 $bannerTitle = (string) $campaign['title'];
 $bannerDesc = (string) ($campaign['description'] ?? '');

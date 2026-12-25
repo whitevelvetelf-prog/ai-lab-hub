@@ -14,7 +14,7 @@ require_once __DIR__ . '/../app/asset.php';
 
 /** @var PDO $pdo */
 $pdo = require __DIR__ . '/../config/database.php';
-// uk / en — вбудовані тексти; інші мови — автопереклад українського з черги (tr_doc), поки нема — англійський.
+// uk / en — вбудовані тексти.
 $lang = current_lang() === 'en' ? 'en' : 'uk';
 $s = ast_settings($pdo);
 $contact = 'admin.ailabhub.directory@gmail.com';

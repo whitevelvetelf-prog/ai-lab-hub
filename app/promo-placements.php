@@ -156,7 +156,7 @@ function promo_placements_normalize(array $keys): array
     return array_values(array_unique($out));
 }
 
-/** Назва місця мовою $lang (uk / en — з таблиці, інші — автопереклад, tr_pair); старі ключі — назва зі словника кабінету. */
+/** Назва місця мовою $lang (uk / en — з таблиці); старі ключі — назва зі словника кабінету. */
 function promo_placement_title(PDO $pdo, string $key, string $lang = 'uk'): string
 {
     $p = promo_placements($pdo)[$key] ?? null;
@@ -177,7 +177,7 @@ function promo_placement_description(PDO $pdo, string $key, string $lang = 'uk')
     return $p === null ? '' : promo_pair_text([(string) $p['description_uk'], (string) $p['description_en']], $lang);
 }
 
-/** Пара [uk, en] мовою $lang: інші мови — tr_pair() (автопереклад із черги); без перекладів (cron) — uk/en. */
+/** Пара [uk, en] мовою $lang. */
 function promo_pair_text(array $pair, string $lang): string
 {
     if (function_exists('tr_pair')) {

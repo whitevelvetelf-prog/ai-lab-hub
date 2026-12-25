@@ -360,8 +360,8 @@ function promo_public_payload(array $creative, string $placement, bool $preview 
 /**
  * Заголовок / підпис креативу мовою інтерфейсу. Текст живе в БД (ad_creatives), у
  * зображенні чи відео його немає. Не мова оригіналу: ручний переклад (*_en), інакше —
- * система перекладу сайту (cached_translation → ad_creative_translations, автопереклад
- * кешується; manual-рядки не перезаписуються). Без таблиці чи ключа — оригінал.
+ * система перекладу сайту (cached_translation → ad_creative_translations: збережені
+ * тексти; manual-рядки не перезаписуються). Без таблиці чи ключа — оригінал.
  */
 function promo_creative_text(?PDO $pdo, array $creative, string $field): string
 {

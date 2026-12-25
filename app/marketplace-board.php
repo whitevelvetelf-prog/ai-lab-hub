@@ -1065,9 +1065,7 @@ function mpb_save_listing(PDO $pdo, array $d, ?array $existing, int $userId, int
              ON DUPLICATE KEY UPDATE title = VALUES(title), short_desc = VALUES(short_desc), full_desc = VALUES(full_desc), is_auto = 0"
         );
         $tr->execute([':id' => $id, ':lang' => $textLang, ':t' => $d['title'], ':s' => $d['short_desc'], ':f' => $d['full_desc'] !== '' ? $d['full_desc'] : null]);
-        // Текст змінено — старі автопереклади видаляємо; при наступному перегляді перекладуться заново.
-        $pdo->prepare('DELETE FROM mp_listing_translations WHERE listing_id = :id AND lang <> :lang AND is_auto = 1')
-            ->execute([':id' => $id, ':lang' => $textLang]);
+        // Збережений текст іншою мовою не чіпаємо: у користувачів він не показується, у платформи EN редагують окремо.
 
         // Категорії: замінюємо набір
         $pdo->prepare('DELETE FROM mp_listing_categories WHERE listing_id = :id')->execute([':id' => $id]);

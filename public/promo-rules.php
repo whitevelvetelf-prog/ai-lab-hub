@@ -18,7 +18,7 @@ require_once __DIR__ . '/../app/promo.php';
 /** @var PDO $pdo */
 $pdo = require __DIR__ . '/../config/database.php';
 
-// uk / en — вбудовані тексти; інші мови — автопереклад українського з черги (tr_doc), поки нема — англійський.
+// uk / en — вбудовані тексти.
 $lang = current_lang() === 'en' ? 'en' : 'uk';
 $custom = trim(promo_setting($pdo, 'rules_text_' . $lang, '')) ?: trim(promo_setting($pdo, 'rules_text_uk', ''));
 $prohibited = trim(promo_setting($pdo, 'prohibited_categories_text_' . $lang, '')) ?: trim(promo_setting($pdo, 'prohibited_categories_text_uk', ''));
