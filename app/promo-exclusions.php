@@ -17,18 +17,9 @@ declare(strict_types=1);
  */
 
 /** Категорії реклами (ключ → [UA, EN]), список для майстра й модерації. */
-const PROMO_ADVERTISER_CATEGORIES = [
-    'ai_tools' => ['AI-інструменти й сервіси', 'AI tools and services'],
-    'education' => ['Освіта', 'Education'],
-    'dev_it' => ['Розробка й IT', 'Development and IT'],
-    'business_marketing' => ['Бізнес і маркетинг', 'Business and marketing'],
-    'finance' => ['Фінанси', 'Finance'],
-    'health_wellness' => ['Здоров’я й добробут', 'Health and wellness'],
-    'food_nutrition' => ['Їжа й харчування', 'Food and nutrition'],
-    'gambling' => ['Ставки й азартні ігри', 'Betting and gambling'],
-    'adult' => ['Дорослий контент', 'Adult content'],
-    'other' => ['Інше', 'Other'],
-];
+require_once __DIR__ . '/translation-cache.php';   // lang_pairs()
+
+define('PROMO_ADVERTISER_CATEGORIES', lang_pairs('advcats'));
 
 function promo_advertiser_category_label(?string $key, string $lang = 'uk'): string
 {

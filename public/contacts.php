@@ -9,8 +9,8 @@ declare(strict_types=1);
 require_once __DIR__ . '/../app/auth.php';
 require_once __DIR__ . '/../app/translations.php';
 
-// uk / en — з пари, інші мови — автопереклад українського тексту з черги (поки нема — англійський).
-$tx = static fn(string $uk, string $enText): string => htmlspecialchars(tr_pair([$uk, $enText]), ENT_QUOTES);
+$txPairs = lang_pairs('contacts');
+$tx = static fn(string $key): string => htmlspecialchars(tr_pair($txPairs[$key]), ENT_QUOTES);
 
 ?>
 <!DOCTYPE html>
@@ -18,7 +18,7 @@ $tx = static fn(string $uk, string $enText): string => htmlspecialchars(tr_pair(
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>AI LAB HUB — <?= $tx('Контакти', 'Contacts') ?></title>
+    <title>AI LAB HUB — <?= $tx('contacts') ?></title>
     <style>
         *,
         *::before,
@@ -147,41 +147,41 @@ $tx = static fn(string $uk, string $enText): string => htmlspecialchars(tr_pair(
     <?php include __DIR__ . '/../app/site-header.php'; ?>
 
     <main class="page">
-        <h1 class="stub__title"><?= $tx('Контакти', 'Contacts') ?></h1>
-        <p class="stub__text"><?= $tx('Оберіть, куди написати — і ми відповімо.', 'Choose where to write — and we will get back to you.') ?></p>
+        <h1 class="stub__title"><?= $tx('contacts') ?></h1>
+        <p class="stub__text"><?= $tx('choose_where_to_write_and') ?></p>
 
         <?php $showPartnerCards = false; // тимчасово приховано «Для партнерів» (2026-11-18); «Реклама» показується з promotion.ailabhub.directory@gmail.com; повернути — true ?>
         <div class="contact-grid">
             <section class="contact-card">
-                <h2 class="contact-card__title"><?= $tx('Для користувачів', 'For users') ?></h2>
+                <h2 class="contact-card__title"><?= $tx('for_users') ?></h2>
                 <p class="contact-card__text">
-                    <?= $tx('Питання щодо роботи платформи, пропозиції, повідомлення про проблему.', 'Questions about the platform, suggestions, reporting a problem.') ?>
+                    <?= $tx('questions_about_the_platform_suggestions') ?>
                 </p>
                 <a class="contact-card__mail" href="mailto:hello.ailabhub.directory@gmail.com">hello.ailabhub.directory@<wbr>gmail.com</a>
             </section>
 
             <?php if ($showPartnerCards): ?>
             <section class="contact-card">
-                <h2 class="contact-card__title"><?= $tx('Для партнерів', 'For partners') ?></h2>
+                <h2 class="contact-card__title"><?= $tx('for_partners') ?></h2>
                 <p class="contact-card__text">
-                    <?= $tx('Співпраця, розміщення AI-продукту, партнерські програми.', 'Cooperation, listing an AI product, partner programs.') ?>
+                    <?= $tx('cooperation_listing_an_ai_product') ?>
                 </p>
                 <a class="contact-card__mail" href="mailto:partners.ailabhub.directory@gmail.com">partners.ailabhub.directory@<wbr>gmail.com</a>
             </section>
             <?php endif; ?>
 
             <section class="contact-card">
-                <h2 class="contact-card__title"><?= $tx('Скарги та оскарження', 'Complaints and appeals') ?></h2>
+                <h2 class="contact-card__title"><?= $tx('complaints_and_appeals') ?></h2>
                 <p class="contact-card__text">
-                    <?= $tx('Скарги на оголошення, заяви правовласників, оскарження рішень модерації.', 'Complaints about listings, rights-holder notices, appeals against moderation decisions.') ?>
+                    <?= $tx('complaints_about_listings_rights_holder') ?>
                 </p>
                 <a class="contact-card__mail" href="mailto:abuse.ailabhub.directory@gmail.com">abuse.ailabhub.directory@<wbr>gmail.com</a>
             </section>
 
             <section class="contact-card">
-                <h2 class="contact-card__title"><?= $tx('Реклама', 'Advertising') ?></h2>
+                <h2 class="contact-card__title"><?= $tx('advertising') ?></h2>
                 <p class="contact-card__text">
-                    <?= $tx('Розміщення реклами на сайті, питання щодо рекламних кампаній.', 'Advertising on the site, questions about ad campaigns.') ?>
+                    <?= $tx('advertising_on_the_site_questions') ?>
                 </p>
                 <a class="contact-card__mail" href="mailto:promotion.ailabhub.directory@gmail.com">promotion.ailabhub.directory@<wbr>gmail.com</a>
             </section>

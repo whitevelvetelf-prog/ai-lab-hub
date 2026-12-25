@@ -21,8 +21,8 @@ $pdo = require __DIR__ . '/../config/database.php';
 header('X-Robots-Tag: noindex, nofollow');
 header('Referrer-Policy: no-referrer');
 $raw = is_string($_GET['t'] ?? null) ? (string) $_GET['t'] : (is_string($_POST['t'] ?? null) ? (string) $_POST['t'] : '');
-// uk / en — з пари, інші мови — автопереклад українського тексту з черги (поки нема — англійський).
-$tx = static fn(string $uk, string $enText): string => htmlspecialchars(tr_pair([$uk, $enText]), ENT_QUOTES);
+$txPairs = lang_pairs('unsubscribe');
+$tx = static fn(string $key): string => htmlspecialchars(tr_pair($txPairs[$key]), ENT_QUOTES);
 $state = 'form';
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $state = omail_unsubscribe($pdo, $raw);
@@ -48,7 +48,7 @@ $contact = 'partners.ailabhub.directory@gmail.com';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
-    <title><?= $tx('Відписка', 'Unsubscribe') ?> — AI LAB HUB</title>
+    <title><?= $tx('unsubscribe') ?> — AI LAB HUB</title>
     <style>
         *, *::before, *::after { box-sizing: border-box; }
         body { margin: 0; min-height: 100vh; font-family: "Segoe UI", Roboto, Arial, sans-serif; color: #fff; line-height: 1.6;
@@ -66,21 +66,21 @@ $contact = 'partners.ailabhub.directory@gmail.com';
 <?php require_once __DIR__ . '/../app/lang-switch.php'; lang_switch_bar(); // перемикач мови UA/EN (сторінка без спільного підвалу) ?>
 <main>
     <?php if ($state === 'form'): ?>
-        <h1><?= $tx('Відписатися від листів AI LAB HUB', 'Unsubscribe from AI LAB HUB emails') ?></h1>
-        <p><?= $tx('Натисніть кнопку — і ми більше не писатимемо на цю адресу й домен вашої компанії.', 'Click the button and we will not email this address or your company’s domain again.') ?></p>
+        <h1><?= $tx('unsubscribe_from_ai_lab_hub') ?></h1>
+        <p><?= $tx('click_the_button_and_we') ?></p>
         <form method="post" action="unsubscribe.php">
             <input type="hidden" name="t" value="<?= htmlspecialchars($raw, ENT_QUOTES) ?>">
-            <button type="submit"><?= $tx('Відписатися', 'Unsubscribe') ?></button>
+            <button type="submit"><?= $tx('unsubscribe_2') ?></button>
         </form>
     <?php elseif ($state === 'ok' || $state === 'already'): ?>
-        <h1><?= $tx('Ви відписалися', 'You have been unsubscribed') ?></h1>
-        <p><?= $tx('Ми більше не надсилатимемо листів на цю адресу. Вибачте за турботу.', 'We will not send any more emails to this address. Sorry for the bother.') ?></p>
+        <h1><?= $tx('you_have_been_unsubscribed') ?></h1>
+        <p><?= $tx('we_will_not_send_any') ?></p>
     <?php elseif ($state === 'expired'): ?>
-        <h1><?= $tx('Посилання застаріло', 'This link has expired') ?></h1>
-        <p><?= $tx('Напишіть нам на', 'Please write to us at') ?> <a href="mailto:<?= $contact ?>?subject=unsubscribe"><?= $contact ?></a> <?= $tx('— і ми приберемо вашу адресу зі списку.', '— and we will remove your address.') ?></p>
+        <h1><?= $tx('this_link_has_expired') ?></h1>
+        <p><?= $tx('please_write_to_us_at') ?> <a href="mailto:<?= $contact ?>?subject=unsubscribe"><?= $contact ?></a> <?= $tx('and_we_will_remove_your') ?></p>
     <?php else: ?>
-        <h1><?= $tx('Посилання недійсне', 'Invalid link') ?></h1>
-        <p><?= $tx('Щоб відписатися, напишіть нам на', 'To unsubscribe, write to us at') ?> <a href="mailto:<?= $contact ?>?subject=unsubscribe"><?= $contact ?></a>.</p>
+        <h1><?= $tx('invalid_link') ?></h1>
+        <p><?= $tx('to_unsubscribe_write_to_us') ?> <a href="mailto:<?= $contact ?>?subject=unsubscribe"><?= $contact ?></a>.</p>
     <?php endif; ?>
     <p><a href="index.php">AI LAB HUB</a></p>
 </main>

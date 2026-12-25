@@ -72,19 +72,7 @@ const LST_DETAILS = [
 ];
 
 /** Країни для форми й фільтра (ISO 3166-1 alpha-2) → [uk, en]. Невеликий список; 'XX' — «міжнародно / не прив'язано». */
-const LST_COUNTRIES = [
-    'UA' => ['Україна', 'Ukraine'], 'PL' => ['Польща', 'Poland'], 'DE' => ['Німеччина', 'Germany'],
-    'GB' => ['Велика Британія', 'United Kingdom'], 'US' => ['США', 'United States'], 'CA' => ['Канада', 'Canada'],
-    'NL' => ['Нідерланди', 'Netherlands'], 'FR' => ['Франція', 'France'], 'ES' => ['Іспанія', 'Spain'],
-    'IT' => ['Італія', 'Italy'], 'PT' => ['Португалія', 'Portugal'], 'IE' => ['Ірландія', 'Ireland'],
-    'CZ' => ['Чехія', 'Czechia'], 'SK' => ['Словаччина', 'Slovakia'], 'RO' => ['Румунія', 'Romania'],
-    'LT' => ['Литва', 'Lithuania'], 'LV' => ['Латвія', 'Latvia'], 'EE' => ['Естонія', 'Estonia'],
-    'SE' => ['Швеція', 'Sweden'], 'FI' => ['Фінляндія', 'Finland'], 'DK' => ['Данія', 'Denmark'],
-    'NO' => ['Норвегія', 'Norway'], 'CH' => ['Швейцарія', 'Switzerland'], 'AT' => ['Австрія', 'Austria'],
-    'BE' => ['Бельгія', 'Belgium'], 'IL' => ['Ізраїль', 'Israel'], 'AE' => ['ОАЕ', 'United Arab Emirates'],
-    'IN' => ['Індія', 'India'], 'SG' => ['Сінгапур', 'Singapore'], 'JP' => ['Японія', 'Japan'],
-    'AU' => ['Австралія', 'Australia'], 'XX' => ['Міжнародно / без прив\'язки', 'International / any'],
-];
+define('LST_COUNTRIES', lang_pairs('countries'));
 
 /** Шаблони причин відхилення (ключі lst_tr('rej_*')). */
 const LST_REJECT_TEMPLATES = ['prohibited', 'misleading', 'not_ai', 'broken_link', 'incomplete', 'duplicate', 'unverified', 'other'];
