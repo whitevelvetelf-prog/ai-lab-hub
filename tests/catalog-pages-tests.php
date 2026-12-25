@@ -107,7 +107,7 @@ $ok(site_stats_bot_counter($pdo, '2001-01-01 00:00:00', '2001-01-02 00:00:00') =
 $ok(site_stats_bot_counter($pdo, '2001-01-01 00:00:00', '2001-01-01 10:30:00') === 60, 'пів години — половина');
 $ok(site_stats_bot_counter($pdo, '2001-01-01 11:00:00', '2001-01-01 12:00:00') === 10, 'межа години');
 $raw = site_stats_raw_count($pdo, '2001-01-01 00:00:00', '2001-01-02 00:00:00');
-$ok($raw === ['views' => 130, 'sessions' => 0, 'bots' => 130], 'сума переглядів з ботами');
+$ok($raw === ['views' => 130, 'sessions' => 0, 'bots' => 130, 'hidden' => 0], 'сума переглядів з ботами');
 $pdo->exec("DELETE FROM page_views_bots WHERE hour_utc < '2002-01-01'");
 site_stats_sync($pdo);
 $s = site_stats_summary($pdo);

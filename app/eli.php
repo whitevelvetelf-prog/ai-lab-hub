@@ -261,6 +261,7 @@ function eli_index(PDO $pdo, bool $refresh = false): array
         $st = $pdo->query(
             "SELECT page_id, COUNT(*) FROM page_views
               WHERE page_type = 'product' AND viewed_at >= NOW() - INTERVAL 90 DAY AND page_id IS NOT NULL
+                AND (device_class IS NULL OR device_class NOT IN ('bot', 'hidden'))
               GROUP BY page_id"
         );
         foreach ($st->fetchAll(PDO::FETCH_NUM) as [$pid, $n]) {

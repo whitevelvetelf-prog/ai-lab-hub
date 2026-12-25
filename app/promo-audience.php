@@ -41,7 +41,7 @@ function promo_audience_compute(PDO $pdo): array
     $prevTz = (string) $pdo->query('SELECT @@session.time_zone')->fetchColumn();
     $pdo->exec("SET time_zone = '+00:00'");
     try {
-        $where = "viewed_at >= :f AND viewed_at < :t AND (device_class IS NULL OR device_class <> 'bot')";
+        $where = "viewed_at >= :f AND viewed_at < :t AND (device_class IS NULL OR device_class NOT IN ('bot', 'hidden'))";
         $one = static function (string $sql) use ($pdo, $fromUtc, $toUtc): array {
             $st = $pdo->prepare($sql);
             $st->execute([':f' => $fromUtc, ':t' => $toUtc]);

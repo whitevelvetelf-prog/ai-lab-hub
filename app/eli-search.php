@@ -236,7 +236,7 @@ function eli_search_index(PDO $pdo, bool $refresh = false): array
     $pop = [];
     try {
         foreach ($pdo->query("SELECT page_id, COUNT(*) FROM page_views WHERE page_type = 'product' AND viewed_at >= NOW() - INTERVAL 90 DAY
-                               AND page_id IS NOT NULL GROUP BY page_id")->fetchAll(PDO::FETCH_NUM) as [$pid, $n]) {
+                               AND page_id IS NOT NULL AND (device_class IS NULL OR device_class NOT IN ('bot', 'hidden')) GROUP BY page_id")->fetchAll(PDO::FETCH_NUM) as [$pid, $n]) {
             $pop[(int) $pid] = (int) $n;
         }
     } catch (Throwable $e) {

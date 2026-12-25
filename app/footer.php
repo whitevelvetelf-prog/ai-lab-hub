@@ -2319,3 +2319,7 @@ require_once __DIR__ . '/cookie-consent.php';
 echo cookie_consent_html();   // банер cookie: до реклами, бо ad-popup.js читає window.alhConsent
 echo promo_quiet_html(translation_pdo());   // body[data-promo-suppress] — тиша на сторінках входу й після нього
 echo ad_popup_bootstrap(translation_pdo());
+// Підтвердження перегляду справжнім браузером — app/analytics.php.
+if (function_exists('analytics_seen_html')) {
+    echo analytics_seen_html();
+}

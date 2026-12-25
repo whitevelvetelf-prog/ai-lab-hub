@@ -65,7 +65,7 @@ $blogViews = $pdo->query(
     "SELECT COUNT(*) AS views,
             SUM(viewed_at >= NOW() - INTERVAL 30 DAY) AS views_30d
      FROM page_views
-     WHERE page_type = 'article' AND (device_class IS NULL OR device_class <> 'bot')"
+     WHERE page_type = 'article' AND (device_class IS NULL OR device_class NOT IN ('bot', 'hidden'))"
 )->fetch();
 
 /**
@@ -93,7 +93,7 @@ $topViewed = $pdo->prepare(
     "SELECT pv.page_id AS product_id, p.name, COUNT(*) AS views
      FROM page_views pv
      JOIN products p ON p.id = pv.page_id
-     WHERE pv.page_type = 'product' AND (pv.device_class IS NULL OR pv.device_class <> 'bot')
+     WHERE pv.page_type = 'product' AND (pv.device_class IS NULL OR pv.device_class NOT IN ('bot', 'hidden'))
        AND (:since1 IS NULL OR pv.viewed_at >= :since2)
      GROUP BY pv.page_id, p.name
      ORDER BY views DESC
@@ -165,7 +165,7 @@ try {
     $stmt = $pdo->prepare(
         "SELECT page_slug, COUNT(*) AS views
          FROM page_views
-         WHERE page_type = 'article' AND (device_class IS NULL OR device_class <> 'bot')
+         WHERE page_type = 'article' AND (device_class IS NULL OR device_class NOT IN ('bot', 'hidden'))
            AND page_slug IS NOT NULL
            AND (:since1 IS NULL OR viewed_at >= :since2)
          GROUP BY page_slug

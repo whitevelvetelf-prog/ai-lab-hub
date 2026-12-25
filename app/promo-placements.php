@@ -497,7 +497,7 @@ function promo_placement_capacity(PDO $pdo, string $key, array $cats, array $sub
     $from = promo_today(-PROMO_CAPACITY_DAYS);
     [$fromUtc] = promo_day_bounds_utc($from);
     [, $toUtc] = promo_day_bounds_utc($to);
-    $where = "v.viewed_at >= :f AND v.viewed_at < :t AND v.device_class IS NOT NULL AND v.device_class <> 'bot'";
+    $where = "v.viewed_at >= :f AND v.viewed_at < :t AND v.device_class IS NOT NULL AND v.device_class NOT IN ('bot', 'hidden')";
     $params = [':f' => $fromUtc, ':t' => $toUtc];
     if ($lang === 'uk' || $lang === 'en') {
         $where .= ' AND v.lang = :lang';
