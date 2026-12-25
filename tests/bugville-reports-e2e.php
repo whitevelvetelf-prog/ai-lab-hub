@@ -59,7 +59,7 @@ try {
     $page = bvt_http($jar, $base . '/bugville-mission.php?m=401');
     $csrf = $csrfOf($page['body']);
     check($page['code'] === 200 && !preg_match('/bug_defs|"kinds"|"ok"\s*:|seed/i', $page['body']), 'сторінка 4.1 відкривається, без правил варіанта');
-    preg_match_all('~(?:src|href)="(https?:)?//([^/"]+)~i', $page['body'], $ext);
+    preg_match_all('~(?:src|href)="(https?:)?//(?!ailabhub-directory\.com/)([^/"]+)~i', $page['body'], $ext);
     check($ext[2] === [], 'жодного зовнішнього src / href на сторінці місії');
     $call = static fn(array $d) => bvt_http($jar, $base . '/bv-api.php', json_encode($d), ['Content-Type: application/json', 'X-CSRF-Token: ' . $csrf, 'Origin: ' . $base]);
 

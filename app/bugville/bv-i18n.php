@@ -112,6 +112,204 @@ function bv_tr_by_shape(string $text, string $lang): ?string
         static fn(array $m): string => $map[$m[0]] ?? $m[0], $hit[0]);
 }
 
+/**
+ * Зразки зі вставками: «Порожнє поле «{a}»» => 'Empty “{a}” field'. Вставка (назва поля, товар, імʼя…) перекладається
+ * окремо тим самим словником; якщо для неї перекладу нема — рядок лишається українським цілком.
+ * @return list<array{0: string, 1: string, 2: list<string>, 3: int, 4: string}> [регулярка, переклад, імена вставок, довжина, сталий початок]; довші зразки — першими
+ */
+function bv_tr_templates(string $lang): array
+{
+    static $cache = [];
+    if (!isset($cache[$lang])) {
+        $list = [];
+        foreach (bv_tr_manual($lang) as $src => $tr) {
+            if (preg_match_all('~\{([a-z])\}~', (string) $src, $m) < 1) {
+                continue;
+            }
+            $re = preg_replace('~\\\\\{([a-z])\\\\\}~', '(?<$1>.+?)', preg_quote((string) $src, '~'));
+            $list[] = ['~^' . $re . '$~us', $tr, $m[1], mb_strlen((string) $src), (string) strstr((string) $src, '{', true)];
+        }
+        usort($list, static fn(array $a, array $b): int => $b[3] <=> $a[3]);
+        $cache[$lang] = $list;
+    }
+
+    return $cache[$lang];
+}
+
+/** Переклад за зразком зі вставками або null. */
+function bv_tr_by_template(string $text, string $lang, int $depth = 0): ?string
+{
+    if ($depth > 6) {
+        return null;
+    }
+    foreach (bv_tr_templates($lang) as [$re, $tr, $names, , $prefix]) {
+        if (($prefix !== '' && !str_starts_with($text, $prefix)) || preg_match($re, $text, $m) !== 1) {
+            continue;
+        }
+        $rep = [];
+        foreach ($names as $n) {
+            $v = bv_tr_one($m[$n], $lang, $depth + 1);
+            if ($v === null) {
+                continue 2;   // вставка невідома — пробуємо інший зразок
+            }
+            $rep['{' . $n . '}'] = $v;
+        }
+
+        return strtr($tr, $rep);
+    }
+
+    return null;
+}
+
+/**
+ * Ділить текст за роздільником поза лапками «…» і тегами: '. ' — межі речень, інакше — рядок-роздільник.
+ * @return list<string> частини (для речень — разом зі своїм розділовим знаком)
+ */
+function bv_tr_split(string $text, string $sep): array
+{
+    $parts = [];
+    $buf = '';
+    $q = 0;
+    $tag = 0;
+    $open = 0;
+    $chars = mb_str_split($text);
+    $sl = mb_strlen($sep);
+    $n = count($chars);
+    for ($i = 0; $i < $n; $i++) {
+        $c = $chars[$i];
+        if ($c === '<') {
+            $tag++;
+            $open += ($chars[$i + 1] ?? '') === '/' ? -1 : (implode('', array_slice($chars, $i, 3)) === '<br' ? 0 : 1);
+        } elseif ($c === '>') {
+            $tag = max(0, $tag - 1);
+        } elseif ($c === '«') {
+            $q++;
+        } elseif ($c === '»') {
+            $q = max(0, $q - 1);
+        }
+        if ($q === 0 && $tag === 0 && $open <= 0) {
+            if ($sep === '. ') {
+                if (in_array($c, ['.', '!', '?', '…'], true) && ($chars[$i + 1] ?? '') === ' '
+                    && preg_match('/^[\p{Lu}\d«<]/u', $chars[$i + 2] ?? '') === 1) {
+                    $parts[] = $buf . $c;
+                    $buf = '';
+                    $i++;
+                    continue;
+                }
+            } elseif ($c === mb_substr($sep, 0, 1) && implode('', array_slice($chars, $i, $sl)) === $sep) {
+                $parts[] = $buf;
+                $buf = '';
+                $i += $sl - 1;
+                continue;
+            }
+        }
+        $buf .= $c;
+    }
+    $parts[] = $buf;
+
+    return $parts;
+}
+
+/**
+ * Складений текст: кілька речень, перелік «дія → дія», «а; б», «а · б», «Підпис: значення», «“а”, “б”». Кожна частина
+ * має бути у словнику — інакше null (увесь рядок лишається українським, а не мішаниною).
+ */
+function bv_tr_composed(string $text, string $lang, int $depth): ?string
+{
+    if ($depth > 6) {
+        return null;
+    }
+    foreach (['. ' => ' ', ' → ' => ' → ', ' › ' => ' › ', '; ' => '; ', ' · ' => ' · ', ' + ' => ' + ', ' — ' => ' — ', ', ' => ', ', ' і ' => ' and ', ' та ' => ' and '] as $sep => $glue) {
+        $parts = bv_tr_split($text, $sep);
+        if (count($parts) < 2) {
+            continue;
+        }
+        $out = [];
+        foreach ($parts as $p) {
+            $v = bv_tr_one($p, $lang, $depth + 1);
+            if ($v === null) {
+                continue 2;
+            }
+            $out[] = $v;
+        }
+
+        return implode($glue, $out);
+    }
+    if (preg_match('/^([✓✗›↳] ?|\d+\.\d+\.? (?=[\p{Lu}«]))(.+)$/us', $text, $m) === 1) {   // «✓ …», «10.2 Назва місії»
+        $v = bv_tr_one($m[2], $lang, $depth + 1);
+
+        return $v === null ? null : $m[1] . $v;
+    }
+    if (preg_match('/^(\p{Lu}[\p{Ll}ʼ]+)([ -])(\p{Lu}[\p{Ll}ʼ]+)$/u', $text, $m) === 1) {   // імʼя й прізвище, подвійне імʼя
+        $a = bv_tr_manual($lang)[$m[1]] ?? null;
+        $b = bv_tr_manual($lang)[$m[3]] ?? null;
+        if ($a !== null && $b !== null) {
+            return $a . $m[2] . $b;
+        }
+    }
+    if (preg_match('/^«(.+)»$/us', $text, $m) === 1 && count(bv_tr_split('«' . $m[1] . '»', ' ')) >= 1) {
+        $v = bv_tr_one($m[1], $lang, $depth + 1);
+
+        return $v === null ? null : '“' . $v . '”';
+    }
+    if (preg_match('/^(.+?)([.!?…:])$/us', $text, $m) === 1) {
+        $v = bv_tr_one($m[1], $lang, $depth + 1);
+
+        return $v === null ? null : $v . $m[2];
+    }
+    $parts = bv_tr_split($text, ': ');
+    if (count($parts) === 2) {
+        $k = bv_tr_one($parts[0], $lang, $depth + 1);
+        $v = $k === null ? null : bv_tr_one($parts[1], $lang, $depth + 1);
+
+        return $v === null ? null : $k . ': ' . $v;
+    }
+
+    return null;
+}
+
+/** «{a} coin~» → «1 coin» / «5 coins»: знак ~ після слова — множина за останнім числом перед ним. */
+function bv_tr_plural(string $s): string
+{
+    while (($p = strpos($s, '~')) !== false) {
+        $one = preg_match('/(\d[\d.,]*)\D*$/u', substr($s, 0, $p), $m) === 1 && rtrim($m[1], '.,') === '1';
+        $s = substr($s, 0, $p) . ($one ? '' : 's') . substr($s, $p + 1);
+    }
+
+    return $s;
+}
+
+/**
+ * Дані, а не слова: телефон із літерами замість цифр (050абв8879, 8З), задовге «БББББ» — лишаються як є;
+ * номери «В2» і «ТК-7» — латинкою. «200 грн» чи «3 шт.» сюди не підходить: літери мають стояти впритул до цифр.
+ */
+function bv_tr_data(string $text): ?string
+{
+    if (preg_match('/^(В|ТК-)(\d+)$/u', $text, $m) === 1) {
+        return ($m[1] === 'В' ? 'B' : 'TC-') . $m[2];
+    }
+
+    return preg_match('/^(?=.*\d)[+\d\s().-]*(?:\d\p{L}{1,3}|\p{L}{1,3}\d)[\d\s-]*\p{L}{0,2}$|^(\p{Lu})\1{4,}$/u', $text) === 1 ? $text : null;
+}
+
+/** Один рядок лише зі словника: точний → за формою → за зразком → складений. Без кирилиці — як є. */
+function bv_tr_one(string $text, string $lang, int $depth = 0): ?string
+{
+    static $memo = [];
+    if (preg_match(BV_TR_CYR, $text) !== 1) {
+        return $text;
+    }
+    if (array_key_exists($text, $memo[$lang] ?? [])) {
+        return $memo[$lang][$text];
+    }
+    if (preg_match('/\s\s|[\n\t]/u', $text) === 1) {   // переноси й відступи шаблону сторінки
+        return $memo[$lang][$text] = bv_tr_one((string) preg_replace('/\s+/u', ' ', $text), $lang, $depth);
+    }
+    $tr = bv_tr_manual($lang)[$text] ?? bv_tr_by_shape($text, $lang) ?? bv_tr_by_template($text, $lang, $depth) ?? bv_tr_composed($text, $lang, $depth) ?? bv_tr_data($text);
+
+    return $memo[$lang][$text] = $tr === null ? null : bv_tr_plural($tr);
+}
+
 /** Ключ кешу: sha1 оригіналу без крайових пробілів. */
 function bv_tr_hash(string $text): string
 {
@@ -170,7 +368,6 @@ function bv_tr_many(array $texts, ?string $lang = null): array
     if (!bv_tr_active($lang)) {
         return [];
     }
-    $manual = bv_tr_manual($lang);
     $out = [];
     $want = [];
     foreach ($texts as $t) {
@@ -178,11 +375,14 @@ function bv_tr_many(array $texts, ?string $lang = null): array
         if ($t === '' || isset($out[$t]) || mb_strlen($t) > BV_TR_MAX_LEN || preg_match(BV_TR_CYR, $t) !== 1) {
             continue;
         }
-        $tr = $manual[$t] ?? bv_tr_by_shape($t, $lang);
+        $tr = bv_tr_one($t, $lang);
         if ($tr !== null && $tr !== '') {
             $out[$t] = $tr;
         } else {
             $want[bv_tr_hash($t)] = $t;
+            if (isset($GLOBALS['BV_TR_LOG'])) {
+                $GLOBALS['BV_TR_LOG'][$t] = true;   // tools/bugville/tr-check.php
+            }
         }
     }
     if ($want === []) {

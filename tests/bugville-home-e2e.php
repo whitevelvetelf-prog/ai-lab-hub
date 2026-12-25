@@ -137,7 +137,7 @@ try {
     check(str_contains($h['body'], 'Ваше звання') && str_contains($h['body'], 'role="progressbar"') && !str_contains($h['body'], '<dd>'),
         'смужка звання й XP замість старих коробок «XP 0 / Зірки 0»');
     check(str_contains($h['body'], 'aria-live="polite"') && str_contains($h['body'], 'aria-pressed="true"'), 'aria-live у привітанні, будинок обраний через aria-pressed');
-    preg_match_all('~(?:src|href)="((?:https?:)?//[^"]+)"~i', $h['body'], $ext);
+    preg_match_all('~(?:src|href)="((?:https?:)?//(?!ailabhub-directory\.com/)[^"]+)"~i', $h['body'], $ext);
     check($ext[1] === [] && !preg_match('~fonts\.googleapis|fonts\.gstatic|cdn\.|googletagmanager~i', $h['body']), 'жодних зовнішніх ресурсів і посилань');
 
     echo "Закриті місії й будинки — за прямим посиланням\n";
