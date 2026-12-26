@@ -27,7 +27,8 @@ function bv_table_generators(): array
         'table_env' => 'bv_table_gen_env', 'table_log' => 'bv_table_gen_log', 'table_coverage' => 'bv_table_gen_coverage',
         'table_decision' => 'bv_table_gen_decision', 'table_estimate' => 'bv_table_gen_estimate', 'table_exit' => 'bv_table_gen_exit',
         'table_integration' => 'bv_table_gen_integration', 'table_performance' => 'bv_table_gen_performance',
-        'table_database' => 'bv_table_gen_database', 'table_migration' => 'bv_table_gen_migration', 'table_privacy' => 'bv_table_gen_privacy'];
+        'table_database' => 'bv_table_gen_database', 'table_migration' => 'bv_table_gen_migration', 'table_privacy' => 'bv_table_gen_privacy',
+        'table_flaky' => 'bv_table_gen_flaky', 'table_pipeline' => 'bv_table_gen_pipeline'];
 }
 
 function bv_table_max_marks(): int
@@ -838,6 +839,100 @@ function bv_table_gen_privacy(BvRng $rng, int $missionId): array
         'Помічник зробив тестові дані зі справжнього архіву й замаскував не все. Знайдіть <b>2 клітинки зі справжніми даними</b> людей, '
         . 'позначте їх і натисніть <b>«Перевірити позначене»</b>.',
         ['org' => 'Архів Багвіля']);
+}
+
+// ---------- Глава 5, Рівень 15 «Фабрика»: 15.4 «То так, то ні» (flaky), 15.5 «Конвеєр» (pipeline) -----------------------
+
+/**
+ * 15.4: 10 нічних запусків × 4 автотести; «✎» у клітинці — цю частину програми змінили перед запуском (окремий стовпець на телефоні не вміщується). Один автотест зламався після зміни своєї частини й полагодився наступною,
+ * один червоний щоночі, один завжди зелений. Нестабільний червоніє в три несусідні ночі, хоча його частину не змінювали жодного разу.
+ */
+function bv_table_gen_flaky(BvRng $rng, int $missionId): array
+{
+    [$flaky, $fixed, $red, $green] = $rng->shuffle(['Вхід', 'Пошук', 'Ціни', 'Мапа']);
+    $a = $rng->int(2, 5);
+    $b = $a + $rng->int(2, 3);
+    $g = $rng->pick(array_values(array_diff(range(2, 10), [$a, $b])));
+    $changed = [$a => $fixed, $b => $fixed, $g => $green];
+    $quiet = array_values(array_diff(range(2, 10), array_keys($changed)));
+    $sets = [];
+    foreach ($quiet as $x) {
+        foreach ($quiet as $y) {
+            foreach ($quiet as $z) {
+                if ($y > $x + 1 && $z > $y + 1) {
+                    $sets[] = [$x, $y, $z];
+                }
+            }
+        }
+    }
+    $bad = $rng->pick($sets);
+    $cols = $rng->shuffle([$flaky, $fixed, $red, $green]);
+    $rows = [];
+    for ($n = 1; $n <= 10; $n++) {
+        $row = [(string) $n];
+        foreach ($cols as $c) {
+            $fail = match ($c) {
+                $flaky => in_array($n, $bad, true),
+                $fixed => $n >= $a && $n < $b,
+                $red => true,
+                default => false,
+            };
+            $row[] = (($changed[$n] ?? '') === $c ? '✎ ' : '') . ($fail ? '✗' : '✓');
+        }
+        $rows[] = $row;
+    }
+    $col = 1 + (int) array_search($flaky, $cols, true);
+    $cells = [];
+    foreach (array_merge($bad, array_diff(range(1, 10), $bad)) as $n) {
+        $cells[] = [$n - 1, $col];
+    }
+    $card = ['title' => 'Нестабільний автотест', 'inp' => "Автотест «{$flaky}»", 'got' => 'Не пройшов у ночі: ' . implode(', ', $bad) . '. Цю частину ніхто не змінював.',
+        'exp' => 'Без змін у програмі результат щоночі однаковий.',
+        'say' => 'Автотест, який то проходить, то ні без жодних змін, — flaky, нестабільний. Йому не вірять, доки не знайдуть причину.'];
+
+    return bv_table_rules($rng, 'flaky', 'Журнал 10 нічних запусків: ✓ — пройшов, ✗ — не пройшов, ✎ — перед запуском цю частину програми змінили.',
+        array_merge(['Ніч'], $cols), $rows, [['id' => 'flaky', 'cells' => $cells, 'card' => $card]],
+        ['Ідіть стовпцями згори вниз: де результат стає іншим без позначки ✎?', 'Червоний щоночі — це справжня поломка, а не примха. Червоний одразу після зміни своєї частини — теж.'],
+        'Щоночі робот проганяє ті самі автотести. Одному з них <b>не можна вірити</b>: він то проходить, то ні, хоча його частину програми ніхто не змінював. '
+        . 'Позначте будь-який результат у його стовпці й натисніть <b>«Перевірити позначене»</b>.',
+        ['org' => 'Фабрика Багвіля']);
+}
+
+/**
+ * 15.5: журнал конвеєра «Версія · Збірка · Перевірки · Випуск», 7 версій. Зупинені версії з червоною збіркою чи перевіркою — норма.
+ * Поломка одна: версію випустили з червоною перевіркою або взагалі без перевірок.
+ */
+function bv_table_gen_pipeline(BvRng $rng, int $missionId): array
+{
+    $major = $rng->int(2, 6);
+    $minor = $rng->int(0, 9);
+    $total = $rng->int(30, 60);
+    $kind = $rng->pick(['red', 'none']);
+    $plan = $rng->shuffle(['bug', 'build', 'red', 'ok', 'ok', 'ok', 'ok']);
+    $rows = [];
+    $bad = 0;
+    foreach ($plan as $i => $k) {
+        $total += $rng->int(0, 3);
+        $part = $total - $rng->int(1, 4);
+        $rows[] = array_merge([$major . '.' . ($minor + $i)], match (true) {
+            $k === 'build' => ['✗', 'не запускали', 'зупинено'],
+            $k === 'red' => ['✓', "{$part} з {$total}", 'зупинено'],
+            $k === 'ok' => ['✓', "{$total} з {$total}", 'випущено'],
+            $kind === 'red' => ['✓', "{$part} з {$total}", 'випущено'],
+            default => ['✓', 'не запускали', 'випущено'],
+        });
+        $bad = $k === 'bug' ? $i : $bad;
+    }
+    $card = ['title' => $kind === 'red' ? 'Випустили з червоною перевіркою' : 'Випустили без перевірок', 'inp' => "Версія {$rows[$bad][0]}",
+        'got' => "Перевірки: {$rows[$bad][2]}. Версію однаково випущено.", 'exp' => 'Конвеєр зупиняє версію, доки не пройдуть усі перевірки.',
+        'say' => 'Шлях версії «збірка → перевірки → випуск», який іде сам, — це pipeline, конвеєр. Червоний крок має його зупинити.'];
+
+    return bv_table_rules($rng, 'pipeline', 'Конвеєр Фабрики: збірка → перевірки → випуск. Випускають лише версію, у якої пройшли всі перевірки.',
+        ['Версія', 'Збірка', 'Перевірки', 'Випуск'], $rows, [['id' => 'pipeline', 'cells' => [[$bad, 2], [$bad, 3], [$bad, 0], [$bad, 1]], 'card' => $card]],
+        ['Зупинена версія — не поломка: конвеєр так і має робити, коли щось червоне.', 'Подивіться лише на випущені версії. Чи в кожної пройшли всі перевірки?'],
+        'Нові версії програм їдуть конвеєром: збірка, перевірки, випуск. Одного разу конвеєр <b>не зупинився</b>, хоча мав. Знайдіть цю версію в журналі, '
+        . 'позначте її рядок і натисніть <b>«Перевірити позначене»</b>.',
+        ['org' => 'Фабрика Багвіля']);
 }
 
 // ---------- Що бачить браузер -----------------------------------------------------------------------------------

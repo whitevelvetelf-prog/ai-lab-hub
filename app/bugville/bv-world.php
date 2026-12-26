@@ -149,7 +149,9 @@ function bv_world(bool $reset = false): array
         // Глава 5, Етап P (Рівень 13 «Телеграф»): «Консоль запитів» (api_scene), «Дошка майстрів», «Скринька звітів».
         1301 => 'api_request', 1302 => 'board_codes', 1303 => 'api_response', 1304 => 'api_token', 1305 => 'report_mock',
         // Етап Q (Рівень 14 «Архів»): «Скринька звітів», «Дошка майстрів», «Таблиця».
-        1401 => 'report_query', 1402 => 'board_data', 1403 => 'table_database', 1404 => 'table_migration', 1405 => 'table_privacy'];
+        1401 => 'report_query', 1402 => 'board_data', 1403 => 'table_database', 1404 => 'table_migration', 1405 => 'table_privacy',
+        // Етап R (Рівень 15 «Фабрика»): «Дошка майстрів», «Книга вимог», «Таблиця».
+        1501 => 'board_robot', 1502 => 'board_script', 1503 => 'spec_assert', 1504 => 'table_flaky', 1505 => 'table_pipeline'];
     $sceneType = static fn(string $g): string => match (explode('_', $g, 2)[0]) {
         'machine' => 'input_machine', 'form' => 'form_scene', 'table' => 'table_scene', 'board' => 'board_scene', 'kiosk' => 'kiosk_scene', 'spec' => 'spec_scene', 'run' => 'run_scene', 'state' => 'state_scene', 'api' => 'api_scene', default => 'report_scene'};
     $m = static fn(int $id, string $n, string $title, string $word, string $mode) =>

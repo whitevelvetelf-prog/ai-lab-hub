@@ -295,7 +295,7 @@ foreach ($gens as $mid => [$gen, $needle]) {
     check($miss === [], "{$mid}: усі тексти мають англійську" . ($miss === [] ? '' : ' — бракує ' . count($miss) . ': ' . implode(' | ', array_slice(array_keys($miss), 0, 4))));
 }
 check(bv_world_next_playable(1305) === 1401, 'після 13.5 — 14.1');
-check(!bv_world_playable(1501), 'Рівень 15 — ще «скоро»');
+check(bv_world_next_playable(1405) === 1501, 'після 14.5 — 15.1');
 
 echo "\nУсього перевірок: {$total}, хибних: {$fails}\n";
 exit($fails === 0 ? 0 : 1);

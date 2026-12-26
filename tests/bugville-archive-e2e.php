@@ -114,7 +114,7 @@ try {
     echo "{$n}. Рівень 14 пройдено\n";
     $home = bvt_http($jar, $base . '/bugville.php?ch=5')['body'];
     check(substr_count($home, 'class="bvh-again" href="bugville-mission.php?m=14') === 5, 'усі 5 місій Архіву — «Ще раз»');
-    check(!str_contains($home, 'bugville-mission.php?m=1501'), 'Рівень 15 — ще «скоро», без посилань');
+    check(str_contains($home, 'bugville-mission.php?m=1501') && !str_contains($home, 'bugville-mission.php?m=1502'), 'далі відкрито 15.1, 15.2 закрита');
     $ex = bvt_http($jar, $base . '/bugville-exam.php?e=114');
     check($ex['code'] === 200 && str_contains($ex['body'], 'Архів'), 'сторінка іспиту e=114 — «Архів»');
 } catch (Throwable $e) {

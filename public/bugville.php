@@ -102,6 +102,7 @@ $ch1Done = $openChapters !== [] && $chDone($openChapters[0]);
 $ch2Done = isset($openChapters[1]) && (int) $openChapters[1]['id'] === 2 && $chDone($openChapters[1]);
 $ch3Done = isset($openChapters[2]) && (int) $openChapters[2]['id'] === 3 && $chDone($openChapters[2]);
 $ch4Done = isset($openChapters[3]) && (int) $openChapters[3]['id'] === 4 && $chDone($openChapters[3]);
+$ch5Done = isset($openChapters[4]) && (int) $openChapters[4]['id'] === 5 && $chDone($openChapters[4]);
 // Обраний будинок: той, де наступна місія (інша глава або все пройдено — останній відкритий рівень глави).
 $selLevel = (int) $levels[0]['id'];
 foreach ($levels as $lv) {
@@ -615,6 +616,15 @@ bv_page_start('Місто', ['user' => $account, 'back' => '/', 'next' => 'bugvi
             <p>Таблиця рішень, стани, пари, досвід і сценарії; ризики, шкода, оцінка часу, план і умови завершення; деталь окремо й разом,
                 приймання, швидкодія і зручність. Так працює тестувальник шляху Middle: спершу думає, що й у якому порядку перевіряти.
                 Нове чарівне слово: <strong lang="en">test design</strong> [тест дизáйн] — складання перевірок.</p>
+        </section>
+    <?php endif; ?>
+
+    <?php if ($ch5Done && (int) $chapter['id'] === 5): ?>
+        <section class="bvh-card bvh-reveal" aria-labelledby="bvh-reveal5-h">
+            <h2 id="bvh-reveal5-h">Тепер ви бачите, що відбувається за екраном</h2>
+            <p>Запити й відповіді, коди й ключі, заглушка; пошук у базі, тестові дані, переїзд архіву й захист чужих даних;
+                роботи, сценарії, нестабільні автотести й конвеєр. Це інструменти, з якими тестувальник бачить більше, ніж показує екран.
+                Нове чарівне слово: <strong lang="en">QA engineer</strong> [кʼю-éй енджинíр] — інженер якості: перевіряє не лише руками, а й інструментами.</p>
         </section>
     <?php endif; ?>
 

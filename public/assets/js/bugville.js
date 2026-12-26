@@ -1833,7 +1833,7 @@
         go.addEventListener('click', function () { send(); });
         work.appendChild(go);
         var msg = el('div', 'bvs-msg', sc.mode === 'unclear' ? 'Торкніться вимоги, яку неможливо перевірити, і виберіть питання.'
-            : sc.select === 'one' ? 'Торкніться правила в книзі, яке порушено.'
+            : sc.pick_say ? sc.pick_say : sc.select === 'one' ? 'Торкніться правила в книзі, яке порушено.'
             : (sc.mode === 'case' ? 'Виберіть по одному варіанту в кожній частині.' : sc.mode === 'pairs' ? 'Торкніться рядків, які перевірите.' : 'Торкніться значень, які перевірите.'));
         msg.setAttribute('aria-live', 'polite');
         msg.setAttribute('role', 'status');
@@ -1856,6 +1856,7 @@
             reqBtns.forEach(function (b, j) { b.setAttribute('aria-pressed', j === pickIdx ? 'true' : 'false'); b.classList.remove('is-wrong'); });
             msg.className = 'bvs-msg';
             msg.textContent = pickIdx === null ? 'Вибір знято.' : (sc.mode === 'unclear' ? 'Вибрано вимогу ' + (i + 1) + '. Виберіть питання й натисніть «Віддати майстру».'
+                : sc.kind === 'assert' ? 'Вибрано автотест ' + (i + 1) + '. Тепер натисніть «Віддати майстру».'
                 : 'Вибрано правило ' + (i + 1) + '. Тепер натисніть «Віддати майстру».');
             Sound.tone(440, 0.05, 'square');
         }
@@ -1892,7 +1893,7 @@
                 var qv = inp.slots.q;
                 return (inp.pick === null ? '—' : 'Вимога ' + (inp.pick + 1)) + (qv === null || qv === undefined ? '' : ' · ' + sc.slots[0].options[qv]);
             }
-            return inp.pick === null ? '—' : 'Правило ' + (inp.pick + 1);
+            return inp.pick === null ? '—' : (sc.kind === 'assert' ? 'Автотест ' : 'Правило ') + (inp.pick + 1);
         }
         function send(retry) {
             if (!idle()) { return; }

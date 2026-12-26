@@ -8,6 +8,7 @@ declare(strict_types=1);
  *
  * Режими (поле mode):
  *   violated — 7.1 requirement: пекарня прийняла замовлення; одне правило з книги порушено — торкнутися його;
+ *              (так само 12.3 — умова приймання й 15.3 assert — автотест, що нічого не перевіряє; pick_say — своя підказка);
  *   case     — 7.2 case: зібрати тест-кейс до виділеного правила: передумова, кроки, очікуваний результат (по 3 варіанти);
  *   classes  — 7.4 class: вибрати найменше значень, щоб перевірити кожну сімʼю значень (по одному з кожної);
  *   unclear  — 9.1 criteria: застосунок «Свято Багвіля»; одна вимога розмита — торкнутися її й вибрати уточнювальне питання;
@@ -29,7 +30,8 @@ const BV_SPEC_CAKES = ['Медовик', 'Наполеон', 'Празький',
 function bv_spec_generators(): array
 {
     return ['spec_violated' => 'bv_spec_gen_violated', 'spec_case' => 'bv_spec_gen_case', 'spec_classes' => 'bv_spec_gen_classes',
-        'spec_unclear' => 'bv_spec_gen_unclear', 'spec_pairs' => 'bv_spec_gen_pairs', 'spec_acceptance' => 'bv_spec_gen_acceptance'];
+        'spec_unclear' => 'bv_spec_gen_unclear', 'spec_pairs' => 'bv_spec_gen_pairs', 'spec_acceptance' => 'bv_spec_gen_acceptance',
+        'spec_assert' => 'bv_spec_gen_assert'];
 }
 
 function bv_spec_max_wrong(): int
@@ -71,7 +73,7 @@ function bv_spec_rules(string $kind, string $mode, array $book, array $def, arra
         'book_title' => $extra['book_title'] ?? 'Книга вимог пекарні', 'reqs' => $book, 'focus' => $extra['focus'] ?? null,
         'facts_title' => $extra['facts_title'] ?? '', 'facts' => $extra['facts'] ?? [], 'values' => $extra['values'] ?? [],
         'slots' => $extra['slots'] ?? [], 'case_title' => $extra['case_title'] ?? '', 'answer' => $extra['answer'] ?? [],
-        'why' => $extra['why'] ?? [], 'qkinds' => $extra['qkinds'] ?? [], 'bugs' => [$def['id']], 'bug_defs' => [$def], 'hints' => $hints, 'intro' => $intro];
+        'why' => $extra['why'] ?? [], 'qkinds' => $extra['qkinds'] ?? [], 'pick_say' => $extra['pick_say'] ?? null, 'bugs' => [$def['id']], 'bug_defs' => [$def], 'hints' => $hints, 'intro' => $intro];
 }
 
 // ---------- 7.1 «Що обіцяли?» (requirement) ----------------------------------------------------------------------
@@ -429,6 +431,59 @@ function bv_spec_gen_acceptance(BvRng $rng, int $missionId): array
             'facts' => $facts, 'answer' => ['pick' => $ans], 'why' => array_map(static fn($k) => $all[$k][3], $keys)]);
 }
 
+// ---------- Глава 5, Рівень 15 «Фабрика»: 15.3 «Перевірка, що нічого не перевіряє» (assert) -------------------------
+
+/** Перевірки, істинні завжди: що б програма не показала, робот скаже «пройшов». */
+const BV_SPEC_EMPTY_ASSERTS = ['1 = 1', 'на екрані те, що на екрані', 'на екрані щось є або нічого немає'];
+
+/**
+ * Пʼять автотестів «назва · що робить робот · перевірка» і звіт робота: усі «пройшли». В одного перевірка завжди істинна, тож він
+ * не помітив, що на екрані хибне значення. Знайти можна і за текстом перевірки, і порахувавши, що мало бути на екрані.
+ */
+function bv_spec_gen_assert(BvRng $rng, int $missionId): array
+{
+    $p = 5 * $rng->int(3, 8);
+    $n = $rng->int(3, 6);
+    $free = $rng->int(12, 30);
+    $d = $rng->int(10, 25);
+    $m = $rng->int(4, 9);
+    $date = static fn(int $x): string => sprintf('%02d.%02d', $x, $m);
+    // Назва → [дія, перевірка, на екрані правильно, на екрані хибно].
+    $all = [
+        'Сума покупки' => ['купує ' . bv_pl($n, 'квиток', 'квитки', 'квитків'), 'сума = ' . $n * $p . ' грн', $n * $p . ' грн', ($n - 1) * $p . ' грн'],
+        'Решта' => ['платить 100 грн за один квиток', 'решта = ' . (100 - $p) . ' грн', (100 - $p) . ' грн', (90 - $p) . ' грн'],
+        'Нуль квитків' => ['вводить кількість 0', 'на екрані «Введіть число від 1»', '«Введіть число від 1»', '«Дякуємо за покупку!»'],
+        'Вільні місця' => ["купує 2 квитки, коли вільних місць {$free}", 'вільних місць = ' . ($free - 2), 'вільних місць ' . ($free - 2), "вільних місць {$free}"],
+        'Порожній пароль' => ['входить без пароля', 'на екрані «Введіть пароль»', '«Введіть пароль»', '«Вітаємо!»'],
+        'Дата квитка' => ['купує квиток на ' . $date($d), 'на квитку ' . $date($d), 'дата ' . $date($d), 'дата ' . $date($d + 1)],
+    ];
+    $names = array_slice($rng->shuffle(array_keys($all)), 0, 5);
+    $ans = $rng->int(0, 4);
+    $empty = $rng->pick(BV_SPEC_EMPTY_ASSERTS);
+    $book = [];
+    $why = [];
+    $facts = ["Один квиток коштує {$p} грн."];
+    foreach ($names as $i => $name) {
+        [$do, $assert, $ok, $bad] = $all[$name];
+        $book[] = "«{$name}». Робот {$do}. Перевірка: " . ($i === $ans ? $empty : $assert) . '.';
+        $why[] = 'Ця перевірка називає точний результат. Якби програма показала щось інше, робот сказав би «не пройшов». Шукайте інший автотест.';
+        $facts[] = "✓ «{$name}» — на екрані: " . ($i === $ans ? $bad : $ok);
+    }
+    $facts[] = 'Робот: «Усі 5 автотестів пройшли!»';
+    [, $assert, $ok, $bad] = $all[$names[$ans]];
+    $def = ['id' => 'assert',
+        'show' => ['title' => 'Перевірка, що нічого не перевіряє', 'inp' => "Перевірка: {$empty}", 'got' => "Автотест пройшов, хоча на екрані: {$bad}", 'exp' => "Перевірка: {$assert}",
+            'labels' => ['Автотест', 'Що сталося', 'Як має бути'],
+            'say' => 'Рядок автотесту «має бути саме так» — це assert. Якщо він істинний завжди, автотест зелений навіть тоді, коли програма зламана.']];
+
+    return bv_spec_rules('assert', 'violated', $book, $def,
+        ['Для кожного автотесту запитайте себе: що має показати програма, щоб він не пройшов?', 'Порахуйте самі, що мало бути на екрані, і порівняйте зі звітом робота.'],
+        'Робот звітує: усі автотести пройшли. Але програма однаково помиляється! Один автотест <b>нічого не перевіряє</b>: він пройде, хоч би що сталося. '
+        . 'Торкніться його й натисніть «Віддати майстру».',
+        ['place_title' => 'Фабрика: цех роботів', 'book_title' => 'Автотести робота', 'facts_title' => 'Звіт робота за ніч', 'facts' => $facts,
+            'answer' => ['pick' => $ans], 'why' => $why, 'pick_say' => 'Торкніться автотесту, який нічого не перевіряє.']);
+}
+
 // ---------- Публічний вигляд, ввід, дія ------------------------------------------------------------------------
 
 function bv_spec_public(array $r): array
@@ -436,6 +491,7 @@ function bv_spec_public(array $r): array
     return ['type' => 'spec_scene', 'kind' => $r['kind'], 'mode' => $r['mode'], 'place_title' => $r['place_title'], 'book_title' => $r['book_title'],
         'reqs' => $r['reqs'], 'focus' => $r['focus'], 'facts_title' => $r['facts_title'], 'facts' => $r['facts'], 'values' => $r['values'],
         'slots' => $r['slots'], 'case_title' => $r['case_title'], 'select' => in_array($r['mode'], ['violated', 'unclear'], true) ? 'one' : 'none', 'pairs_min' => $r['mode'] === 'pairs' ? BV_SPEC_PAIRS_MIN : null,
+        'pick_say' => $r['pick_say'],
         'total' => count($r['bugs']), 'min_found' => (int) $r['min_found'], 'intro' => $r['intro'], 'hints' => count($r['hints']),
         'max_actions' => bv_scene_max_actions(), 'max_wrong' => bv_spec_max_wrong()];
 }
@@ -544,10 +600,10 @@ function bv_scene_spec_act(array $r, array $state, string $op, array $in): array
     switch ($r['mode']) {
         case 'violated':
             if ($in['pick'] === null) {
-                return $info('Торкніться правила в книзі, яке пекарня порушила.');
+                return $info($r['pick_say'] ?? 'Торкніться правила в книзі, яке пекарня порушила.');
             }
             $ok = $in['pick'] === $r['answer']['pick'];
-            $text = $ok ? '' : (string) ($r['why'][$in['pick']] ?? 'Це правило виконано.') . ' Шукайте інше.';
+            $text = $ok ? '' : (string) ($r['why'][$in['pick']] ?? 'Це правило виконано.') . ($r['pick_say'] === null ? ' Шукайте інше.' : '');
             break;
         case 'case':
             $missing = array_diff(array_column($r['slots'], 'key'), array_keys($in['slots']));

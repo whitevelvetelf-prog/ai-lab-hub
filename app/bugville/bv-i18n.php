@@ -296,7 +296,7 @@ function bv_tr_data(string $text): ?string
 function bv_tr_one(string $text, string $lang, int $depth = 0): ?string
 {
     static $memo = [];
-    if (preg_match(BV_TR_CYR, $text) !== 1) {
+    if (preg_match(BV_TR_CYR, $text) !== 1 || preg_match('~^<span translate="no">[^<]*</span>$~u', $text) === 1) {   // без кирилиці або імʼя гравця
         return $text;
     }
     if (array_key_exists($text, $memo[$lang] ?? [])) {
@@ -304,6 +304,9 @@ function bv_tr_one(string $text, string $lang, int $depth = 0): ?string
     }
     if (preg_match('/\s\s|[\n\t]/u', $text) === 1) {   // переноси й відступи шаблону сторінки
         return $memo[$lang][$text] = bv_tr_one((string) preg_replace('/\s+/u', ' ', $text), $lang, $depth);
+    }
+    if (preg_match('/^\[[^\]]+\] — (.+)$/us', $text, $m) === 1) {   // «[баг] — поломка»: українська вимова англійського слова тут зайва
+        return $memo[$lang][$text] = bv_tr_one($m[1], $lang, $depth);
     }
     $tr = bv_tr_manual($lang)[$text] ?? bv_tr_by_shape($text, $lang) ?? bv_tr_by_template($text, $lang, $depth) ?? bv_tr_composed($text, $lang, $depth) ?? bv_tr_data($text);
 
