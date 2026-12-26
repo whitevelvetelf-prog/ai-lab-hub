@@ -825,7 +825,7 @@ function bv_report_gen_mock(BvRng $rng, int $missionId): array
         $slot('check', "Що перевіряємо, коли «{$failCond}»", $check), $slot('why', 'Навіщо заглушка', $why)];
     $def = ['id' => 'report',
         'show' => ['title' => 'Заглушку налаштовано', 'inp' => bv_ucfirst($part) . " не готово ще {$days} днів", 'got' => "«{$okCond}»: {$okResp}; «{$failCond}»: {$failResp}",
-            'exp' => bv_ucfirst($app) . ' перевірено і з успіхом, і з відмовою — не чекаючи справжньої частини.', 'labels' => ['Що не готово', 'Відповіді заглушки', 'Чому так'],
+            'exp' => bv_ucfirst($appAcc) . ' перевірено і з успіхом, і з відмовою — не чекаючи справжньої частини.', 'labels' => ['Що не готово', 'Відповіді заглушки', 'Чому так'],
             'say' => 'Тимчасова підміна частини, якої ще немає, з наперед заданими відповідями — це mock, заглушка. З нею перевіряють свою частину вже зараз.']];
 
     return ['type' => 'report_scene', 'kind' => 'mock', 'mode' => 'build', 'place' => 'station', 'place_title' => 'Телеграф: ' . $app,

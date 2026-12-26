@@ -163,11 +163,12 @@ foreach ($levels as $lv) {
     }
 }
 
-// Підсумковий іспит Junior (9010) — картка на сторінці Глави 3.
+// Підсумкові іспити: Junior (9010) — картка на сторінці Глави 3, Middle (9120) — на сторінці Глави 5.
 $finalExam = null;
-if ((int) $chapter['id'] === 3) {
+$finalId = (int) array_search((int) $chapter['id'], array_map(static fn($f) => $f['chapter'], BV_EXAM_FINALS), true);
+if ($finalId > 0) {
     try {
-        $finalExam = bv_exam_status($pdo, $saveId, BV_EXAM_FINAL);
+        $finalExam = bv_exam_status($pdo, $saveId, $finalId);
     } catch (Throwable $e) {
         error_log('[bugville] final exam status: ' . get_class($e));
     }
@@ -576,24 +577,24 @@ bv_page_start('Місто', ['user' => $account, 'back' => '/', 'next' => 'bugvi
         </section>
     <?php endif; ?>
 
-    <?php if ($finalExam !== null): ?>
+    <?php if ($finalExam !== null): $finalPath = BV_EXAM_FINALS[$finalId]['path']; ?>
         <section class="bvh-card" aria-labelledby="bvh-final-h">
-            <h2 id="bvh-final-h">Підсумковий іспит «Junior Багвіля»</h2>
-            <p><?= (int) $finalExam['tasks'] ?> завдань з усіх трьох глав, щоб скласти — <?= (int) $finalExam['pass_percent'] ?>%. За перше складання — значок
-                «Junior Багвіля» і грамота Junior.</p>
+            <h2 id="bvh-final-h">Підсумковий іспит «<?= $finalPath ?> Багвіля»</h2>
+            <p><?= (int) $finalExam['tasks'] ?> завдань <?= $finalId === BV_EXAM_FINAL ? 'з усіх трьох глав' : 'з Глав 4 і 5' ?>, щоб скласти — <?= (int) $finalExam['pass_percent'] ?>%. За перше складання — значок
+                «<?= $finalPath ?> Багвіля» і грамота <?= $finalPath ?>.</p>
             <p class="bvh-exam">
                 <?php if ($saveId === null): ?>
-                    <a class="bvh-ghost" href="bugville-exam.php?e=<?= BV_EXAM_FINAL - BV_EXAM_BASE ?>">Про іспит</a>
+                    <a class="bvh-ghost" href="bugville-exam.php?e=<?= bv_exam_param($finalId) ?>">Про іспит</a>
                     <small class="bvh-note">Іспити й грамота — лише для акаунтів <?= bv_min_age() ?>+.</small>
                 <?php elseif ($finalExam['passed']): ?>
                     <span class="bvh-chip">✓ Іспит складено</span>
-                    <?php if ($finalExam['certificate'] !== null): ?><a href="bugville-certificate.php?c=<?= bv_h($finalExam['certificate']) ?>">Грамота Junior</a><?php endif; ?>
+                    <?php if ($finalExam['certificate'] !== null): ?><a href="bugville-certificate.php?c=<?= bv_h($finalExam['certificate']) ?>">Грамота <?= $finalPath ?></a><?php endif; ?>
                 <?php elseif (!$finalExam['enabled']): ?>
                     <span class="bvh-chip is-muted">Іспит готується</span>
                 <?php elseif (!$finalExam['unlocked']): ?>
                     <span class="bvh-chip is-muted">🔒 Складено іспитів рівнів: <?= (int) $finalExam['final_done'] ?> з <?= (int) $finalExam['final_need'] ?></span>
                 <?php else: ?>
-                    <a class="bvh-ghost" href="bugville-exam.php?e=<?= BV_EXAM_FINAL - BV_EXAM_BASE ?>">Скласти підсумковий іспит</a>
+                    <a class="bvh-ghost" href="bugville-exam.php?e=<?= bv_exam_param($finalId) ?>">Скласти підсумковий іспит</a>
                 <?php endif; ?>
             </p>
         </section>
@@ -625,6 +626,8 @@ bv_page_start('Місто', ['user' => $account, 'back' => '/', 'next' => 'bugvi
             <p>Запити й відповіді, коди й ключі, заглушка; пошук у базі, тестові дані, переїзд архіву й захист чужих даних;
                 роботи, сценарії, нестабільні автотести й конвеєр. Це інструменти, з якими тестувальник бачить більше, ніж показує екран.
                 Нове чарівне слово: <strong lang="en">QA engineer</strong> [кʼю-éй енджинíр] — інженер якості: перевіряє не лише руками, а й інструментами.</p>
+            <p><?= $saveId === null ? 'Підсумковий іспит Middle і грамота — для акаунтів ' . bv_min_age() . '+: створіть акаунт, і прогрес збережеться.'
+                : 'Далі — підсумковий іспит Middle: він відкривається, коли складено всі шість іспитів рівнів 10–15.' ?></p>
         </section>
     <?php endif; ?>
 

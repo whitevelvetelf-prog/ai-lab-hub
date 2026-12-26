@@ -36,21 +36,23 @@ try {
 } catch (Throwable) {
     $progressUid = null;
 }
-// Підсумковий іспит Junior (e=10 → 9010): відкривається, коли складено всі 9 іспитів рівнів.
-$final = $examId === BV_EXAM_FINAL;
+// Підсумкові іспити: Junior (e=10 → 9010) — після 9 іспитів рівнів 1–9, Middle (e=120 → 9120) — після 6 іспитів рівнів 10–15.
+$final = bv_exam_is_final($examId);
+$finalNeed = $final ? count(BV_EXAM_FINALS[$examId]['needs']) : 0;
+$isMiddle = $examId === BV_EXAM_FINAL_MIDDLE;
 $locked = !bv_exam_open_for($pdo, $progressUid, $examId);
-$finalDone = $final ? bv_exam_final_progress($pdo, $progressUid) : 0;
-$heading = $final ? 'Підсумковий іспит «Junior Багвіля»' : 'Іспит рівня «' . $lv['title'] . '»';
+$finalDone = $final ? bv_exam_final_progress($pdo, $progressUid, $examId) : 0;
+$heading = $final ? 'Підсумковий іспит «' . $lv['title'] . '»' : 'Іспит рівня «' . $lv['title'] . '»';
 
-bv_page_start($final ? 'Підсумковий іспит Junior' : 'Іспит: ' . $lv['title'], ['user' => $account, 'back' => 'bugville.php', 'next' => $self]);
+bv_page_start($final ? 'Підсумковий іспит ' . $lv['path'] : 'Іспит: ' . $lv['title'], ['user' => $account, 'back' => 'bugville.php', 'next' => $self]);
 ?>
 <main class="bv-main" id="bv-main">
-    <nav class="bv-crumbs" aria-label="Де ви"><a href="bugville.php">Карта</a> › <?= $final ? 'Підсумковий іспит' : 'Рівень ' . (int) $level . '. ' . bv_h($lv['title']) ?></nav>
+    <nav class="bv-crumbs" aria-label="Де ви"><a href="bugville.php">Карта</a> › <?= $final ? 'Підсумковий іспит' : 'Рівень ' . (int) $lv['id'] . '. ' . bv_h($lv['title']) ?></nav>
     <h1 class="bv-title"><?= bv_h($heading) ?></h1>
     <?php if ($locked && $final): ?>
         <section class="bv-card bv-locked" role="status">
-            <p><span aria-hidden="true">🔒</span> Підсумковий іспит відкриється, коли ви складете всі <?= count(BV_EXAM_FINAL_NEEDS) ?> іспитів рівнів.
-                <?= $progressUid !== null ? 'Складено: ' . $finalDone . ' з ' . count(BV_EXAM_FINAL_NEEDS) . '.' : 'Іспити — лише для акаунтів ' . bv_min_age() . '+.' ?></p>
+            <p><span aria-hidden="true">🔒</span> Підсумковий іспит відкриється, коли ви складете всі <?= $finalNeed ?> іспитів рівнів<?= $isMiddle ? ' 10–15' : '' ?>.
+                <?= $progressUid !== null ? 'Складено: ' . $finalDone . ' з ' . $finalNeed . '.' : 'Іспити — лише для акаунтів ' . bv_min_age() . '+.' ?></p>
             <?php if ($progressUid === null): ?>
                 <p><a class="bv-btn" href="<?= bv_h(auth_login_url($self, 'register.php')) ?>">Створити акаунт <?= bv_min_age() ?>+</a>
                     <a class="bv-btn bv-btn--ghost" href="<?= bv_h(auth_login_url($self)) ?>">Увійти</a></p>
@@ -69,7 +71,7 @@ bv_page_start($final ? 'Підсумковий іспит Junior' : 'Іспит:
             <p><a class="bv-btn" href="bugville.php">До карти</a></p>
         </section>
     <?php else: ?>
-        <p class="bv-lead"><?= bv_exam_tasks_count($examId) ?> завдань у нових варіантах<?= $final ? ' — з усіх трьох глав' : '' ?>. Щоб скласти, потрібно <?= bv_exam_rule($examId, 'pass_percent') ?>% правильних відповідей.
+        <p class="bv-lead"><?= bv_exam_tasks_count($examId) ?> завдань у нових варіантах<?= $final ? ($isMiddle ? ' — з Глав 4 і 5' : ' — з усіх трьох глав') : '' ?>. Щоб скласти, потрібно <?= bv_exam_rule($examId, 'pass_percent') ?>% правильних відповідей.
             Підказок немає, відповіді й розбір — наприкінці.<?= $final ? ' Якщо не вийде, наступна спроба — не раніше ніж через ' . intdiv(bv_exam_rule($examId, 'retry_minutes'), 60) . ' год.' : '' ?></p>
         <div id="bv-exam" class="bv-game"
              data-exam="<?= (int) $examId ?>"

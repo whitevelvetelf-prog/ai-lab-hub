@@ -295,19 +295,22 @@ $lbBtn = static function (string $act, int $user, string $label, int $report = 0
 
 <?php elseif ($view === 'exams'): ?>
     <?php
-    // Іспити рівнів відкритих глав і підсумковий іспит Junior (9010: усі місії світу, завдання порівну з кожної глави).
+    // Іспити рівнів відкритих глав і підсумкові: Junior (9010, Глави 1–3) та Middle (9120, Глави 4–5), завдання порівну з кожної глави.
     $examLevels = [];
     foreach (bv_world() as $ch) {
         foreach ($ch['levels'] as $lv) {
             $examLevels[] = $lv;
         }
     }
-    $examLevels[] = bv_exam_level(BV_EXAM_FINAL) + ['missions' => array_values($all)];
+    foreach (BV_EXAM_FINALS as $fid => $f) {
+        $examLevels[] = ['missions' => array_values(array_filter($all, static fn($mm) => in_array((int) ($mm['chapter'] ?? 0), $f['chapters'], true)))]
+            + bv_exam_level($fid) + ['exam_id' => $fid];
+    }
     foreach ($examLevels as $lv):
-        $exId = bv_exam_id((int) $lv['id']);
+        $exId = $lv['exam_id'] ?? bv_exam_id((int) $lv['id']);
         $data = bv_crm_exam_items($pdo, $exId);
         $pool = $data['pool']; ?>
-        <h2 class="rep__h2"><?= !empty($lv['final']) ? 'Підсумковий іспит «' . $e($lv['title']) . '» (' . bv_exam_tasks_count($exId) . ' завдань, ' . bv_exam_rule($exId, 'pass_percent') . '%, після всіх іспитів рівнів)'
+        <h2 class="rep__h2"><?= !empty($lv['final']) ? 'Підсумковий іспит «' . $e($lv['title']) . '» (' . bv_exam_tasks_count($exId) . ' завдань, ' . bv_exam_rule($exId, 'pass_percent') . '%, після ' . count(BV_EXAM_FINALS[$exId]['needs']) . ' іспитів рівнів)'
             : 'Іспит рівня «' . $e($lv['title']) . '»' ?> <code>#<?= $exId ?></code></h2>
         <p class="<?= $pool['ok'] ? 'bvc-ok' : 'bvc-warn' ?>">Пул: <?= (int) $pool['weight'] ?> / потрібно <?= (int) $pool['need'] ?> —
             <?= $pool['ok'] ? 'іспит увімкнено' : 'іспит вимкнено, доки пул замалий (рахуються лише активні завдання з місіями, в які можна грати)' ?>.</p>

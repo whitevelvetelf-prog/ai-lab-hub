@@ -149,7 +149,7 @@ try {
     check(BV_EXAM_FINAL_NEEDS === range(9001, 9009), 'для Junior потрібні ті самі 9 іспитів рівнів');
     $badges = array_column(bv_badges_content(), 'title', 'key');
     check(($badges['level_10'] ?? '') === 'Лоцман порту' && ($badges['level_11'] ?? '') === 'Зоряний планувальник' && ($badges['level_12'] ?? '') === 'Мостовий інспектор'
-        && isset($badges['exam_110'], $badges['exam_111'], $badges['exam_112']) && count($badges) === 34, '6 нових значків, разом ' . count($badges));
+        && isset($badges['exam_110'], $badges['exam_111'], $badges['exam_112']) && count($badges) === 41, '6 нових значків, разом ' . count($badges));
 } catch (Throwable $e) {
     check(false, 'виняток: ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
 } finally {

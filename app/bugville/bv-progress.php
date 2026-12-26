@@ -68,6 +68,14 @@ function bv_badges_content(): array
         ['key' => 'exam_110', 'title' => 'Іспит: Порт', 'description' => 'Складено іспит рівня «Порт».', 'param' => null],
         ['key' => 'exam_111', 'title' => 'Іспит: Обсерваторія', 'description' => 'Складено іспит рівня «Обсерваторія».', 'param' => null],
         ['key' => 'exam_112', 'title' => 'Іспит: Міст', 'description' => 'Складено іспит рівня «Міст».', 'param' => null],
+        // Глава 5 (Етап S): назви з документа «Багвіль: Глава 5 — пропозиція». exam_120 — підсумковий іспит 9120.
+        ['key' => 'level_13', 'title' => 'Телеграфіст', 'description' => 'Пройдено всі місії рівня «Телеграф».', 'param' => null],
+        ['key' => 'level_14', 'title' => 'Архіваріус', 'description' => 'Пройдено всі місії рівня «Архів».', 'param' => null],
+        ['key' => 'level_15', 'title' => 'Майстер конвеєра', 'description' => 'Пройдено всі місії рівня «Фабрика».', 'param' => null],
+        ['key' => 'exam_113', 'title' => 'Іспит: Телеграф', 'description' => 'Складено іспит рівня «Телеграф».', 'param' => null],
+        ['key' => 'exam_114', 'title' => 'Іспит: Архів', 'description' => 'Складено іспит рівня «Архів».', 'param' => null],
+        ['key' => 'exam_115', 'title' => 'Іспит: Фабрика', 'description' => 'Складено іспит рівня «Фабрика».', 'param' => null],
+        ['key' => 'exam_120', 'title' => 'Middle Багвіля', 'description' => 'Складено підсумковий іспит Middle.', 'param' => null],
     ];
 }
 

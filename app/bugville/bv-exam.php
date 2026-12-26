@@ -16,6 +16,8 @@ declare(strict_types=1);
  * Підсумковий іспит Junior (Глава 3, Етап K) — id 9010 (BV_EXAM_FINAL), «рівень» 10 поза світом. Ті самі таблиці й рушій,
  * але власні правила з config 'bugville_final_exam' (завдань, прохідний бал, повтор, XP, монети); завдання — порівну з
  * кожної глави, без повторів місій; відкривається, коли складено всі іспити рівнів 9001–9009 (bv_exam_final_open).
+ * Підсумковий іспит Middle (Глава 5, Етап S) — id 9120 (BV_EXAM_FINAL_MIDDLE): те саме, але після іспитів 9110–9115, із Глав 4–5
+ * і з правилами 'bugville_final_exam_middle'. Усе, чим підсумкові іспити відрізняються, — у BV_EXAM_FINALS.
  */
 
 require_once __DIR__ . '/bv-player.php';
@@ -25,6 +27,19 @@ const BV_EXAM_BASE = 9000;
 const BV_EXAM_FINAL = 9010;
 /** Іспити рівнів, які треба скласти перед підсумковим. */
 const BV_EXAM_FINAL_NEEDS = [9001, 9002, 9003, 9004, 9005, 9006, 9007, 9008, 9009];
+const BV_EXAM_FINAL_MIDDLE = 9120;
+/** Підсумкові іспити: шлях, глава з карткою, глави завдань, потрібні іспити рівнів, ключ і типові правила config. */
+const BV_EXAM_FINALS = [
+    BV_EXAM_FINAL => ['path' => 'Junior', 'chapter' => 3, 'chapters' => [1, 2, 3], 'needs' => BV_EXAM_FINAL_NEEDS, 'cfg' => 'bugville_final_exam',
+        'rules' => ['tasks' => 15, 'pass_percent' => 80, 'retry_minutes' => 1440, 'xp' => 150, 'coins' => 100]],
+    BV_EXAM_FINAL_MIDDLE => ['path' => 'Middle', 'chapter' => 5, 'chapters' => [4, 5], 'needs' => [9110, 9111, 9112, 9113, 9114, 9115],
+        'cfg' => 'bugville_final_exam_middle', 'rules' => ['tasks' => 16, 'pass_percent' => 80, 'retry_minutes' => 1440, 'xp' => 200, 'coins' => 150]],
+];
+
+function bv_exam_is_final(int $examId): bool
+{
+    return isset(BV_EXAM_FINALS[$examId]);
+}
 
 /** Іспит рівня: 9000 + рівень для рівнів 1–9; з рівня 10 — 9100 + рівень (9010 зайнятий підсумковим іспитом Junior). */
 function bv_exam_id(int $level): int
@@ -32,7 +47,7 @@ function bv_exam_id(int $level): int
     return BV_EXAM_BASE + ($level >= 10 ? 100 : 0) + $level;
 }
 
-/** Параметр сторінки іспиту (bugville-exam.php?e=…): id іспиту − 9000 — 1–9, 10 (Junior), 110–112. */
+/** Параметр сторінки іспиту (bugville-exam.php?e=…): id іспиту − 9000 — 1–9, 10 (Junior), 110–115, 120 (Middle). */
 function bv_exam_param(int $examId): int
 {
     return $examId - BV_EXAM_BASE;
@@ -44,8 +59,10 @@ function bv_exam_level(int $examId): ?array
     if (isset($GLOBALS['bv_exam_extra'][$examId])) {
         return $GLOBALS['bv_exam_extra'][$examId];
     }
-    if ($examId === BV_EXAM_FINAL) {
-        return ['id' => BV_EXAM_FINAL - BV_EXAM_BASE, 'title' => 'Junior Багвіля', 'final' => true, 'missions' => []];
+    if (bv_exam_is_final($examId)) {
+        $f = BV_EXAM_FINALS[$examId];
+
+        return ['id' => bv_exam_param($examId), 'title' => $f['path'] . ' Багвіля', 'final' => true, 'path' => $f['path'], 'missions' => []];
     }
     foreach (bv_world() as $ch) {
         foreach ($ch['levels'] as $lv) {
@@ -58,12 +75,13 @@ function bv_exam_level(int $examId): ?array
     return null;
 }
 
-/** Правило іспиту: tasks | pass_percent | retry_minutes | xp | coins. Підсумковий — з 'bugville_final_exam'. */
+/** Правило іспиту: tasks | pass_percent | retry_minutes | xp | coins. Підсумкові — з 'bugville_final_exam' / 'bugville_final_exam_middle'. */
 function bv_exam_rule(int $examId, string $key): int
 {
     $defaults = ['tasks' => 5, 'pass_percent' => 70, 'retry_minutes' => 60, 'xp' => 50, 'coins' => 30];
-    if ($examId === BV_EXAM_FINAL) {
-        $final = (array) (bv_cfg('bugville_final_exam') ?: []) + ['tasks' => 15, 'pass_percent' => 80, 'retry_minutes' => 1440, 'xp' => 150, 'coins' => 100];
+    if (bv_exam_is_final($examId)) {
+        $f = BV_EXAM_FINALS[$examId];
+        $final = (array) (bv_cfg($f['cfg']) ?: []) + $f['rules'];
 
         return (int) $final[$key];
     }
@@ -77,13 +95,13 @@ function bv_exam_tasks_count(int $examId = 0): int
     return max(1, bv_exam_rule($examId, 'tasks'));
 }
 
-/** Скільки іспитів рівнів 9001–9009 складено (для підсумкового). */
-function bv_exam_final_progress(PDO $pdo, ?int $userId): int
+/** Скільки іспитів рівнів, потрібних для підсумкового, складено. */
+function bv_exam_final_progress(PDO $pdo, ?int $userId, int $examId = BV_EXAM_FINAL): int
 {
     if ($userId === null) {
         return 0;
     }
-    $in = implode(',', BV_EXAM_FINAL_NEEDS);
+    $in = implode(',', BV_EXAM_FINALS[$examId]['needs']);
     $st = $pdo->prepare("SELECT COUNT(DISTINCT mission_id) FROM bv_xp_log WHERE user_id = :u AND source = 'exam' AND mission_id IN ({$in})");
     $st->execute([':u' => $userId]);
 
@@ -91,9 +109,9 @@ function bv_exam_final_progress(PDO $pdo, ?int $userId): int
 }
 
 /** Підсумковий іспит відкрито: складено всі іспити рівнів. */
-function bv_exam_final_open(PDO $pdo, ?int $userId): bool
+function bv_exam_final_open(PDO $pdo, ?int $userId, int $examId = BV_EXAM_FINAL): bool
 {
-    return bv_exam_final_progress($pdo, $userId) >= count(BV_EXAM_FINAL_NEEDS);
+    return bv_exam_final_progress($pdo, $userId, $examId) >= count(BV_EXAM_FINALS[$examId]['needs']);
 }
 
 /** Чи відкритий іспит гравцеві: рівень відкрито (іспити рівнів) або складено всі іспити рівнів (підсумковий). */
@@ -102,8 +120,8 @@ function bv_exam_open_for(PDO $pdo, ?int $userId, int $examId): bool
     if (isset($GLOBALS['bv_exam_extra'][$examId])) {
         return true;
     }
-    if ($examId === BV_EXAM_FINAL) {
-        return bv_exam_final_open($pdo, $userId);
+    if (bv_exam_is_final($examId)) {
+        return bv_exam_final_open($pdo, $userId, $examId);
     }
     $lv = bv_exam_level($examId);
 
@@ -300,10 +318,10 @@ function bv_exam_status(PDO $pdo, ?int $userId, int $examId): array
     $pool = bv_exam_pool($pdo, $examId);
     $s = ['exam' => $examId, 'enabled' => $pool['ok'], 'tasks' => bv_exam_tasks_count($examId),
         'pass_percent' => bv_exam_rule($examId, 'pass_percent'), 'passed' => false, 'certificate' => null,
-        'retry_at' => null, 'open' => false, 'final' => $examId === BV_EXAM_FINAL];
-    if ($examId === BV_EXAM_FINAL) {
-        $s['final_done'] = bv_exam_final_progress($pdo, $userId);
-        $s['final_need'] = count(BV_EXAM_FINAL_NEEDS);
+        'retry_at' => null, 'open' => false, 'final' => bv_exam_is_final($examId)];
+    if ($s['final']) {
+        $s['final_done'] = bv_exam_final_progress($pdo, $userId, $examId);
+        $s['final_need'] = count(BV_EXAM_FINALS[$examId]['needs']);
         $s['unlocked'] = $s['final_done'] >= $s['final_need'];
     }
     if ($userId !== null) {
@@ -389,7 +407,7 @@ function bv_exam_start(PDO $pdo, int $examId, array $ctx): array
 
     $tasks = [];
     $count = bv_exam_tasks_count($examId);
-    $picks = $examId === BV_EXAM_FINAL ? bv_exam_pick_final($pool['items'], $count) : bv_exam_pick_missions($pool['items'], $count);
+    $picks = bv_exam_is_final($examId) ? bv_exam_pick_final($pool['items'], $count) : bv_exam_pick_missions($pool['items'], $count);
     foreach ($picks as $i => $mid) {
         $mission = bv_mission($mid);
         $picked = $mission === null ? null : bv_pick_variant($pdo, $mission, $uid, (string) $ctx['lang']);

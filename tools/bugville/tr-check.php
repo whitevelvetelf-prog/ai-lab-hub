@@ -144,7 +144,7 @@ $GLOBALS['BV_TR_LOG'] = [];
     foreach (array_keys(bv_world_missions()) as $id) {
         $pages[] = 'bugville-mission.php?m=' . $id;
     }
-    foreach ([1, 2, 3, 4, 5, 6] as $lv) {
+    foreach ([...range(1, 10), ...range(110, 115), 120] as $lv) {
         $pages[] = 'bugville-exam.php?e=' . $lv;
     }
     foreach ($pages as $p) {

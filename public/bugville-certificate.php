@@ -53,17 +53,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 $display = (string) ($cert['display_name'] ?? '') !== '' ? (string) $cert['display_name'] : 'Помічник майстра';
 $date = date('d.m.Y', strtotime($cert['created_at'] . ' UTC'));
 
-bv_page_start(!empty($lv['final']) ? 'Грамота Junior' : 'Грамота: ' . $lv['title'], ['user' => $account, 'back' => 'bugville.php', 'body_class' => 'bv-cert-page']);
+bv_page_start(!empty($lv['final']) ? 'Грамота ' . $lv['path'] : 'Грамота: ' . $lv['title'], ['user' => $account, 'back' => 'bugville.php', 'body_class' => 'bv-cert-page']);
 ?>
 <main class="bv-main" id="bv-main">
     <article class="bv-cert" aria-label="Грамота">
         <p class="bv-cert__kicker">Місто Багвіль</p>
-        <h1 class="bv-cert__title"><?= !empty($lv['final']) ? 'Грамота Junior' : 'Грамота' ?></h1>
+        <h1 class="bv-cert__title"><?= !empty($lv['final']) ? 'Грамота ' . bv_h($lv['path']) : 'Грамота' ?></h1>
         <p>засвідчує, що</p>
         <p class="bv-cert__name"><?= bv_h($display) ?></p>
         <?php if (!empty($lv['final'])): ?>
-            <p>пройшов(-ла) шлях Junior у місті Багвіль — три глави, девʼять іспитів рівнів — і склав(-ла) підсумковий іспит
-                «Junior Багвіля» з результатом <?= (int) $cert['score'] ?>%.</p>
+            <p>пройшов(-ла) шлях <?= bv_h($lv['path']) ?> у місті Багвіль — <?= $lv['path'] === 'Middle' ? 'дві глави, шість іспитів рівнів' : 'три глави, девʼять іспитів рівнів' ?> — і склав(-ла) підсумковий іспит
+                «<?= bv_h($lv['title']) ?>» з результатом <?= (int) $cert['score'] ?>%.</p>
         <?php else: ?>
             <p>склав(-ла) іспит рівня «<?= bv_h($lv['title']) ?>» з результатом <?= (int) $cert['score'] ?>%.</p>
         <?php endif; ?>

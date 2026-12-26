@@ -48,7 +48,7 @@ try {
     check(str_contains($home, 'Друга глава шляху Middle') && str_contains($home, 'bugville-mission.php?m=1301'), 'привітання Глави 5 й кнопка до 13.1');
     check(str_contains($home, 'Телеграф') && str_contains($home, 'Архів') && str_contains($home, 'Фабрика'), 'будинки Телеграф / Архів / Фабрика');
     check(!str_contains($home, 'bugville-mission.php?m=1302') && !str_contains($home, 'bugville-mission.php?m=1401'), '13.2 закрита, Рівень 14 — без посилань');
-    check(str_contains($home, 'Іспит рівня — готується') && !str_contains($home, 'bugville-exam.php?e=113"'), 'іспит Телеграфа — «готується» (пули — на Етапі S)');
+    check(!str_contains($home, 'Іспит рівня — готується') && str_contains($home, 'bugville-exam.php?e=113"') && str_contains($home, 'Middle Багвіля'), 'іспит Телеграфа увімкнено (e=113), є картка «Middle Багвіля»');
     check(!preg_match('~Глава 5\. Помічники й інструменти <span class="bvh-chip is-muted">скоро~u', $home), 'Глави 5 немає серед «скоро»');
 
     $gens = [1301 => 'api_request', 1302 => 'board_codes', 1303 => 'api_response', 1304 => 'api_token', 1305 => 'report_mock'];
