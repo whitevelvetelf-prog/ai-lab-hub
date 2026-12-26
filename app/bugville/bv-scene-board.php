@@ -93,7 +93,7 @@ function bv_board_generators(): array
         'board_smoke' => 'bv_board_gen_smoke', 'board_regression' => 'bv_board_gen_regression', 'board_scope' => 'bv_board_gen_scope',
         'board_guess' => 'bv_board_gen_guess', 'board_usecase' => 'bv_board_gen_usecase', 'board_risk' => 'bv_board_gen_risk',
         'board_unit' => 'bv_board_gen_unit', 'board_usability' => 'bv_board_gen_usability',
-        'board_codes' => 'bv_board_gen_codes'];
+        'board_codes' => 'bv_board_gen_codes', 'board_data' => 'bv_board_gen_data'];
 }
 
 function bv_board_max_wrong(): int
@@ -837,6 +837,43 @@ function bv_board_gen_codes(BvRng $rng, int $missionId): array
         'Телеграф міста записав відповіді каси за ранок. Розкладіть їх за <b>кодом відповіді</b>: де все гаразд, де помилка в самому запиті, '
         . 'а де зламалася каса.',
         ['kinds' => $kinds, 'wrong_hint' => 'Перша цифра коду: 2 — гаразд, 4 — помилка в запиті, 5 — помилка сервера.']);
+}
+
+// ---------- Глава 5, Рівень 14 «Архів»: 14.2 «Дані для перевірки» (test data) -----------------------------------------
+
+/**
+ * Бланк читацького квитка: «до 18 — дитячий, з 18 — дорослий, вік обовʼязковий». Потрібні 5 вигаданих записів — дитина, 17, 18,
+ * дорослий, порожній вік. Зайве: другий дорослий (той самий випадок; двоє дорослих рівноцінні) і записи справжніх людей.
+ */
+function bv_board_gen_data(BvRng $rng, int $missionId): array
+{
+    $age = static fn(?int $a): string => $a === null ? 'вік не вказано' : "вік: {$a}";
+    $fake = static fn(int $n, ?int $a): array => bv_board_card("Тестовий читач {$n}, " . $age($a), ['вигаданий запис']);
+    $a1 = $rng->int(25, 40);
+    $a2 = $a1 + $rng->int(3, 20);
+    $nums = $rng->shuffle([1, 2, 3, 4, 5, 6]);
+    $names = array_slice($rng->shuffle(BV_NAMES), 0, 2);
+    $sur = array_slice($rng->shuffle(BV_SURNAMES), 0, 2);
+    $rows = [[$fake($nums[0], $rng->int(7, 14)), 'take', 'child'], [$fake($nums[1], 17), 'take', 'edge'], [$fake($nums[2], 18), 'take', 'edge'],
+        [$fake($nums[3], $a1), 'take', 'adult'], [$fake($nums[4], null), 'take', 'empty'], [$fake($nums[5], $a2), 'skip', 'adult']];
+    foreach ([$rng->int(8, 15), $rng->int(30, 70)] as $i => $x) {
+        $rows[] = [bv_board_card("{$names[$i]} {$sur[$i]}, " . $age($x), ['справжня людина з архіву']), 'skip', 'real'];
+    }
+    [$cards, $answer, $kinds] = bv_board_shuffle($rng, $rows);
+    $places = [bv_bp('take', 'Записи для перевірки', 5, 'кожен випадок — один раз'), bv_bp('skip', 'Зайве', 0, 'повтор випадку або справжня людина')];
+    $def = ['id' => 'data',
+        'show' => ['title' => 'Тестові дані готові', 'inp' => 'Дитина, 17, 18, дорослий і порожній вік', 'got' => '5 вигаданих записів — по одному на кожен випадок',
+            'exp' => 'Кожне правило бланка перевірено, а даних справжніх людей ніхто не торкався.', 'labels' => ['Випадки', 'Що взяли', 'Чому так'],
+            'say' => 'Вигадані записи, підібрані так, щоб перевірити кожен випадок, — це test data, тестові дані. Справжніх людей у них не беруть.']];
+
+    return bv_board_rules('data', 'columns', 'Архів: бланк читацького квитка', $places, $cards, $answer, $def,
+        ['Випишіть випадки з правила: дитина, дорослий, вік якраз на межі й порожнє поле.', 'Двоє дорослих перевіряють те саме — досить одного. Записи справжніх людей не беруть узагалі.'],
+        'Архів має новий бланк читацького квитка, і його треба перевірити. Виберіть <b>5 записів</b>, які покривають усі випадки, — '
+        . 'без повторів і <b>без справжніх людей</b>.',
+        ['kinds' => $kinds, 'rules_text' => ['До 18 років — дитячий квиток, з 18 — дорослий', 'Вік вказувати обовʼязково: порожнє поле бланк має зупинити',
+            'Межа — це 17 і 18: перевіряємо обидва боки', 'Для перевірок беруть лише вигадані записи'],
+            'swap_pairs' => [array_keys($kinds, 'adult', true)],
+            'wrong_hint' => 'Потрібні дитина, 17, 18, один дорослий і порожній вік — усі вигадані.']);
 }
 
 // ---------- Публічний вигляд, ввід, дія ------------------------------------------------------------------------

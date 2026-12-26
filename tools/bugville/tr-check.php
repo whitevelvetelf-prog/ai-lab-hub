@@ -139,7 +139,7 @@ $jar = tempnam(sys_get_temp_dir(), 'bvtr');
 // Сторінки гри: українська версія проходить через bv_tr_html(), пропуски пише bv_tr_many() (BV_TR_LOG).
 $GLOBALS['BV_TR_LOG'] = [];
 {
-    $pages = ['bugville.php', 'bugville.php?ch=2', 'bugville.php?ch=3', 'bugville.php?ch=4', 'bugville.php?tab=rating', 'bugville-daily.php',
+    $pages = ['bugville.php', 'bugville.php?ch=2', 'bugville.php?ch=3', 'bugville.php?ch=4', 'bugville.php?ch=5', 'bugville.php?tab=rating', 'bugville-daily.php',
         'bugville-words.php', 'bugville-workshop.php', 'bugville-parents.php', 'bugville-certificate.php', 'bugville-play.php'];
     foreach (array_keys(bv_world_missions()) as $id) {
         $pages[] = 'bugville-mission.php?m=' . $id;

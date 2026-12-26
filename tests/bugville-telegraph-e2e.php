@@ -7,7 +7,7 @@ declare(strict_types=1);
  *   php tests/bugville-telegraph-e2e.php [http://ai-lab-hub.test]
  * Гість чесно проходить Глави 1–4 (bugville-unlock-helper), далі для кожної місії: сторінка й JSON без відповідей,
  * сміттєвий ввід, «здати» до знахідки, хибна дія з поясненням, правильні дії, зірки, закритий токен.
- * Карта Глави 5: привітання, будинки Телеграф / Архів / Фабрика, Рівні 14–15 «скоро», іспит Телеграфа — e=113.
+ * Карта Глави 5: привітання, будинки Телеграф / Архів / Фабрика, Рівень 15 «скоро», іспит Телеграфа — e=113.
  * Тестові спроби видаляються. Лише CLI.
  */
 
@@ -133,7 +133,7 @@ try {
     echo "{$n}. Рівень 13 пройдено\n";
     $home = bvt_http($jar, $base . '/bugville.php?ch=5')['body'];
     check(substr_count($home, 'class="bvh-again" href="bugville-mission.php?m=13') === 5, 'усі 5 місій Телеграфа — «Ще раз»');
-    check(!str_contains($home, 'bugville-mission.php?m=1401'), 'Рівень 14 — ще «скоро», без посилань');
+    check(str_contains($home, 'bugville-mission.php?m=1401') && !str_contains($home, 'bugville-mission.php?m=1402'), 'після 13.5 відкрито 14.1, 14.2 закрита');
     $ex = bvt_http($jar, $base . '/bugville-exam.php?e=113');
     check($ex['code'] === 200 && str_contains($ex['body'], 'Телеграф'), 'сторінка іспиту e=113 — «Телеграф»');
     $words = bvt_http($jar, $base . '/bugville-words.php');

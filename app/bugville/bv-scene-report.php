@@ -77,6 +77,12 @@ const BV_REPORT_WHY = [
     'mock_expect' => 'Коли відповідь — «відмова», програма не має робити вигляд, що все гаразд.',
     'mock_never'  => 'Заглушка — тимчасово: коли справжню частину доробять, перевіряють і разом із нею.',
     'mock_prod'   => 'Заглушка живе лише в перевірках: справжні люди її не бачать.',
+    // Глава 5, 14.1 «Знайти в архіві»
+    'query_field' => 'У цьому полі інші дані, за ним потрібні книжки не вибрати.',
+    'query_edge'  => 'Така умова візьме й книжку, що стоїть якраз на межі, — вона зайва.',
+    'query_flip'  => 'Усе навпаки — ця умова вибере саме ті книжки, які не потрібні.',
+    'query_less'  => 'З таким значенням частина потрібних книжок до списку не потрапить.',
+    'query_more'  => 'З таким значенням до списку потраплять зайві книжки.',
 ];
 
 function bv_report_generators(): array
@@ -84,7 +90,8 @@ function bv_report_generators(): array
     return ['report_title' => 'bv_report_gen_title', 'report_result' => 'bv_report_gen_result', 'report_issue' => 'bv_report_gen_issue',
         'report_build' => 'bv_report_gen_build', 'report_shot' => 'bv_report_gen_shot', 'report_version' => 'bv_report_gen_version',
         'report_feature' => 'bv_report_gen_feature', 'report_summary' => 'bv_report_gen_summary', 'report_release' => 'bv_report_gen_release',
-        'report_impact' => 'bv_report_gen_impact', 'report_plan' => 'bv_report_gen_plan', 'report_mock' => 'bv_report_gen_mock'];
+        'report_impact' => 'bv_report_gen_impact', 'report_plan' => 'bv_report_gen_plan', 'report_mock' => 'bv_report_gen_mock',
+        'report_query' => 'bv_report_gen_query'];
 }
 
 function bv_report_max_wrong(): int
@@ -800,6 +807,7 @@ const BV_REPORT_MOCKS = [
 function bv_report_gen_mock(BvRng $rng, int $missionId): array
 {
     [$app, $part, [$okCond, $okResp], [$failCond, $failResp], $failCheck, $scope, $fake] = $rng->pick(BV_REPORT_MOCKS);
+    $appAcc = $app === 'каса порту' ? 'касу порту' : $app;
     $sub = ['{w1}' => (string) $rng->int(2, 6), '{w2}' => (string) $rng->int(22, 30)];
     $okResp = strtr($okResp, $sub);
     $failResp = strtr($failResp, $sub);
@@ -810,7 +818,7 @@ function bv_report_gen_mock(BvRng $rng, int $missionId): array
     $ok = $c([[$okResp, 'ok'], [$failResp, 'mock_ok_err'], ['Нічого: дочекаймося, поки справжню частину доробять', 'mock_wait']]);
     $fail = $c([[$failResp, 'ok'], [$okResp, 'mock_same'], ['Справжня частина зі справжніми даними людей', 'mock_real']]);
     $check = $c([[$failCheck, 'ok'], [$scope, 'mock_scope'], [$fake, 'mock_expect']]);
-    $why = $c([["Щоб перевірити {$app} зараз, не чекаючи {$days} днів", 'ok'], ['Щоб справжню частину не перевіряти ніколи', 'mock_never'],
+    $why = $c([["Щоб перевірити {$appAcc} зараз, не чекаючи {$days} днів", 'ok'], ['Щоб справжню частину не перевіряти ніколи', 'mock_never'],
         ['Щоб пасажирам усе працювало швидше', 'mock_prod']]);
     $slot = static fn(string $k, string $l, array $x) => ['key' => $k, 'label' => $l, 'options' => $x['texts'], 'ok' => $x['ok'], 'kinds' => $x['kinds']];
     $slots = [$slot('ok', "Заглушка для перевірки «{$okCond}» відповідає", $ok), $slot('fail', "Заглушка для перевірки «{$failCond}» відповідає", $fail),
@@ -825,8 +833,77 @@ function bv_report_gen_mock(BvRng $rng, int $missionId): array
         'org' => 'Телеграф Багвіля', 'note_title' => 'Налаштування заглушки', 'facts_title' => 'Лист майстрів',
         'hints' => ['Для кожної перевірки заглушка відповідає так, як відповідала б справжня частина саме в цьому випадку.',
             'Перевіряємо нашу програму: що вона робить з відповіддю, а не саму заглушку.'],
-        'intro' => "Майстри ще не доробили {$part}, а {$app} треба перевірити вже зараз. Налаштуйте <b>заглушку</b> — тимчасову підміну, "
+        'intro' => "Майстри ще не доробили {$part}, а {$appAcc} треба перевірити вже зараз. Налаштуйте <b>заглушку</b> — тимчасову підміну, "
             . 'яка відповідає так, як ви скажете: і успіхом, і відмовою.'];
+}
+
+// ---------- Глава 5, Рівень 14 «Архів»: 14.1 «Знайти в архіві» (query) -----------------------------------------------
+
+const BV_REPORT_QUERY_CONDS = ['lt' => ['раніше ніж', 'менше ніж'], 'le' => ['не пізніше ніж', 'не більше ніж'], 'gt' => ['пізніше ніж', 'більше ніж']];
+
+/** Чи запис зі значенням $v проходить умову фільтра. */
+function bv_report_query_match(string $cond, int $v, int $x): bool
+{
+    return match ($cond) {
+        'lt' => $v < $x,
+        'le' => $v <= $x,
+        default => $v > $x,
+    };
+}
+
+/**
+ * Фільтр «поле · умова · значення» до 5 записів архіву. Серед записів завжди є той, що стоїть якраз на межі, і по запису між
+ * межею та кожним хибним значенням — тому кожен хибний вибір справді дає інший список. Дати — номер дня від «сьогодні».
+ */
+function bv_report_gen_query(BvRng $rng, int $missionId): array
+{
+    $kind = $rng->pick(['late', 'old', 'rare']);
+    $today = new DateTimeImmutable(sprintf('2026-%02d-%02d', $rng->int(4, 10), $rng->int(5, 25)));
+    $dm = static fn(int $d): string => bv_dm($today->modify(($d >= 0 ? '+' : '') . $d . ' days'));
+    $year = 10 * $rng->int(192, 197);
+    $times = 5 * $rng->int(3, 5);
+    // Активне поле: [межа, крок хибних значень, зсуви 5 записів відносно межі].
+    [$x, $step, $off] = ['late' => [0, 7, [-$rng->int(9, 20), -$rng->int(2, 5), 0, $rng->int(2, 5), $rng->int(9, 20)]],
+        'old' => [$year, 20, [-$rng->int(24, 35), -$rng->int(3, 15), 0, $rng->int(3, 15), $rng->int(24, 45)]],
+        'rare' => [$times, 5, [-$rng->int(7, 10), -$rng->int(1, 4), 0, $rng->int(1, 4), $rng->int(7, 20)]]][$kind];
+    $books = array_slice($rng->shuffle(BV_BOOKS), 0, 5);
+    $recs = [];
+    foreach ($rng->shuffle($off) as $i => $o) {
+        $recs[] = ['book' => $books[$i], 'year' => $kind === 'old' ? $x + $o : $rng->int(1930, 2015), 'times' => $kind === 'rare' ? $x + $o : $rng->int(3, 40),
+            'due' => $kind === 'late' ? $o : $rng->int(-15, 20)];
+    }
+    $facts = ['Сьогодні: ' . $dm(0) . '. Усі ці книжки зараз у читачів.'];
+    foreach ($recs as $q) {
+        $facts[] = "«{$q['book']}»: рік видання {$q['year']}, узяли разів {$q['times']}, повернути до {$dm($q['due'])}";
+    }
+    $val = static fn(int $v): string => $kind === 'late' ? $dm($v) : (string) $v;
+    $c = static fn(array $cards) => bv_report_cards($rng, $cards);
+    $key = ['late' => 'due', 'old' => 'year', 'rare' => 'times'][$kind];
+    $names = ['due' => 'Повернути до', 'year' => 'Рік видання', 'times' => 'Узяли разів'];
+    $field = [];
+    foreach ($names as $k => $n) {
+        $field[] = [$n, $k === $key ? 'ok' : 'query_field'];
+    }
+    $w = $kind === 'late' ? 0 : 1;
+    $cond = [[BV_REPORT_QUERY_CONDS['lt'][$w], 'ok'], [BV_REPORT_QUERY_CONDS['le'][$w], 'query_edge'], [BV_REPORT_QUERY_CONDS['gt'][$w], 'query_flip']];
+    $value = [[$val($x), 'ok'], [$val($x - $step), 'query_less'], [$val($x + $step), 'query_more']];
+    $slot = static fn(string $k, string $l, array $s) => ['key' => $k, 'label' => $l, 'options' => array_map('bv_ucfirst', $s['texts']), 'ok' => $s['ok'], 'kinds' => $s['kinds']];
+    $slots = [$slot('field', 'Поле', $c($field)), $slot('cond', 'Умова', $c($cond)), $slot('value', 'Яке значення', $c($value))];
+    $found = array_column(array_filter($recs, static fn(array $q) => $q[$key] < $x), 'book');
+    $goal = ['late' => 'прострочені книжки — ті, які мали повернути ще до сьогодні', 'old' => "книжки, видані до {$x} року",
+        'rare' => "книжки, які брали менше {$x} разів"][$kind];
+    $edge = ['late' => 'Книжку, яку треба повернути сьогодні, ще не прострочено.', 'old' => "Книжка {$x} року сюди вже не входить.",
+        'rare' => "Книжка, яку брали рівно {$x} разів, сюди вже не входить."][$kind];
+    $def = ['id' => 'report',
+        'show' => ['title' => 'Архів знайшов саме те', 'inp' => $names[$key] . ' · ' . $cond[0][0] . ' · ' . $val($x), 'got' => '«' . implode('»; «', $found) . '»',
+            'exp' => 'У списку всі потрібні книжки й жодної зайвої.', 'labels' => ['Фільтр', 'Знайдено', 'Чому так'],
+            'say' => 'Запит до бази «поле, умова, значення» — це query. Перевіряють, чи знайшлося все потрібне й чи не потрапило зайве, — надто на межі.']];
+
+    return ['type' => 'report_scene', 'kind' => 'query', 'mode' => 'build', 'place' => 'library', 'place_title' => 'Архів: пошук у базі',
+        'from' => '', 'facts' => $facts, 'story' => null, 'lines' => [], 'slots' => $slots, 'bugs' => ['report'], 'bug_defs' => [$def],
+        'org' => 'Архів Багвіля', 'note_title' => 'Фільтр для пошуку', 'facts_title' => 'Записи в базі', 'records' => $recs, 'query' => [$key, $x, $step],
+        'hints' => ['Спершу знайдіть потрібні книжки очима, а тоді складіть фільтр, який вибере саме їх.', $edge],
+        'intro' => "Архіваріусці потрібні всі <b>{$goal}</b>. Складіть фільтр «поле, умова, значення», щоб база знайшла саме їх — не більше й не менше."];
 }
 
 // ---------- Публічний вигляд, ввід, дія ------------------------------------------------------------------------

@@ -6,7 +6,7 @@ declare(strict_types=1);
  * AI LAB HUB — тест Рівня 13 «Телеграф» (Глава 5, Етап P) без БД:
  * 13.1 request, 13.3 response, 13.4 token («Консоль запитів», api_scene), 13.2 status code («Дошка майстрів»),
  * 13.5 mock («Скринька звітів», build). Генератори, публічний вигляд без відповідей, правильні й хибні дії з поясненнями,
- * сміття, детермінованість; каса без поломок відповідає за правилами; світ (1301–1305 граються, 1401+ — «скоро»), слова.
+ * сміття, детермінованість; каса без поломок відповідає за правилами; світ (1301–1305 граються, 1501+ — «скоро»), слова.
  *   php tests/bugville-telegraph-tests.php
  * Лише CLI.
  */
@@ -353,7 +353,7 @@ echo "\n== Світ ==\n";
 bv_register_world_missions();
 $ms = bv_world_missions();
 check(array_filter([1301, 1302, 1303, 1304, 1305], static fn($id) => !bv_world_playable($id)) === [], '1301–1305 граються');
-check(!bv_world_playable(1401) && !bv_world_playable(1501), 'Рівні 14–15 — ще «скоро»');
+check(!bv_world_playable(1501), 'Рівень 15 — ще «скоро»');
 check(bv_world_next_playable(1205) === 1301, 'після 12.5 — 13.1 (Глава 5)');
 $ch5 = bv_world()[4];
 check($ch5['id'] === 5 && $ch5['status'] === 'open' && $ch5['access'] === 'free' && array_column($ch5['levels'], 'title') === ['Телеграф', 'Архів', 'Фабрика'],
