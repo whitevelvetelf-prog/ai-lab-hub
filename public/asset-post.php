@@ -255,7 +255,7 @@ ast_open($existing ? ast_tr('form_title_edit') : ast_tr('form_title_new'), '<met
                 <legend class="mp-label"><?= ast_e(ast_tr('f_license')) ?></legend>
                 <?php foreach ($licenses as $code => $lic): ?>
                     <label class="mp-check ast-lic-opt"><input type="radio" name="license" value="<?= ast_e($code) ?>"<?= $checked($v['license'] === $code) ?> required>
-                        <span><strong><?= ast_e($lic['icon'] . ' ' . ast_license_title($lic, $lang)) ?></strong> — <?= ast_e($lang === 'en' ? $lic['summary_en'] : $lic['summary_uk']) ?></span></label>
+                        <span><strong><?= ast_e($lic['icon'] . ' ' . ast_license_title($lic, $lang)) ?></strong> — <?= ast_e(tr_pair([(string) $lic['summary_uk'], (string) $lic['summary_en']])) ?></span></label>
                 <?php endforeach; ?>
                 <p class="mp-alert" data-ast-ccby hidden><?= ast_e(ast_tr('f_ccby_warning')) ?></p>
                 <label class="mp-label" for="a_lc"><?= ast_e(ast_tr('f_license_custom')) ?></label>

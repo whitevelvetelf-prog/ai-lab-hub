@@ -75,7 +75,7 @@ if ($enough && $audience['top_categories'] !== []) {
     $ids = implode(',', array_map('intval', array_keys($audience['top_categories'])));
     $names = [];
     foreach ($pdo->query("SELECT id, name, name_en FROM categories WHERE id IN ({$ids})") as $c) {
-        $names[(int) $c['id']] = $lang === 'en' && !empty($c['name_en']) ? $c['name_en'] : $c['name'];
+        $names[(int) $c['id']] = localized_name($c);
     }
     foreach ($audience['top_categories'] as $id => $n) {
         if (isset($names[$id])) {
@@ -117,7 +117,7 @@ $canonical = 'https://ailabhub-directory.com/advertise.php';
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= $tr('adv_title') ?></title>
     <meta name="description" content="<?= $tr('adv_meta') ?>">
-    <link rel="canonical" href="<?= $e($canonical) ?>">
+    <link rel="canonical" href="<?= $e(lang_canonical($canonical)) ?>">
     <meta property="og:title" content="<?= $tr('adv_title') ?>">
     <meta property="og:description" content="<?= $tr('adv_meta') ?>">
     <meta property="og:url" content="<?= $e($canonical) ?>">
@@ -158,8 +158,8 @@ $canonical = 'https://ailabhub-directory.com/advertise.php';
         <div class="adv-formats">
             <?php foreach ($sitePlaces as $pl): ?>
             <section class="adv-format">
-                <h3><?= $e(promo_placement_title($pdo, $pl, $lang)) ?></h3>
-                <p><?= $e(promo_placement_description($pdo, $pl, $lang)) ?></p>
+                <h3><?= $e(promo_placement_title($pdo, $pl, current_lang())) ?></h3>
+                <p><?= $e(promo_placement_description($pdo, $pl, current_lang())) ?></p>
                 <?= $demoCard() ?>
             </section>
             <?php endforeach; ?>
@@ -173,7 +173,7 @@ $canonical = 'https://ailabhub-directory.com/advertise.php';
         <?php endif; ?>
         <ul class="adv-list">
             <?php foreach ($mpPlaces as $pl): ?>
-            <li><strong><?= $e(promo_placement_title($pdo, $pl, $lang)) ?></strong> — <?= $e(promo_placement_description($pdo, $pl, $lang)) ?></li>
+            <li><strong><?= $e(promo_placement_title($pdo, $pl, current_lang())) ?></strong> — <?= $e(promo_placement_description($pdo, $pl, current_lang())) ?></li>
             <?php endforeach; ?>
         </ul>
         <p class="adv-muted"><?= $tr('adv_mp_no_data') ?></p>
@@ -211,7 +211,7 @@ $canonical = 'https://ailabhub-directory.com/advertise.php';
                 <tbody>
                 <?php foreach (array_merge($sitePlaces, $mpPlaces) as $pl): ?>
                 <tr>
-                    <td><?= $e(promo_placement_title($pdo, $pl, $lang)) ?></td>
+                    <td><?= $e(promo_placement_title($pdo, $pl, current_lang())) ?></td>
                     <td><?= isset($rates[$pl]['cpm']) ? $e(promo_money($rates[$pl]['cpm'])) : '—' ?></td>
                     <td><?= isset($rates[$pl]['cpc']) ? $e(promo_money($rates[$pl]['cpc'])) : '—' ?></td>
                 </tr>

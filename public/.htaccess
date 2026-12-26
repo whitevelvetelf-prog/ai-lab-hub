@@ -6,4 +6,10 @@
 
     # /sitemap.xml генерується динамічно (public/sitemap.php).
     RewriteRule ^sitemap\.xml$ sitemap.php [L]
+
+    # Неіснуюча адреса (немає такого файлу чи каталогу) — сторінка 404 сайту зі спільною шапкою й перемикачем
+    # мови (public/404.php сама віддає статус 404).
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ 404.php [L]
 </IfModule>

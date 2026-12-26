@@ -34,19 +34,19 @@ if (!$live && !$isOwner && !mp_is_staff()) {
     mp_not_found();
 }
 if ($live && !$isOwner) {
-    mpb_count_view($pdo, $id, $row['seller_user_id'] !== null ? (int) $row['seller_user_id'] : null);
     analytics_log_view($pdo, 'marketplace_listing', $id, 'asset');
+    mpb_count_view($pdo, $id, $row['seller_user_id'] !== null ? (int) $row['seller_user_id'] : null);
 }
 $lic = ast_licenses($pdo)[(string) $row['license_code']] ?? null;
 $licText = (string) $row['license_code'] === 'custom'
     ? (string) $row['license_custom']
-    : (string) ($lic !== null ? ($lang === 'en' ? $lic['text_en'] : $lic['text_uk']) : '');
+    : (string) ($lic !== null ? tr_pair([(string) $lic['text_uk'], (string) $lic['text_en']]) : '');
 $downloadable = $live && ast_downloadable($pdo, $row);
 $hasContact = (string) ($row['contact_email'] ?? '') !== '' || (string) ($row['contact_telegram'] ?? '') !== '';
 $tags = array_values(array_filter(array_map('trim', explode(',', (string) $row['tags']))));
 
 $head = ast_meta_robots((int) $row['noimageindex'] === 1, !($live && mp_public_enabled()))
-    . "\n" . '<link rel="canonical" href="' . ast_e(mail_site_url_safe() . '/asset.php?id=' . $id) . '">'
+    . "\n" . '<link rel="canonical" href="' . ast_e(lang_canonical(mail_site_url_safe() . '/asset.php?id=' . $id)) . '">'
     . ($lic !== null && (string) $row['license_code'] === 'cc_by' ? "\n" . '<link rel="license" href="https://creativecommons.org/licenses/by/4.0/">' : '');
 ast_open((string) $row['title'], $head);
 ?>
@@ -62,6 +62,7 @@ ast_open((string) $row['title'], $head);
         <article class="mp-panel ast-item">
             <p class="mp-card__tag"><?= ast_e(ast_tr('kind_' . $row['asset_kind'])) ?> · <?= ast_origin_badge((string) $row['origin']) ?></p>
             <h1 class="mp-title"><?= ast_e($row['title']) ?></h1>
+            <?= lang_only_note((string) ($row['text_lang'] ?? current_lang())) ?>
             <figure class="ast-figure ast-guard">
                 <img src="<?= ast_e(ast_preview_url($pdo, $id)) ?>" alt="<?= ast_e($row['alt_text']) ?>" width="<?= (int) $row['preview_w'] ?>" height="<?= (int) $row['preview_h'] ?>" draggable="false" decoding="async">
                 <figcaption class="mp-hint"><?= ast_e(ast_tr('preview_note')) ?></figcaption>
@@ -97,7 +98,7 @@ ast_open((string) $row['title'], $head);
 
             <section class="mp-block ast-license-box" id="license">
                 <h2 class="mp-block__title"><?= ast_license_badge($pdo, (string) $row['license_code']) ?></h2>
-                <?php if ($lic !== null): ?><p class="mp-text"><?= ast_e($lang === 'en' ? $lic['summary_en'] : $lic['summary_uk']) ?></p><?php endif; ?>
+                <?php if ($lic !== null): ?><p class="mp-text"><?= ast_e(tr_pair([(string) $lic['summary_uk'], (string) $lic['summary_en']])) ?></p><?php endif; ?>
                 <?php if ($licText !== ''): ?>
                     <details><summary><?= ast_e(ast_tr('license_full')) ?></summary><p class="mp-text mp-text--pre"><?= ast_e($licText) ?></p></details>
                 <?php endif; ?>

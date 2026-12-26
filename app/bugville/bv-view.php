@@ -67,6 +67,7 @@ function bv_page_start(string $title, array $o = []): void
     <link rel="icon" href="/logo.png">
     <link rel="stylesheet" href="<?= bv_h(bv_asset('assets/css/bugville.css')) ?>">
     <?php lang_switch_assets(true); ?>
+    <?= lang_hreflang_tags() ?>
     <script src="<?= bv_h(bv_asset('assets/js/bugville-i18n.js')) ?>" defer></script>
 </head>
 <body class="bv <?= bv_h($o['body_class'] ?? '') ?>">
@@ -101,6 +102,11 @@ function bv_page_start(string $title, array $o = []): void
 /** Кінець сторінки: короткий підвал (лише внутрішні посилання) і скрипти гри. $parents — показати «Для батьків». */
 function bv_page_end(bool $parents = false): void
 {
+    if ($parents) {
+        // Сторінка «Для батьків» закрита (404), поки в її тексті є [ПІДТВЕРДИТИ] — тоді й посилання не показуємо.
+        require_once __DIR__ . '/bv-parents.php';
+        $parents = bv_parents_text() !== null;
+    }
     ?>
 <footer class="bv-foot">
     <p>Навчальна гра AI LAB HUB. Без реклами й без зовнішніх посилань.</p>

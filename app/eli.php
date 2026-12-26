@@ -29,7 +29,7 @@ require_once __DIR__ . '/translations.php';
 require_once __DIR__ . '/search.php';
 
 /** Змінюється разом із системним промптом — старий кеш тоді не використовується. */
-const ELI_PROMPT_VERSION = 'v3-2026-10-23'; // v3: запит про чутливу тему — лише продукти її підкатегорії
+const ELI_PROMPT_VERSION = 'v4-2026-12-14'; // v4: назви груп мовою інтерфейсу, пошук для de/fr/pl (v3: чутливі теми — лише своя підкатегорія)
 
 /** Файл-кеш індексу продуктів для відбору кандидатів (секунд). */
 const ELI_INDEX_TTL = 600;
@@ -54,7 +54,58 @@ const ELI_STOP_WORDS = [
     'what', 'which', 'can', 'how', 'you', 'your', 'please', 'some', 'best', 'service', 'software', 'using', 'use',
     'into', 'from', 'about', 'have', 'like', 'would', 'could', 'should', 'recommend', 'looking', 'any', 'are',
     'there', 'something', 'good', 'make', 'get', 'one', 'who', 'will', 'just', 'also', 'our', 'out',
+    // de (сайт німецькою з 2026-12-14: «zum», «von» чіплялися за Zumper, Vonage)
+    'der', 'die', 'das', 'den', 'dem', 'des', 'ein', 'eine', 'einen', 'einem', 'einer', 'eines', 'und', 'oder',
+    'aber', 'mit', 'für', 'von', 'vom', 'zum', 'zur', 'bei', 'auf', 'aus', 'nach', 'über', 'unter', 'ich', 'mir',
+    'mich', 'mein', 'meine', 'meinen', 'meiner', 'wir', 'uns', 'sie', 'ihr', 'ihre', 'ihnen', 'dich', 'dir', 'dein',
+    'deine', 'ist', 'sind', 'wird', 'werden', 'kann', 'können', 'könnte', 'möchte', 'will', 'wollen',
+    'soll', 'sollte', 'brauche', 'brauchen', 'benötige', 'benötigen', 'suche', 'suchen', 'finde', 'finden', 'hilft',
+    'helfen', 'hilf', 'bitte', 'gibt', 'gut', 'gute', 'guter', 'gutes', 'beste', 'besten', 'bestes', 'kostenlos',
+    'kostenlose', 'kostenloses', 'etwas', 'welches', 'welche', 'welcher', 'was', 'wie', 'wer', 'damit', 'dass',
+    'auch', 'noch', 'nur', 'sehr', 'alle', 'kein', 'keine', 'nicht', 'werkzeug', 'werkzeuge', 'programm',
+    'anwendung', 'dienst', 'erstellen', 'machen', 'nutzen', 'verwenden', 'künstliche', 'künstlicher', 'intelligenz',
+    'empfehlen', 'empfiehl', 'hallo', 'gibt', 'mithilfe', 'hilfe',
+    // fr
+    'les', 'des', 'une', 'pour', 'avec', 'dans', 'sur', 'par', 'qui', 'que', 'quoi', 'quel', 'quelle', 'quels',
+    'quelles', 'comment', 'est', 'sont', 'mon', 'mes', 'votre', 'vos', 'notre', 'nos', 'moi', 'nous', 'vous',
+    'besoin', 'cherche', 'chercher', 'trouver', 'aide', 'aider', 'outil', 'outils', 'logiciel',
+    'créer', 'faire', 'utiliser', 'meilleur', 'meilleure', 'meilleurs', 'gratuit', 'gratuite', 'pouvez', 'peux',
+    'veux', 'voudrais', 'aimerais', 'merci', 'bonjour', 'plus', 'très', 'aussi', 'tout', 'tous', 'toute', 'cette',
+    'ces', 'ses', 'leur', 'pas', 'intelligence', 'artificielle', 'recommander', 'recommandez', 'quelque',
+    // pl
+    'dla', 'jak', 'jaki', 'jaka', 'jakie', 'który', 'która', 'które', 'którego', 'aby', 'żeby', 'oraz', 'lub',
+    'ale', 'czy', 'się', 'mnie', 'mój', 'moja', 'moje', 'potrzebuję', 'potrzebuje', 'szukam', 'szukać', 'znaleźć',
+    'znajdź', 'pomóż', 'pomoc', 'pomocy', 'narzędzie', 'narzędzia', 'narzędzi', 'aplikacja', 'aplikację',
+    'aplikacji', 'usługa', 'stworzyć', 'tworzyć', 'zrobić', 'używać', 'najlepszy', 'najlepsze', 'najlepsza',
+    'darmowy', 'darmowe', 'proszę', 'jest', 'być', 'może', 'mogę', 'chcę', 'chciałbym', 'chciałabym', 'coś',
+    'sztuczna', 'sztucznej', 'inteligencja', 'inteligencji', 'polecić', 'polecasz', 'cześć', 'też', 'także',
+    'bardzo', 'wszystko', 'przez', 'przy', 'pod', 'nad', 'bez',
 ];
+
+/** Провайдер за назвою моделі; невідома назва — $default. */
+function eli_model_provider(string $model, string $default): string
+{
+    return match (true) {
+        str_starts_with($model, 'gemini-') => 'gemini',
+        str_starts_with($model, 'claude-') => 'claude',
+        default => $default,
+    };
+}
+
+/**
+ * Налаштування для виклику запасної моделі: якщо вона в іншого провайдера — його назва й ключ.
+ *
+ * @param array<string,mixed> $cfg
+ * @return array<string,mixed>
+ */
+function eli_fallback_cfg(array $cfg): array
+{
+    if (($cfg['fallback_provider'] ?? $cfg['provider']) === $cfg['provider']) {
+        return $cfg;
+    }
+
+    return array_merge($cfg, ['provider' => $cfg['fallback_provider'], 'api_key' => $cfg['fallback_api_key']]);
+}
 
 /**
  * Налаштування з config/ai-assistant.php разом зі значеннями за замовчуванням
@@ -81,12 +132,25 @@ function eli_settings(array $ai): array
         $keyOk = str_starts_with($key, 'sk-ant-') && stripos($key, 'REPLACE') === false && stripos($key, 'YOUR_') === false;
     }
 
+    // Запасна модель може бути в іншого провайдера (визначається за назвою: gemini-… / claude-…) — тоді потрібен і його ключ.
+    $fallbackProvider = eli_model_provider($fallback, $provider);
+    $fallbackKey = $keyOk ? $key : '';
+    if ($fallbackProvider !== $provider) {
+        $fallbackKey = trim((string) ($ai[$fallbackProvider === 'gemini' ? 'gemini_api_key' : 'api_key'] ?? ''));
+        if ($fallbackKey === '' || stripos($fallbackKey, 'YOUR_') !== false || stripos($fallbackKey, 'REPLACE') !== false) {
+            $fallbackKey = '';
+            $fallback = '';   // без ключа іншого провайдера запасної моделі немає
+        }
+    }
+
     return [
         'provider' => $provider,
         'api_key' => $keyOk ? $key : '',
         'workspace_id' => trim((string) ($ai['workspace_id'] ?? '')),
         'model' => $model,
         'fallback_model' => $fallback !== $model ? $fallback : '',
+        'fallback_provider' => $fallbackProvider,
+        'fallback_api_key' => $fallbackKey,
         'max_tokens' => min(4096, max(256, (int) ($ai['max_tokens'] ?? 1200))),
         'request_timeout_sec' => min(55, max(8, (int) ($ai['request_timeout_sec'] ?? 25))),
         'max_retries' => min(3, max(0, (int) ($ai['max_retries'] ?? 2))),
@@ -182,7 +246,7 @@ function eli_index(PDO $pdo, bool $refresh = false): array
     $file = __DIR__ . '/../storage/cache/eli-index.json';
     if (!$refresh && is_file($file) && (time() - (int) @filemtime($file)) < ELI_INDEX_TTL) {
         $data = json_decode((string) @file_get_contents($file), true);
-        if (is_array($data) && ($data['v'] ?? 0) === 4 && isset($data['products'], $data['subcats'])) {
+        if (is_array($data) && ($data['v'] ?? 0) === 5 && isset($data['products'], $data['subcats'])) {
             return $mem = $data;
         }
     }
@@ -230,12 +294,12 @@ function eli_index(PDO $pdo, bool $refresh = false): array
     } catch (Throwable $e) {
         // таблиці перекладів може не бути — шукаємо лише українською
     }
-
     $pop = [];
     try {
         $st = $pdo->query(
             "SELECT page_id, COUNT(*) FROM page_views
               WHERE page_type = 'product' AND viewed_at >= NOW() - INTERVAL 90 DAY AND page_id IS NOT NULL
+                AND (device_class IS NULL OR device_class NOT IN ('bot', 'hidden'))
               GROUP BY page_id"
         );
         foreach ($st->fetchAll(PDO::FETCH_NUM) as [$pid, $n]) {
@@ -295,7 +359,7 @@ function eli_index(PDO $pdo, bool $refresh = false): array
         ];
     }
 
-    $mem = ['v' => 4, 'products' => $products, 'subcats' => $subcats];
+    $mem = ['v' => 5, 'products' => $products, 'subcats' => $subcats];
     $dir = dirname($file);
     if (is_dir($dir) || @mkdir($dir, 0775, true)) {
         @file_put_contents($file . '.tmp', json_encode($mem, JSON_UNESCAPED_UNICODE), LOCK_EX);
@@ -517,6 +581,66 @@ function eli_ungated_products(array $index, array $open): array
 // Промпт
 // ---------------------------------------------------------------------------
 
+/** Назва мови для моделі: «German (de)», а не лише код (код «de» модель часто ігнорувала в назвах груп). */
+function eli_lang_label(string $lang): string
+{
+    return lang_english_name($lang);
+}
+
+/**
+ * Назва підкатегорії мовою відповіді: uk — оригінал, en — name_en, інші мови — переклад назви з черги
+ * (localized_name(), поки його нема — англійська). Іншою мовою, ніж поточна мова інтерфейсу, — name_en.
+ *
+ * @param array{name:string, name_en:string} $sub
+ */
+function eli_sub_label(array $sub, string $lang): string
+{
+    if ($lang === translation_source_lang()) {
+        return (string) $sub['name'];
+    }
+    $en = (string) ($sub['name_en'] ?? '');
+    if ($lang !== 'en' && $lang === current_lang()) {
+        return localized_name(['name' => (string) $sub['name'], 'name_en' => $en]);
+    }
+
+    return $en !== '' ? $en : (string) $sub['name'];
+}
+
+/**
+ * Страховка для мов, крім uk/en: модель іноді бере назву групи дослівно з англійської назви підкатегорії
+ * («Video Editing» у німецькій відповіді). Така назва (точний збіг з name_en чи українською назвою)
+ * замінюється назвою підкатегорії мовою відповіді.
+ *
+ * @param list<array{step_title:string, product_ids:list<int>}> $steps
+ * @return list<array{step_title:string, product_ids:list<int>}>
+ */
+function eli_localize_step_titles(array $steps, array $index, string $lang): array
+{
+    if ($lang === translation_source_lang() || $lang === 'en' || $steps === []) {
+        return $steps;
+    }
+    $norm = static fn(string $t): string => mb_strtolower(trim($t));
+    $byName = [];
+    foreach ($index['subcats'] ?? [] as $sub) {
+        foreach ([(string) ($sub['name_en'] ?? ''), (string) ($sub['name'] ?? '')] as $nm) {
+            if ($nm !== '') {
+                $byName[$norm($nm)] ??= $sub;
+            }
+        }
+    }
+    foreach ($steps as $i => $st) {
+        $sub = $byName[$norm((string) $st['step_title'])] ?? null;
+        if ($sub !== null) {
+            $label = eli_sub_label($sub, $lang);
+            if ($label !== '' && $norm($label) !== $norm((string) $st['step_title'])) {
+                $steps[$i]['step_title'] = $label;
+            }
+        }
+    }
+
+    return $steps;
+}
+
 /** @param list<int> $ids */
 function eli_product_context(array $index, array $ids, string $lang): string
 {
@@ -527,8 +651,9 @@ function eli_product_context(array $index, array $ids, string $lang): string
             continue;
         }
         $sub = $p['s'] !== [] ? ($index['subcats'][$p['s'][0]] ?? null) : null;
-        $tax = $sub ? (($lang === 'en' && $sub['name_en'] !== '') ? $sub['name_en'] : $sub['name']) : '—';
-        $desc = ($lang === 'en' && $p['de'] !== '') ? $p['de'] : $p['d'];
+        // Підкатегорія — мовою відповіді (модель часто бере її дослівно як назву групи); опис для мов, крім uk, — англійською.
+        $tax = $sub ? eli_sub_label($sub, $lang) : '—';
+        $desc = ($lang !== 'uk' && $p['de'] !== '') ? $p['de'] : $p['d'];
         $money = ($p['m'] !== '' ? $p['m'] : 'n/a') . ($p['pr'] !== '' ? ' ' . $p['pr'] : '');
         $lines[] = "[{$pid}] {$p['n']} | {$tax} | {$money} | {$desc}";
     }
@@ -539,10 +664,13 @@ function eli_product_context(array $index, array $ids, string $lang): string
 function eli_system_prompt(string $productContext, string $lang, bool $simple = false): string
 {
     $format = '{"reply_text": "<text>", "steps": [{"step_title": "<short title>", "product_ids": [<ids>]}]}';
+    $langLabel = eli_lang_label($lang);
+    $example = t('eli_recommend');   // «Рекомендую» мовою відповіді — приклад назви групи цією ж мовою
     if ($simple) {
-        return "You recommend AI tools from the list below. Reply language: {$lang}. "
+        return "You recommend AI tools from the list below. Reply language: {$langLabel}. "
             . "Return ONLY a JSON object exactly like {$format}. Use 1-3 steps, 1-5 integer ids from the list per step. "
-            . "reply_text: one or two polite sentences in {$lang}. No markdown.\n\nPRODUCTS ([id] name | subcategory | pricing | description):\n{$productContext}";
+            . "reply_text: one or two polite sentences in {$langLabel}. Every step_title must also be in {$langLabel} (e.g. \"{$example}\"); "
+            . "translate subcategory names from the list if they are in another language. No markdown.\n\nPRODUCTS ([id] name | subcategory | pricing | description):\n{$productContext}";
     }
 
     return <<<PROMPT
@@ -553,12 +681,12 @@ function eli_system_prompt(string $productContext, string $lang, bool $simple = 
 
 ГОЛОВНА ЗАДАЧА: підібрати з наведеного списку продуктів ті, що підходять під задачу користувача, враховуючи вартість (разові дешеві задачі vs регулярне професійне використання). Якщо задача потребує кількох інструментів послідовно — кілька кроків. Список — це попередньо відібрані кандидати з каталогу; відповідай лише продуктами з нього, нічого не вигадуй.
 
-МОВА ВІДПОВІДІ: "{$lang}" (мова інтерфейсу сайту) — для reply_text і step_title. Назви продуктів не перекладай.
+МОВА ВІДПОВІДІ: {$langLabel} — мова інтерфейсу сайту. Нею пиши І reply_text, І КОЖЕН step_title (назву групи). Якщо назва підкатегорії чи опис у списку іншою мовою (напр. англійською) — перекладай на {$langLabel}, не копіюй дослівно. Назви продуктів не перекладай.
 
 ФОРМАТ. Поверни ВИКЛЮЧНО валідний JSON-об'єкт без markdown:
 {$format}
-- Один набір інструментів — один крок із коротким step_title (напр. "Рекомендую" / "Recommended").
-- Багатоетапна задача — кілька кроків ("Крок 1: …" / "Step 1: …").
+- Один набір інструментів — один крок із коротким step_title мовою відповіді (напр. "{$example}").
+- Багатоетапна задача — кілька кроків (step_title з номером кроку мовою відповіді).
 - Нічого не підходить або питання не про інструменти — steps: [] і ввічливе пояснення в reply_text.
 - У product_ids лише цілі id зі списку, до 6 на крок.
 
@@ -651,9 +779,7 @@ function eli_provider_call(array $cfg, string $model, string $system, string $me
             'system' => $system,
             'messages' => [['role' => 'user', 'content' => $message]],
         ];
-        if ($temperature !== null) {
-            $body['temperature'] = $temperature;   // лише коли викликач просить (напр. перефразування листів аутрічу)
-        }
+        // $temperature для Claude не надсилаємо: нові моделі (Haiku 5.5 та ін.) її не підтримують.
         $payload = json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
     $res = ['ok' => false, 'text' => '', 'status' => null, 'error_type' => 'other', 'detail' => '', 'retry_after' => null];
@@ -780,14 +906,25 @@ function eli_extract_json(string $text): ?array
 
 /**
  * Розібрати відповідь моделі: reply_text + кроки лише з дозволеними id.
+ * Літери чужої для мови відповіді письменності (збій моделі: «Videob<перські літери>dschnitt», 2026-12-14):
+ * у назві кроку — назва замінюється стандартною «Рекомендую»; у reply_text — відповідь вважається нерозібраною
+ * (null): eli_call_llm() повторить запит простішою інструкцією, а зіпсоване не потрапить у кеш eli_cache.
  *
  * @param array<int,true> $valid
  * @return array{reply_text:string, steps:list<array{step_title:string, product_ids:list<int>}>}|null
  */
-function eli_parse_answer(string $text, array $valid): ?array
+function eli_parse_answer(string $text, array $valid, ?string $lang = null): ?array
 {
     $parsed = eli_extract_json($text);
     if ($parsed === null || !isset($parsed['reply_text']) && !isset($parsed['steps'])) {
+        return null;
+    }
+    $lang ??= current_lang();
+    $foreign = static fn(string $t): bool => function_exists('tr_foreign_script') && tr_foreign_script($t, $lang);
+    $reply = trim((string) ($parsed['reply_text'] ?? ''));
+    if ($foreign($reply)) {
+        error_log('[eli-chat] foreign script in reply_text (' . $lang . '), answer rejected');
+
         return null;
     }
     $steps = [];
@@ -806,10 +943,13 @@ function eli_parse_answer(string $text, array $valid): ?array
         if ($ids === []) {
             continue;
         }
+        if ($foreign($title)) {
+            $title = '';   // → t('eli_recommend')
+        }
         $steps[] = ['step_title' => $title !== '' ? $title : t('eli_recommend'), 'product_ids' => array_slice($ids, 0, 8)];
     }
 
-    return ['reply_text' => trim((string) ($parsed['reply_text'] ?? '')), 'steps' => $steps];
+    return ['reply_text' => $reply, 'steps' => $steps];
 }
 
 /**
@@ -818,7 +958,7 @@ function eli_parse_answer(string $text, array $valid): ?array
  * не вдалося розібрати.
  *
  * @param array<int,true> $valid
- * @return array{answer:?array, model:string, status:?int, error_type:string, attempts:int, used_fallback:bool, detail:string}
+ * @return array{answer:?array, provider:string, model:string, status:?int, error_type:string, attempts:int, used_fallback:bool, detail:string}
  */
 function eli_call_llm(array $cfg, string $system, string $simpleSystem, string $message, array $valid, callable $transport, ?callable $sleep = null): array
 {
@@ -826,7 +966,7 @@ function eli_call_llm(array $cfg, string $system, string $simpleSystem, string $
     $deadline = microtime(true) + $cfg['request_timeout_sec'];
     $perCall = max(6, (int) floor($cfg['request_timeout_sec'] * 0.6));
     $transient = ['timeout', 'rate_limit', 'server_error', 'network'];
-    $out = ['answer' => null, 'model' => $cfg['model'], 'status' => null, 'error_type' => 'none', 'attempts' => 0, 'used_fallback' => false, 'detail' => ''];
+    $out = ['answer' => null, 'provider' => $cfg['provider'], 'model' => $cfg['model'], 'status' => null, 'error_type' => 'none', 'attempts' => 0, 'used_fallback' => false, 'detail' => ''];
     $firstError = null;
     $simplified = false;
 
@@ -837,15 +977,19 @@ function eli_call_llm(array $cfg, string $system, string $simpleSystem, string $
 
     foreach ($models as $mi => $model) {
         $retries = $mi === 0 ? $cfg['max_retries'] : 1;
+        $callCfg = $mi === 0 ? $cfg : eli_fallback_cfg($cfg);
+        // Далі — модель іншого провайдера: їй не заважають ні ключ, ні запит, ні фільтр, на яких спинилася ця.
+        $otherNext = $mi === 0 && isset($models[1]) && eli_fallback_cfg($cfg)['provider'] !== $cfg['provider'];
         for ($try = 0; $try <= $retries; $try++) {
             $left = $deadline - microtime(true);
             if ($left < 3) {
                 break 2;
             }
             $out['attempts']++;
+            $out['provider'] = $callCfg['provider'];
             $out['model'] = $model;
             $out['used_fallback'] = $mi > 0;
-            $r = eli_provider_call($cfg, $model, $simplified ? $simpleSystem : $system, $message, (int) min($perCall, floor($left - 1)), $transport);
+            $r = eli_provider_call($callCfg, $model, $simplified ? $simpleSystem : $system, $message, (int) min($perCall, floor($left - 1)), $transport);
             $out['status'] = $r['status'];
 
             if ($r['ok']) {
@@ -866,12 +1010,19 @@ function eli_call_llm(array $cfg, string $system, string $simpleSystem, string $
             // Не-JSON / порожньо / блокування — одна спроба з простішою інструкцією, далі запасний режим.
             if (in_array($r['error_type'], ['invalid_json', 'empty_response', 'safety_block'], true)) {
                 if ($simplified) {
+                    if ($otherNext) {
+                        $simplified = false;
+                        continue 2;
+                    }
                     break 2;
                 }
                 $simplified = true;
                 continue;
             }
             if (in_array($r['error_type'], ['auth', 'bad_request'], true)) {
+                if ($otherNext) {
+                    continue 2;
+                }
                 break 2; // постійна помилка (ключ / запит) — повтори не допоможуть
             }
             if (!in_array($r['error_type'], $transient, true) || $r['error_type'] === 'timeout') {
@@ -920,6 +1071,18 @@ function eli_cache_get(PDO $pdo, string $key, int $ttlHours): ?array
         $data = json_decode((string) $json, true);
         if (!is_array($data) || !isset($data['steps'])) {
             return null;
+        }
+        // Відповідь, збережена до перевірки письменності (eli_parse_answer), з літерами чужої для мови письменності —
+        // промах кешу: модель відповість наново, і новий (чистий) запис замінить цей.
+        if (function_exists('tr_foreign_script')) {
+            $lang = current_lang();
+            $texts = [(string) ($data['reply_text'] ?? '')];
+            foreach ((array) $data['steps'] as $st0) {
+                $texts[] = (string) ($st0['step_title'] ?? '');
+            }
+            if (tr_foreign_script(implode("\n", $texts), $lang)) {
+                return null;
+            }
         }
         $pdo->prepare('UPDATE eli_cache SET hits = hits + 1 WHERE key_hash = :k')->execute([':k' => $key]);
 
@@ -1172,7 +1335,7 @@ function eli_db_fallback_basic(array $index, array $cand, string $lang): array
     $links = [];
     foreach (array_slice($subs, 0, 6, true) as $sid => $s) {
         $links[] = [
-            'title' => ($lang === 'en' && $s['name_en'] !== '') ? $s['name_en'] : $s['name'],
+            'title' => localized_name($s),
             'href' => 'catalog.php?subcategory=' . (int) $sid,
         ];
     }
@@ -1234,7 +1397,7 @@ function eli_answer(PDO $pdo, string $message, string $lang, array $cfg, array &
         }
         $log['source'] = 'cache';
 
-        return $finish(['ok' => true, 'mode' => 'ai', 'reply_text' => (string) $hit['reply_text'], 'steps' => $hit['steps'],
+        return $finish(['ok' => true, 'mode' => 'ai', 'reply_text' => (string) $hit['reply_text'], 'steps' => eli_localize_step_titles($hit['steps'], $index, $lang),
                         'products' => eli_cards($pdo, array_keys($ids), $userId)], $log);
     }
 
@@ -1257,7 +1420,7 @@ function eli_answer(PDO $pdo, string $message, string $lang, array $cfg, array &
         $context = eli_product_context($index, $cand['ids'], $lang);
         $res = eli_call_llm($cfg, eli_system_prompt($context, $lang), eli_system_prompt($context, $lang, true), $message,
             array_fill_keys($cand['ids'], true), $transport, $sleep);
-        $log = array_merge($log, ['model' => $res['model'], 'http_status' => $res['status'], 'error_type' => $res['error_type'],
+        $log = array_merge($log, ['provider' => $res['provider'], 'model' => $res['model'], 'http_status' => $res['status'], 'error_type' => $res['error_type'],
                                   'attempts' => $res['attempts'], 'used_fallback_model' => $res['used_fallback']]);
         if ($res['answer'] === null && $res['detail'] !== '') {
             error_log('[eli-chat] ' . $res['error_type'] . ' ' . $res['model'] . ': ' . $res['detail']);
@@ -1269,6 +1432,7 @@ function eli_answer(PDO $pdo, string $message, string $lang, array $cfg, array &
     }
 
     if ($answer !== null) {
+        $answer['steps'] = eli_localize_step_titles($answer['steps'], $index, $lang);
         if ($answer['reply_text'] === '') {
             $answer['reply_text'] = $answer['steps'] !== [] ? t('eli_default_reply') : t('eli_nothing_found');
         }

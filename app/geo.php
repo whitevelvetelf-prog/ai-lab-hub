@@ -309,6 +309,10 @@ function geo_visitor_label(PDO $pdo, array $v, string $lang, bool $short = false
 function geo_safe_back(string $back, string $fallback = 'marketplace.php'): string
 {
     $back = ltrim(trim($back), '/');
+    // Без ?lang= — повернення не має скидати обрану мову (app/translations.php).
+    if (function_exists('lang_strip_param')) {
+        $back = lang_strip_param($back);
+    }
 
     return preg_match('#^[a-z0-9][a-z0-9-]*\.php(\?[^\s<>"\'\\\\]*)?(\#[a-z0-9_-]*)?$#i', $back) === 1 ? $back : $fallback;
 }

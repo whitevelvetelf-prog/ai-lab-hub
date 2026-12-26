@@ -35,7 +35,7 @@ function mpst_countable(?int $ownerUserId): bool
     return !($ownerUserId !== null && $uid !== null && $ownerUserId === $uid);
 }
 
-/** Перегляд сторінки оголошення: 1 раз на сесію на оголошення на день. */
+/** Перегляд сторінки оголошення: 1 раз на сесію на оголошення на день. Після analytics_log_view(). */
 function mpst_count_view(PDO $pdo, int $listingId, ?int $ownerUserId): void
 {
     if ($listingId <= 0 || !mpst_countable($ownerUserId) || !mpst_ready($pdo)) {
@@ -49,12 +49,7 @@ function mpst_count_view(PDO $pdo, int $listingId, ?int $ownerUserId): void
     $seen = array_filter($seen, static fn($d): bool => $d === $day);
     $seen[$listingId] = $day;
     $_SESSION['mpst_seen'] = array_slice($seen, -300, null, true);
-    try {
-        $pdo->prepare('INSERT INTO mp_listing_views_daily (listing_id, stat_date, views) VALUES (:id, CURDATE(), 1)
-                       ON DUPLICATE KEY UPDATE views = views + 1')->execute([':id' => $listingId]);
-    } catch (Throwable $e) {
-        error_log('[mp-stats] ' . $e->getMessage());
-    }
+    analytics_count_listing($pdo, 'd', $listingId);
 }
 
 /** Безпечний підрахунок (таблиці може не бути). */

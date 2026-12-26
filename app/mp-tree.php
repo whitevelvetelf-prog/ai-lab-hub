@@ -434,6 +434,7 @@ function mpt_search(PDO $pdo, string $lang, array $f, int $page = 1, int $perPag
     };
     $from = "FROM mp_listings l
              LEFT JOIN mp_listing_translations tc ON tc.listing_id = l.id AND tc.lang = :lang
+                AND (tc.is_auto = 0 OR EXISTS (SELECT 1 FROM mp_sellers sp WHERE sp.id = l.seller_id AND sp.is_platform = 1))
              LEFT JOIN mp_listing_translations ts ON ts.listing_id = l.id AND ts.lang = l.source_lang
              WHERE " . implode(' AND ', $where) . " AND COALESCE(NULLIF(tc.title, ''), ts.title) IS NOT NULL";
     $params[':lang'] = $lang;
@@ -511,7 +512,7 @@ function mpt_rows(PDO $pdo, string $lang, array $ids): array
         $byId[(int) $r['id']] = $r;
     }
     $adRows = $fetch(mpb_select_sql($pdo), $adIds);
-    foreach (mp_attach_categories($pdo, mpb_auto_translate($pdo, $adRows, $lang), $lang) as $r) {
+    foreach (mp_attach_categories($pdo, $adRows, $lang) as $r) {
         $r['kind'] = mpt_is_platform_solution($r) ? 'platform' : 'ad';
         $byId[(int) $r['id']] = $r;
     }
@@ -553,7 +554,7 @@ function mpt_open(string $title, string $description, string $canonical, bool $n
         . ($noindex ? "<meta name=\"robots\" content=\"noindex, follow\">\n" : '')
         . '<title>' . mp_e($title) . "</title>\n"
         . '<meta name="description" content="' . mp_e(mb_substr($description, 0, 300)) . "\">\n"
-        . '<link rel="canonical" href="' . mp_e($abs) . "\">\n"
+        . '<link rel="canonical" href="' . mp_e(lang_canonical($abs)) . "\">\n"
         . '<meta property="og:title" content="' . mp_e($title) . "\">\n"
         . '<meta property="og:description" content="' . mp_e(mb_substr($description, 0, 300)) . "\">\n";
     include __DIR__ . '/header.php';
@@ -606,11 +607,15 @@ function mpt_tiles(array $items, string $label): string
     return $html . '</div>';
 }
 
-/** «N оголошень» з відмінюванням (uk) / «N listings» (en). */
+/** «N оголошень» з відмінюванням (uk) / «N listings» (en) / інші мови — перекладені шаблони «{n} …» однини й множини. */
 function mpt_count_label(int $n): string
 {
-    if (current_lang() === 'en') {
+    $lang = current_lang();
+    if ($lang === 'en') {
         return $n === 1 ? '1 listing' : $n . ' listings';
+    }
+    if ($lang !== 'uk') {
+        return $n === 1 ? tr_fmt(['{n} оголошення', '{n} listing'], ['n' => $n]) : tr_fmt(['{n} оголошень', '{n} listings'], ['n' => $n]);
     }
     $m10 = $n % 10;
     $m100 = $n % 100;

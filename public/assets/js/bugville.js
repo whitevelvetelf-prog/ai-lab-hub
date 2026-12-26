@@ -2637,6 +2637,22 @@
         toast.timer = setTimeout(function () { t.hidden = true; }, 3000);
     }
 
+    /**
+     * «Мітка: +60 XP, 3 ★. Примітка» — числа окремим <b>, речення окремими <span>. Так рядки для перекладу
+     * (bugville-i18n.js) однакові за будь-яких балів: перекладаються один раз і одразу беруться зі словника.
+     */
+    function earned(cls, label, xp, stars, note) {
+        var p = el('p', cls);
+        p.appendChild(el('span', null, label));
+        p.appendChild(document.createTextNode(' '));
+        p.appendChild(el('b', null, '+' + xp + ' XP' + (stars ? ', ' + stars + ' ★' : '')));
+        if (note) {
+            p.appendChild(document.createTextNode('. '));
+            p.appendChild(el('span', null, note));
+        }
+        return p;
+    }
+
     /** Новини прогресу акаунта (звання, значки) з відповіді API (r.progress) — елемент або null. */
     function progressNews(p) {
         if (!p) { return null; }
@@ -3402,15 +3418,16 @@
         var hidden = false;
         try { hidden = sessionStorage.getItem('bvSaveHidden') === '1'; } catch (err) { hidden = false; }
         if (who.logged_in) {
-            res.appendChild(el('p', 'bv-muted', '+' + we.xp + ' XP за цю місію не збережено: підтвердьте вік угорі сторінки.'));
+            // Числа — окремими елементами: речення для перекладу (bugville-i18n.js) не залежать від балів.
+            res.appendChild(earned('bv-muted', 'За цю місію:', we.xp, null, 'Не збережено: підтвердьте вік угорі сторінки.'));
             return;
         }
         if (hidden) {
-            res.appendChild(el('p', 'bv-muted', '+' + we.xp + ' XP у цьому сеансі'));
+            res.appendChild(earned('bv-muted', 'У цьому сеансі:', we.xp, null, null));
             return;
         }
         var save = el('aside', 'bv-save');
-        save.appendChild(el('p', null, '+' + we.xp + ' XP, ' + we.stars + ' ★ у цьому сеансі. Щоб зберегти, увійдіть або зареєструйтесь (від ' + minAge + ' років).'));
+        save.appendChild(earned(null, 'У цьому сеансі:', we.xp, we.stars, 'Щоб зберегти, увійдіть або зареєструйтесь (від ' + minAge + ' років).'));
         var row = el('p', 'bv-actions');
         var reg = el('a', 'bv-btn bv-btn--small', 'Зареєструватись');
         reg.href = registerUrl;

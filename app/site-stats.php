@@ -8,7 +8,9 @@ declare(strict_types=1);
  *
  * Перегляд = один рядок у page_views (app/analytics.php: головна, каталог,
  * категорії, картки продуктів, статті блогу; кабінет і адмінка не пишуться).
- * Унікальні сеанси = різні session_hash.
+ * Перегляди ботів з 25.12.2026 — у погодинному лічильнику page_views_bots (міграція № 51); у сумі переглядів вони
+ * враховані, як і раніше, і показуються окремо («з них боти»).
+ * Унікальні сеанси = різні session_hash без ботів (у page_views_daily за дні до 25.12.2026 — разом з ботами).
  *
  * Добові агрегати — таблиця page_views_daily (день за Europe/Kyiv), щоб рекорди
  * не залежали від сирих даних. Оновлення: site_stats_sync() під час відкриття
@@ -80,17 +82,46 @@ function site_stats_in_utc(PDO $pdo, callable $fn): mixed
     }
 }
 
-/** Кількість переглядів і унікальних сеансів у проміжку UTC [from, to). */
+/**
+ * Перегляди ботів з лічильника за проміжок UTC [from, to). Лічильник погодинний: від неповної останньої години
+ * береться пропорційна частка. 0, якщо таблиці ще нема.
+ */
+function site_stats_bot_counter(PDO $pdo, string $fromUtc, string $toUtc): int
+{
+    try {
+        $st = $pdo->prepare('SELECT hour_utc, SUM(views) FROM page_views_bots WHERE hour_utc >= :a AND hour_utc < :b GROUP BY hour_utc');
+        $st->execute([':a' => substr($fromUtc, 0, 13) . ':00:00', ':b' => $toUtc]);
+        $rows = $st->fetchAll(PDO::FETCH_KEY_PAIR);
+    } catch (Throwable $e) {
+        return 0;
+    }
+    $a = strtotime($fromUtc . ' UTC');
+    $b = strtotime($toUtc . ' UTC');
+    $now = time();
+    $sum = 0.0;
+    foreach ($rows as $hour => $n) {
+        $h = strtotime($hour . ' UTC');
+        $end = min($h + 3600, max($now, $h + 1));   // поточна година ще триває
+        $sum += (int) $n * max(0, min($b, $end) - max($a, $h)) / ($end - $h);
+    }
+
+    return (int) round($sum);
+}
+
+/** Перегляди (разом з ботами), з них ботів (hidden — приховані, вже враховані в bots), і унікальні сеанси без ботів у проміжку UTC [from, to). */
 function site_stats_raw_count(PDO $pdo, string $fromUtc, string $toUtc): array
 {
     $st = $pdo->prepare(
-        'SELECT COUNT(*), COUNT(DISTINCT session_hash) FROM page_views
-         WHERE viewed_at >= :a AND viewed_at < :b'
+        "SELECT COUNT(*), COUNT(DISTINCT CASE WHEN device_class IN ('bot', 'hidden') THEN NULL ELSE session_hash END), COALESCE(SUM(device_class IN ('bot', 'hidden')), 0),
+                COALESCE(SUM(device_class = 'hidden'), 0)
+         FROM page_views
+         WHERE viewed_at >= :a AND viewed_at < :b"
     );
     $st->execute([':a' => $fromUtc, ':b' => $toUtc]);
-    $r = $st->fetch(PDO::FETCH_NUM) ?: [0, 0];
+    $r = $st->fetch(PDO::FETCH_NUM) ?: [0, 0, 0, 0];
+    $bots = site_stats_bot_counter($pdo, $fromUtc, $toUtc);
 
-    return ['views' => (int) $r[0], 'sessions' => (int) $r[1]];
+    return ['views' => (int) $r[0] + $bots, 'sessions' => (int) $r[1], 'bots' => (int) $r[2] + $bots, 'hidden' => (int) $r[3]];
 }
 
 /**
@@ -265,7 +296,7 @@ function site_stats_summary(PDO $pdo, bool $full = true, ?DateTimeImmutable $now
         $cur = $sum($from, $to);
         $prevFrom = site_stats_shift($from, -$len);
         $prevTo = site_stats_shift($to, -$len);
-        $out = ['from' => $from, 'to' => $to, 'views' => $cur, 'sessions' => null,
+        $out = ['from' => $from, 'to' => $to, 'views' => $cur, 'sessions' => null, 'bots' => null, 'hidden' => null,
             'prev_views' => null, 'prev_sessions' => null];
         $hasPrev = $complete($prevFrom);
 
@@ -282,6 +313,8 @@ function site_stats_summary(PDO $pdo, bool $full = true, ?DateTimeImmutable $now
                 site_stats_raw_count($pdo, $yStart, $yCutStr),
             ]);
             $out['sessions'] = $res[0]['sessions'];
+            $out['bots'] = min($cur, $res[0]['bots']);
+            $out['hidden'] = min($out['bots'], $res[0]['hidden']);
             if ($hasPrev) {
                 $out['prev_views'] = $res[1]['views'];
                 $out['prev_sessions'] = $res[1]['sessions'];
@@ -295,6 +328,8 @@ function site_stats_summary(PDO $pdo, bool $full = true, ?DateTimeImmutable $now
                 site_stats_raw_count($pdo, site_stats_bounds_utc($prevFrom)[0], site_stats_bounds_utc($prevTo)[1]),
             ]);
             $out['sessions'] = $res[0]['sessions'];
+            $out['bots'] = min($cur, $res[0]['bots']);
+            $out['hidden'] = min($out['bots'], $res[0]['hidden']);
             if ($hasPrev) {
                 $out['prev_sessions'] = $res[1]['sessions'];
             }

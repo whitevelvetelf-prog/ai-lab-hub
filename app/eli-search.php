@@ -236,7 +236,7 @@ function eli_search_index(PDO $pdo, bool $refresh = false): array
     $pop = [];
     try {
         foreach ($pdo->query("SELECT page_id, COUNT(*) FROM page_views WHERE page_type = 'product' AND viewed_at >= NOW() - INTERVAL 90 DAY
-                               AND page_id IS NOT NULL GROUP BY page_id")->fetchAll(PDO::FETCH_NUM) as [$pid, $n]) {
+                               AND page_id IS NOT NULL AND (device_class IS NULL OR device_class NOT IN ('bot', 'hidden')) GROUP BY page_id")->fetchAll(PDO::FETCH_NUM) as [$pid, $n]) {
             $pop[(int) $pid] = (int) $n;
         }
     } catch (Throwable $e) {
@@ -479,10 +479,10 @@ function eli_search_section_links(array $index, array $sections, string $lang): 
     foreach ($sections as $sec) {
         if ($sec['type'] === 'sub') {
             $s = $index['subs'][$sec['id']];
-            $out[] = ['title' => ($lang === 'en' && $s['name_en'] !== '') ? $s['name_en'] : $s['name'], 'href' => 'catalog.php?subcategory=' . $sec['id']];
+            $out[] = ['title' => localized_name($s), 'href' => 'catalog.php?subcategory=' . $sec['id']];
         } else {
             $c = $index['cats'][$sec['id']];
-            $out[] = ['title' => ($lang === 'en' && $c['name_en'] !== '') ? $c['name_en'] : $c['name'], 'href' => 'category.php?id=' . $sec['id']];
+            $out[] = ['title' => localized_name($c), 'href' => 'category.php?id=' . $sec['id']];
         }
     }
 

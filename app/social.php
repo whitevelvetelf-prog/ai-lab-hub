@@ -26,6 +26,8 @@ declare(strict_types=1);
  *      коли розділ не публічний (mp_public_enabled() = false).
  */
 
+require_once __DIR__ . '/translations.php';   // tr_pair(), tr_fmt(), og_locale()
+
 const SOCIAL_NETWORKS = [
     'facebook'  => ['Facebook', ['facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.com']],
     'instagram' => ['Instagram', ['instagram.com', 'www.instagram.com']],
@@ -110,11 +112,10 @@ function social_footer_html(): string
     if ($links === []) {
         return '';
     }
-    $en = function_exists('current_lang') && current_lang() === 'en';
-    $h = '<ul class="site-footer__social" aria-label="' . ($en ? 'AI LAB HUB on social media' : 'AI LAB HUB у соцмережах') . '">';
+    $h = '<ul class="site-footer__social" aria-label="' . htmlspecialchars(tr_pair(lang_pairs('social')['nav_label']), ENT_QUOTES) . '">';
     foreach ($links as $key => $url) {
         $name = SOCIAL_NETWORKS[$key][0];
-        $label = $en ? "AI LAB HUB on {$name} (opens in a new tab)" : "AI LAB HUB у {$name} (відкриється в новій вкладці)";
+        $label = tr_fmt(lang_pairs('social')['link_label'], ['network' => $name]);
         $h .= '<li><a class="site-footer__social-link" href="' . htmlspecialchars($url, ENT_QUOTES) . '" target="_blank" rel="noopener noreferrer"'
             . ' aria-label="' . htmlspecialchars($label, ENT_QUOTES) . '" title="' . htmlspecialchars($name, ENT_QUOTES) . '">' . social_icon_svg($key) . '</a></li>';
     }
@@ -231,7 +232,7 @@ function social_meta_inject(string $buffer, int $phase = 0): string
             return $buffer;
         }
         $o = (array) ($GLOBALS['social_og_override'] ?? []);
-        $en = function_exists('current_lang') && current_lang() === 'en';
+        $lang = function_exists('current_lang') ? current_lang() : 'uk';
 
         // Назва й опис
         $title = isset($o['title']) ? social_plain((string) $o['title'])
@@ -242,8 +243,7 @@ function social_meta_inject(string $buffer, int $phase = 0): string
         $desc = isset($o['description']) ? social_plain((string) $o['description'])
             : (preg_match('/<meta\s+name=["\']description["\']\s+content=["\']([^"\']*)["\']/i', $head, $m) === 1 ? social_plain($m[1]) : '');
         if ($desc === '') {
-            $desc = $en ? 'AI LAB HUB — a catalog of apps and AI tools with descriptions, pricing and links, plus articles and a Marketplace.'
-                : 'AI LAB HUB — каталог додатків і сервісів АІ з описами, цінами й посиланнями, статті та Marketplace.';
+            $desc = tr_pair(lang_pairs('social')['site_desc'], $lang);
         }
         $title = social_cut($title, 120);
         $desc = social_cut($desc, 200);
@@ -280,8 +280,8 @@ function social_meta_inject(string $buffer, int $phase = 0): string
             ['property', 'og:description', $desc],
             ['property', 'og:url', $url],
             ['property', 'og:image', $img],
-            ['property', 'og:locale', $en ? 'en_US' : 'uk_UA'],
-            ['property', 'og:locale:alternate', $en ? 'uk_UA' : 'en_US'],
+            ['property', 'og:locale', og_locale($lang)],
+            ['property', 'og:locale:alternate', $lang === 'uk' ? 'en_US' : 'uk_UA'],
             ['name', 'twitter:card', $large ? 'summary_large_image' : 'summary'],
             ['name', 'twitter:title', $title],
             ['name', 'twitter:description', $desc],

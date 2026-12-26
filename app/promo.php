@@ -300,13 +300,20 @@ function promo_device(?string $param = null): string
     return preg_match('~Mobi|Android|iPhone|iPad|iPod~i', (string) ($_SERVER['HTTP_USER_AGENT'] ?? '')) ? 'mobile' : 'desktop';
 }
 
+/**
+ * Мова реклами (креативи й написи є лише uk/en): мова оригіналу сайту → uk, будь-яка інша мова інтерфейсу
+ * (en, de, fr, pl…) → en — людині, що обрала німецьку, англійська зрозуміліша за українську.
+ */
 function promo_lang(?string $param = null): string
 {
     if ($param === 'uk' || $param === 'en') {
         return $param;
     }
+    if (!function_exists('current_lang')) {
+        return 'uk';
+    }
 
-    return function_exists('current_lang') && current_lang() === 'en' ? 'en' : 'uk';
+    return current_lang() === (function_exists('translation_source_lang') ? translation_source_lang() : 'uk') ? 'uk' : 'en';
 }
 
 // --- Відбір креативу -------------------------------------------------------
@@ -353,8 +360,8 @@ function promo_public_payload(array $creative, string $placement, bool $preview 
 /**
  * Заголовок / підпис креативу мовою інтерфейсу. Текст живе в БД (ad_creatives), у
  * зображенні чи відео його немає. Не мова оригіналу: ручний переклад (*_en), інакше —
- * система перекладу сайту (cached_translation → ad_creative_translations, автопереклад
- * кешується; manual-рядки не перезаписуються). Без таблиці чи ключа — оригінал.
+ * система перекладу сайту (cached_translation → ad_creative_translations: збережені
+ * тексти; manual-рядки не перезаписуються). Без таблиці чи ключа — оригінал.
  */
 function promo_creative_text(?PDO $pdo, array $creative, string $field): string
 {

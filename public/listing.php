@@ -33,7 +33,7 @@ if ($row === null) {
     $k = $id > 0 ? $pdo->prepare("SELECT 1 FROM mp_listings WHERE id = :id AND post_form = 'ad'") : null;
     $k?->execute([':id' => $id]);
     if ($k !== null && $k->fetchColumn() !== false) {
-        header('Location: /marketplace-offer.php?id=' . $id, true, 301);
+        header('Location: ' . lang_canonical('/marketplace-offer.php?id=' . $id), true, 301); // ?lang= зберігається
         exit;
     }
     mp_not_found();
@@ -49,14 +49,14 @@ if (!$live && !$expired && !$isOwner && !$isStaff) {
 // Канонічна адреса з актуальним slug.
 $slug = is_string($_GET['s'] ?? null) ? (string) $_GET['s'] : '';
 if ($live && (string) $row['slug'] !== '' && $slug !== (string) $row['slug'] && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
-    header('Location: ' . lst_url($row), true, 301);
+    header('Location: ' . lang_canonical(lst_url($row)), true, 301); // ?lang= зберігається
     exit;
 }
 
 if ($live) {
+    analytics_log_view($pdo, 'marketplace_listing', $id, (string) $row['section']);
     lst_count_view($pdo, $id, $row['seller_user_id'] !== null ? (int) $row['seller_user_id'] : null);
     mpst_count_view($pdo, $id, $row['seller_user_id'] !== null ? (int) $row['seller_user_id'] : null);   // по днях (статистика автора)
-    analytics_log_view($pdo, 'marketplace_listing', $id, (string) $row['section']);
 } elseif ($expired) {
     http_response_code(410);
 }
@@ -71,7 +71,6 @@ if ($live) {
 $type = (string) $row['section'];
 $facts = lst_facts($row);
 $row += mpl_listing_extras($pdo, $id);   // AI-медіа (п. 4.5)
-$autoText = (int) $row['text_is_auto'] === 1;
 $textLangAttr = (string) $row['text_lang'] !== $lang ? ' lang="' . lst_e($row['text_lang']) . '"' : '';
 $freeLabel = $live && !empty($row['free_until']) && (string) $row['free_until'] >= date('Y-m-d') ? lst_tr('free_until', lst_date((string) $row['free_until'])) : '';
 $host = lst_host((string) $row['delivery_url']);
@@ -79,7 +78,7 @@ $reportMsg = $_SESSION['lst_report_msg'] ?? null;
 unset($_SESSION['lst_report_msg']);
 
 // Індексуються лише живі оголошення, коли розділ показано відвідувачам.
-$head = '<link rel="canonical" href="' . lst_e(lst_site_url() . '/' . lst_url($row)) . '">';
+$head = '<link rel="canonical" href="' . lst_e(lang_canonical(lst_site_url() . '/' . lst_url($row))) . '">';
 if ($ld !== null) {
     $head .= "
 " . '<script type="application/ld+json">' . json_encode($ld, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . '</script>';
@@ -103,6 +102,7 @@ lst_open((string) $row['title'], !($live && mp_public_enabled()), $head, 'home')
             <p class="mp-card__tag"><?= lst_e(lst_tr('type1_' . $type)) ?> · <?= lst_e($row['company_name']) ?></p>
             <h1 class="mp-title"<?= $textLangAttr ?>><?= lst_e($row['title']) ?></h1>
             <?= mpl_ai_badge_html($row) ?>
+            <?= lang_only_note((string) $row['text_lang']) ?>
             <?php if (!empty($row['short_desc'])): ?><p class="mp-offer__lead"<?= $textLangAttr ?>><?= lst_e($row['short_desc']) ?></p><?php endif; ?>
             <?php if (!empty($row['categories'])): ?>
                 <p class="lst-card__tags"><?php foreach ($row['categories'] as $c): ?><span class="mp-badge"><?= lst_e($c['name']) ?></span> <?php endforeach; ?></p>
@@ -125,7 +125,6 @@ lst_open((string) $row['title'], !($live && mp_public_enabled()), $head, 'home')
                     <div class="mp-text mp-text--pre"<?= $textLangAttr ?>><?= lst_e($row['full_desc']) ?></div>
                 </div>
             <?php endif; ?>
-            <?php if ($autoText): ?><p class="mp-hint"><?= lst_e(lst_tr('text_auto')) ?></p><?php endif; ?>
 
             <?php if (!$expired): ?>
                 <p class="mp-offer__actions">

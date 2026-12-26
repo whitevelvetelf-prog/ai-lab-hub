@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * AI LAB HUB — наступне оголошення для спливаючого вікна (public/assets/js/ad-popup.js).
  *
- * GET category=1,2  subcategory=5  lang=uk|en  device=mobile|desktop  page=<ім'я файлу сторінки>
+ * GET category=1,2  subcategory=5  ad_lang=uk|en  device=mobile|desktop  page=<ім'я файлу сторінки>
  *
  * Серверна частина правил (app/ad-popup.php): система й місце 'popup' ввімкнені, не бот,
  * сторінка не в списку виключень, уже друга сторінка візиту й минуло 5 хв від його початку,
@@ -16,6 +16,11 @@ declare(strict_types=1);
  * 200 + JSON {creative, labels}: одне оголошення (promo_pick_set: спершу платні за вагою,
  * вільне місце — власна реклама; не те саме, що минулого разу; нещодавно показані — нижче).
  */
+
+// Мова реклами — ad_lang. Старий параметр lang (кешований скрипт до 2026-12-14) забираємо ДО translations.php:
+// фоновий запит не має міняти мову, яку людина обрала для сайту.
+$adLangParam = $_GET['ad_lang'] ?? $_GET['lang'] ?? null;
+unset($_GET['lang'], $_REQUEST['lang']);
 
 require_once __DIR__ . '/../app/auth.php';
 require_once __DIR__ . '/../app/translations.php';
@@ -56,7 +61,7 @@ if ($wait === null || $wait > 0) {
 $st = &ad_popup_state();
 $last = (int) ($st['last_creative'] ?? 0);
 $args = [$pdo, AD_POPUP_PLACEMENT, $ids('category'), $ids('subcategory'),
-    promo_lang(is_string($_GET['lang'] ?? null) ? $_GET['lang'] : null),
+    promo_lang(is_string($adLangParam) ? $adLangParam : null),
     promo_device(is_string($_GET['device'] ?? null) ? $_GET['device'] : null),
     analytics_session_hash(), []];
 // Наступний показ — інше оголошення; якщо інших немає зовсім, те саме краще, ніж нічого.

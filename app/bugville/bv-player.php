@@ -15,6 +15,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/bv-attempts.php';
+require_once __DIR__ . '/bv-play-config.php';
 
 // ---------- Вік 16+ -----------------------------------------------------------------------------------------------
 
@@ -104,6 +105,15 @@ function bv_award_attempt(PDO $pdo, int $userId, array $attempt, string $source 
 {
     $zero = ['xp' => 0, 'stars' => 0, 'coins' => 0];
     $delta = bv_reward_delta((int) $attempt['stars'], bv_best_stars($pdo, $userId, (int) $attempt['mission_id']));
+    // Повтор пройденої місії теж дає XP (рейтинг росте за кожне проходження): повна нагорода за зірки цієї спроби ×
+    // коефіцієнт повтору (bvp_repeat_coef: 100 / 60 / 40 / 25 %). Зірки й монети — як і раніше, лише за покращення.
+    if ((int) $attempt['stars'] > 0 && ($attempt['kind'] ?? 'mission') === 'mission' && bvp_cfg('play_story_replay_xp') !== false) {
+        $st = $pdo->prepare("SELECT COUNT(*) FROM bv_xp_log WHERE user_id = :u AND mission_id = :m AND source IN ('play', 'credit')");
+        $st->execute([':u' => $userId, ':m' => (int) $attempt['mission_id']]);
+        $passNo = (int) $st->fetchColumn() + 1;
+        $rep = (int) round(bv_reward_for((int) $attempt['stars'])['xp'] * bvp_repeat_coef($passNo) / 100);
+        $delta['xp'] = max($delta['xp'], $rep);
+    }
     if ($delta['xp'] <= 0 && $delta['stars'] <= 0 && $delta['coins'] <= 0) {
         return $zero;
     }
@@ -286,7 +296,7 @@ function bv_reward_checked(PDO $pdo, string $token, array $r, array $ctx): array
 const BV_PLAYER_TABLES = [
     'bv_xp_log', 'bv_exam_tasks', 'bv_attempts', 'bv_seen_variants',
     'bv_progress', 'bv_wallet', 'bv_daily_results', 'bv_user_badges', 'bv_user_words', 'bv_user_items', 'bv_user_look', 'bv_streaks', 'bv_certificates',
-    'bv_leaderboard_snapshots',
+    'bv_leaderboard_snapshots', 'bv_runs',
     'bv_players',
 ];
 

@@ -357,10 +357,14 @@ $dbSubcategoryIds = array_map(
         ->fetchAll(PDO::FETCH_COLUMN)
 );
 $dbPlansStmt = $pdo->prepare(
-    'SELECT plan_name, price, period, description FROM pricing_plans WHERE product_id = :id ORDER BY id'
+    'SELECT id, plan_name, price, period, description FROM pricing_plans WHERE product_id = :id ORDER BY id'
 );
 $dbPlansStmt->execute([':id' => $productId]);
 $dbPlans = $dbPlansStmt->fetchAll(PDO::FETCH_ASSOC);
+
+// EN-версії: картка (product_translations) і тарифи (pricing_plan_translations).
+$dbEn = translation_en_rows($pdo, 'product_translations', 'product_id', [(int) $productId])[(int) $productId] ?? [];
+$dbPlanEn = translation_en_rows($pdo, 'pricing_plan_translations', 'plan_id', array_map(static fn(array $p): int => (int) $p['id'], $dbPlans));
 
 // --- Логотип: куди зберігати і що приймати ------------------------------
 $logoUploadDir  = __DIR__ . '/assets/images/logos';
@@ -404,7 +408,6 @@ $errors = [];
 $similar = [];
 $noticeDuplicate = false;
 $saved = false;
-$translationNote = '';
 
 // CSRF: токен сесії в прихованому полі форми; без нього POST нічого не зберігає (як у crm-search.php).
 if (empty($_SESSION['crm_product_csrf']) || !is_string($_SESSION['crm_product_csrf'])) {
@@ -431,14 +434,20 @@ $old = [
         ? (string) $dbRow['skill_level']
         : '',
 ];
-$plans = array_map(static function (array $p): array {
+$plans = array_map(static function (array $p) use ($dbPlanEn): array {
     return [
         'plan_name' => (string) $p['plan_name'],
         'price' => $p['price'] === null ? '' : rtrim(rtrim(number_format((float) $p['price'], 2, '.', ''), '0'), '.'),
         'period' => (string) $p['period'],
         'description' => (string) ($p['description'] ?? ''),
+        'plan_name_en' => (string) ($dbPlanEn[(int) $p['id']]['plan_name']['text'] ?? ''),
+        'description_en' => (string) ($dbPlanEn[(int) $p['id']]['description']['text'] ?? ''),
     ];
 }, $dbPlans);
+$plansBefore = $plans;
+foreach (PRODUCT_TRANSLATABLE_FIELDS as $f) {
+    $old[$f . '_en'] = (string) ($dbEn[$f]['text'] ?? '');
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $forceSave = ($_POST['action'] ?? '') === 'force';
@@ -490,6 +499,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $old['full_description'] = trim((string) ($_POST['full_description'] ?? ''));
     $old['main_features'] = trim((string) ($_POST['main_features'] ?? ''));
     $old['target_audience'] = trim((string) ($_POST['target_audience'] ?? ''));
+    foreach (PRODUCT_TRANSLATABLE_FIELDS as $f) {
+        if (isset($_POST[$f . '_en'])) {   // поля нема у запиті (стара вкладка форми) — EN лишається як є
+            $old[$f . '_en'] = trim((string) $_POST[$f . '_en']);
+        }
+    }
 
     $old['categories'] = array_values(array_intersect(
         array_map('intval', (array) ($_POST['categories'] ?? [])),
@@ -521,6 +535,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($planName === '' && $priceRaw === '' && $planDesc === '') {
             continue;
         }
+        $planEn = ['plan_name_en' => trim((string) ($_POST['plan_name_en'][$i] ?? '')), 'description_en' => trim((string) ($_POST['plan_desc_en'][$i] ?? ''))];
+        if (!isset($_POST['plan_name_en'])) {   // стара вкладка форми без полів EN — переносимо EN того самого плану
+            foreach ($plansBefore as $pb) {
+                if ($pb['plan_name'] === $planName && $pb['description'] === $planDesc) {
+                    $planEn = ['plan_name_en' => $pb['plan_name_en'], 'description_en' => $pb['description_en']];
+                    break;
+                }
+            }
+        }
         if (!array_key_exists($period, $periodOptions)) {
             $period = 'free';
         }
@@ -530,7 +553,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'price' => $priceRaw === '' ? null : round((float) str_replace(',', '.', $priceRaw), 2),
             'period' => $period,
             'description' => $planDesc,
-        ];
+        ] + $planEn;
     }
 
     // --- Валідація обов'язкових полів ----------------------------------------
@@ -668,28 +691,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ':pe' => $plan['period'],
                         ':d' => $plan['description'] !== '' ? $plan['description'] : null,
                     ]);
+                    // Плани записуються заново (нові id) — EN-тексти разом із ними.
+                    translation_save_fields($pdo, 'pricing_plan_translations', 'plan_id', (int) $pdo->lastInsertId(), $plan, [
+                        'plan_name' => $plan['plan_name_en'],
+                        'description' => $plan['description_en'],
+                    ]);
                 }
             }
 
-            // Змінений текст → старі переклади цих полів недійсні (app/product-translation.php).
-            $changedText = product_text_changes($dbRow, $old);
-            product_translations_invalidate($pdo, (int) $productId, $changedText);
+            // EN-поля. Український текст змінили, а EN ні — CRM позначить «EN застаріла» (translation_keep_base()).
+            translation_keep_base($pdo, (int) $productId, $dbRow);
+            $enFields = [];
+            foreach (PRODUCT_TRANSLATABLE_FIELDS as $f) {
+                $enFields[$f] = $old[$f . '_en'];
+            }
+            translation_save_fields($pdo, 'product_translations', 'product_id', (int) $productId, $old, $enFields, ($_POST['en_confirm'] ?? '') === '1');
 
             $pdo->commit();
             $saved = true;
-            if ($changedText !== []) {
-                // Переклад змінених полів одразу (один запит на мову), якщо продукт не перекладали за останні 5 хв.
-                $retranslated = product_retranslate($pdo, (int) $productId, $changedText);
-                $translationNote = $retranslated > 0
-                    ? 'Переклад змінених полів оновлено автоматично: ' . implode(', ', $changedText) . '.'
-                    : 'Старий переклад змінених полів скинуто (' . implode(', ', $changedText) . '); новий з’явиться автоматично протягом '
-                      . (int) ceil(PRODUCT_RETRANSLATE_COOLDOWN / 60) . ' хв, до того показується текст мовою оригіналу.';
-            }
             search_index_product($pdo, (int) $productId);   // пошуковий індекс — одразу (помилки лише в журнал)
 
             // Перечитуємо продукт, щоб форма показала збережений стан.
             $productStmt->execute([':id' => $productId]);
             $dbRow = $productStmt->fetch(PDO::FETCH_ASSOC);
+            $dbEn = translation_en_rows($pdo, 'product_translations', 'product_id', [(int) $productId])[(int) $productId] ?? [];
             $similar = [];
         } catch (Throwable $ex) {
             if ($pdo->inTransaction()) {
@@ -708,9 +733,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // Рядки тарифів для показу: наявні або один порожній.
 $displayPlans = $plans !== []
     ? $plans
-    : [['plan_name' => '', 'price' => '', 'period' => 'free', 'description' => '']];
+    : [['plan_name' => '', 'price' => '', 'period' => 'free', 'description' => '', 'plan_name_en' => '', 'description_en' => '']];
 
 $isArchived = (int) $dbRow['is_archived'] === 1;
+
+// Стан EN: чого бракує й що застаріло (український текст змінили після перекладу).
+$enLabels = ['short_description' => 'короткий опис', 'full_description' => 'повний опис', 'main_features' => 'основні функції', 'target_audience' => 'для кого'];
+$enMissing = [];
+$enStale = [];
+foreach ($enLabels as $f => $label) {
+    $uk = (string) ($dbRow[$f] ?? '');
+    $row = $dbEn[$f] ?? null;
+    if (trim($uk) === '') {
+        continue;
+    }
+    if ($row === null || trim($row['text']) === '') {
+        $enMissing[] = $label;
+    } elseif (!empty($row['hash']) && $row['hash'] !== tr_hash($uk)) {
+        $enStale[] = $label;
+    }
+}
 
 ?>
 <!DOCTYPE html>
@@ -951,6 +993,41 @@ $isArchived = (int) $dbRow['is_archived'] === 1;
             font-size: 0.92rem;
         }
 
+        /* Пара полів «UA | EN» поруч */
+        .bi {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0 16px;
+        }
+
+        .bi > .field:last-child:nth-child(odd) {
+            grid-column: 1 / -1;
+        }
+
+        @media (max-width: 820px) {
+            .bi {
+                grid-template-columns: minmax(0, 1fr);
+            }
+        }
+
+        .plan-row__en {
+            grid-column: 1 / -1;
+            display: flex;
+            gap: 10px;
+            margin-top: 2px;
+        }
+
+        .plan-row__en .input {
+            flex: 1;
+            min-width: 0;
+        }
+
+        @media (max-width: 680px) {
+            .plan-row__en {
+                flex-direction: column;
+            }
+        }
+
         .plan-row__remove {
             padding: 9px 12px;
             border-radius: 10px;
@@ -1180,7 +1257,7 @@ $isArchived = (int) $dbRow['is_archived'] === 1;
         <?php if ($saved): ?>
             <div class="notice notice--success">
                 <p class="notice__title">Продукт оновлено ✓</p>
-                <?php if ($translationNote !== ''): ?><p style="margin:0 0 6px;"><?= e($translationNote) ?></p><?php endif; ?>
+                <?php if ($enStale !== []): ?><p style="margin:0 0 6px;">Український текст змінено, а англійський — ні: <?= e(implode(', ', $enStale)) ?>. Оновіть поля EN або позначте, що вони відповідають новому тексту.</p><?php endif; ?>
                 <p style="margin:0;">
                     <a href="crm-list.php<?= $isArchived ? '?view=archived' : '' ?>">← до списку продуктів</a>
                     · <a href="product.php?id=<?= (int) $productId ?>" target="_blank" rel="noopener">відкрити картку</a>
@@ -1291,16 +1368,35 @@ $isArchived = (int) $dbRow['is_archived'] === 1;
                 </p>
             </div>
 
+            <?php if ($enMissing !== []): ?><p class="field__hint" id="en-missing">⚠ Немає EN: <?= e(implode(', ', $enMissing)) ?>. Англійська версія показує український текст із позначкою «Available in Ukrainian only».</p><?php endif; ?>
+            <?php if ($enStale !== []): ?>
+            <p class="field__hint" id="en-stale">⚠ EN застаріла: <?= e(implode(', ', $enStale)) ?> — український текст змінили після перекладу.</p>
+            <label class="check"><input type="checkbox" name="en_confirm" value="1"> Тексти EN перевірено, вони відповідають українським</label>
+            <?php endif; ?>
+            <div class="bi">
             <div class="field">
-                <label class="field__label" for="short_description">Короткий опис <span class="req">*</span></label>
+                <label class="field__label" for="short_description">Короткий опис (UA) <span class="req">*</span></label>
                 <textarea class="textarea" id="short_description" name="short_description" required
                           placeholder="1–2 речення для картки в каталозі"><?= e($old['short_description']) ?></textarea>
             </div>
-
             <div class="field">
-                <label class="field__label" for="full_description">Повний опис</label>
+                <label class="field__label" for="short_description_en">Короткий опис (EN)</label>
+                <textarea class="textarea" id="short_description_en" name="short_description_en" lang="en"
+                          placeholder="1–2 sentences for the catalog card"><?= e($old['short_description_en']) ?></textarea>
+            </div>
+            </div>
+
+            <div class="bi">
+            <div class="field">
+                <label class="field__label" for="full_description">Повний опис (UA)</label>
                 <textarea class="textarea" id="full_description" name="full_description"
                           placeholder="Розгорнутий опис для сторінки продукту"><?= e($old['full_description']) ?></textarea>
+            </div>
+            <div class="field">
+                <label class="field__label" for="full_description_en">Повний опис (EN)</label>
+                <textarea class="textarea" id="full_description_en" name="full_description_en" lang="en"
+                          placeholder="Full description for the product page"><?= e($old['full_description_en']) ?></textarea>
+            </div>
             </div>
 
             <div class="field">
@@ -1330,16 +1426,30 @@ $isArchived = (int) $dbRow['is_archived'] === 1;
                 <p class="field__hint">Показуються лише підкатегорії обраних категорій.</p>
             </div>
 
+            <div class="bi">
             <div class="field">
-                <label class="field__label" for="main_features">Основні функції</label>
+                <label class="field__label" for="main_features">Основні функції (UA)</label>
                 <textarea class="textarea" id="main_features" name="main_features"
                           placeholder="По одному пункту на рядок"><?= e($old['main_features']) ?></textarea>
             </div>
-
             <div class="field">
-                <label class="field__label" for="target_audience">Для кого призначений</label>
+                <label class="field__label" for="main_features_en">Основні функції (EN)</label>
+                <textarea class="textarea" id="main_features_en" name="main_features_en" lang="en"
+                          placeholder="One item per line"><?= e($old['main_features_en']) ?></textarea>
+            </div>
+            </div>
+
+            <div class="bi">
+            <div class="field">
+                <label class="field__label" for="target_audience">Для кого призначений (UA)</label>
                 <textarea class="textarea" id="target_audience" name="target_audience"
                           placeholder="Хто цільова аудиторія продукту"><?= e($old['target_audience']) ?></textarea>
+            </div>
+            <div class="field">
+                <label class="field__label" for="target_audience_en">Для кого призначений (EN)</label>
+                <textarea class="textarea" id="target_audience_en" name="target_audience_en" lang="en"
+                          placeholder="Who the product is for"><?= e($old['target_audience_en']) ?></textarea>
+            </div>
             </div>
 
             <div class="field">
@@ -1372,7 +1482,7 @@ $isArchived = (int) $dbRow['is_archived'] === 1;
                     <?php foreach ($displayPlans as $plan): ?>
                         <div class="plan-row">
                             <input class="input" type="text" name="plan_name[]"
-                                   value="<?= e($plan['plan_name']) ?>" placeholder="Назва плану">
+                                   value="<?= e($plan['plan_name']) ?>" placeholder="Назва плану (UA)">
                             <input class="input" type="number" name="plan_price[]" step="0.01" min="0"
                                    value="<?= e($plan['price']) ?>" placeholder="Ціна">
                             <select class="select" name="plan_period[]">
@@ -1383,8 +1493,14 @@ $isArchived = (int) $dbRow['is_archived'] === 1;
                                 <?php endforeach; ?>
                             </select>
                             <input class="input" type="text" name="plan_desc[]"
-                                   value="<?= e($plan['description']) ?>" placeholder="Короткий опис плану">
+                                   value="<?= e($plan['description']) ?>" placeholder="Короткий опис плану (UA)">
                             <button type="button" class="plan-row__remove" data-remove-plan>Видалити</button>
+                            <div class="plan-row__en">
+                                <input class="input" type="text" name="plan_name_en[]"
+                                       value="<?= e($plan['plan_name_en'] ?? '') ?>" placeholder="Plan name (EN, optional)">
+                                <input class="input" type="text" name="plan_desc_en[]"
+                                       value="<?= e($plan['description_en'] ?? '') ?>" placeholder="Short plan description (EN, optional)">
+                            </div>
                         </div>
                     <?php endforeach; ?>
                 </div>
@@ -1405,15 +1521,19 @@ $isArchived = (int) $dbRow['is_archived'] === 1;
 
     <template id="plan-row-template">
         <div class="plan-row">
-            <input class="input" type="text" name="plan_name[]" placeholder="Назва плану">
+            <input class="input" type="text" name="plan_name[]" placeholder="Назва плану (UA)">
             <input class="input" type="number" name="plan_price[]" step="0.01" min="0" placeholder="Ціна">
             <select class="select" name="plan_period[]">
                 <?php foreach ($periodOptions as $value => $label): ?>
                     <option value="<?= e($value) ?>"><?= e($label) ?></option>
                 <?php endforeach; ?>
             </select>
-            <input class="input" type="text" name="plan_desc[]" placeholder="Короткий опис плану">
+            <input class="input" type="text" name="plan_desc[]" placeholder="Короткий опис плану (UA)">
             <button type="button" class="plan-row__remove" data-remove-plan>Видалити</button>
+            <div class="plan-row__en">
+                <input class="input" type="text" name="plan_name_en[]" placeholder="Plan name (EN, optional)">
+                <input class="input" type="text" name="plan_desc_en[]" placeholder="Short plan description (EN, optional)">
+            </div>
         </div>
     </template>
 

@@ -232,6 +232,7 @@ function msg_listing(PDO $pdo, int $listingId, ?string $lang = null): ?array
          FROM mp_listings l
          LEFT JOIN mp_sellers s ON s.id = l.seller_id
          LEFT JOIN mp_listing_translations tc ON tc.listing_id = l.id AND tc.lang = :lang
+                AND (tc.is_auto = 0 OR EXISTS (SELECT 1 FROM mp_sellers sp WHERE sp.id = l.seller_id AND sp.is_platform = 1))
          LEFT JOIN mp_listing_translations ts ON ts.listing_id = l.id AND ts.lang = l.source_lang
          WHERE l.id = :id AND " . msg_listing_scope_sql()
     );
@@ -874,16 +875,41 @@ function msg_attach_from_request(PDO $pdo): array|string|null
  */
 const MSG_STICKERS = ['hello', 'thanks', 'agreed', 'ok', 'paid', 'sent', 'received', 'wait', 'thinking',
     'question', 'wow', 'love', 'haha', 'sorry', 'working', 'call', 'bye', 'sleepy'];
+/**
+ * Анімовані стікери (2026-12-04, з папки «Стікери»): Еля в срібному / чорному жакеті (UA та EN написи) і колба AI LAB HUB.
+ * Файли там само: <id>.webp — анімація 320×320 (у розмові), <id>.png — кадр-постер (для «Копіювати»),
+ * <id>.thumb.png — 144×144 для панелі. Маркер у БД той самий: «[[sticker:elya/<id>]]».
+ */
+const MSG_STICKERS_ANIM = ['hello_ua_silver', 'hello_ua_black', 'thanks_ua_silver', 'thanks_ua_black', 'ok_silver', 'ok_black',
+    'hello_en_silver', 'hello_en_black', 'thanks_en_silver', 'thanks_en_black', 'flask_smile', 'flask_heart', 'flask_thanks_ua',
+    'flask_thanks_en'];
 const MSG_STICKER_DIR = '/assets/stickers/elya/';
 
 /** id стікера, якщо повідомлення — рівно один стікер, інакше null. */
 function msg_sticker_id(string $body): ?string
 {
-    if (preg_match('~^\[\[sticker:elya/([a-z]{2,12})\]\]$~', trim($body), $m) !== 1) {
+    if (preg_match('~^\[\[sticker:elya/([a-z][a-z0-9_]{1,23})\]\]$~', trim($body), $m) !== 1) {
         return null;
     }
 
-    return in_array($m[1], MSG_STICKERS, true) ? $m[1] : null;
+    return in_array($m[1], MSG_STICKERS, true) || in_array($m[1], MSG_STICKERS_ANIM, true) ? $m[1] : null;
+}
+
+function msg_sticker_animated(string $id): bool
+{
+    return in_array($id, MSG_STICKERS_ANIM, true);
+}
+
+/** Картинка в розмові: анімований WebP або PNG. */
+function msg_sticker_src(string $id): string
+{
+    return MSG_STICKER_DIR . $id . (msg_sticker_animated($id) ? '.webp' : '.png');
+}
+
+/** Мініатюра для панелі стікерів. */
+function msg_sticker_thumb(string $id): string
+{
+    return MSG_STICKER_DIR . $id . (msg_sticker_animated($id) ? '.thumb.png' : '.png');
 }
 
 function msg_sticker_body(string $id): string
@@ -900,9 +926,10 @@ function msg_sticker_label(string $id): string
 function msg_sticker_html(string $id): string
 {
     $label = msg_sticker_label($id);
-    $src = MSG_STICKER_DIR . $id . '.png';
+    $src = msg_sticker_src($id);
+    $png = MSG_STICKER_DIR . $id . '.png';   // у буфер обміну браузер кладе лише PNG — для анімованих це кадр-постер
 
-    return '<figure class="msg-sticker" data-sticker-src="' . mp_e($src) . '" data-sticker-name="' . mp_e('elya-' . $id . '.png') . '" data-sticker-label="' . mp_e($label) . '">'
+    return '<figure class="msg-sticker" data-sticker-src="' . mp_e($src) . '" data-sticker-png="' . mp_e($png) . '" data-sticker-name="' . mp_e('elya-' . str_replace('_', '-', $id) . (msg_sticker_animated($id) ? '.webp' : '.png')) . '" data-sticker-label="' . mp_e($label) . '">'
         . '<img src="' . mp_e($src) . '" width="160" height="160" alt="' . mp_e(sprintf(t('msg_sticker_alt'), $label)) . '" loading="lazy" decoding="async">'
         . '<figcaption class="msg-sticker__label">' . mp_e($label) . '</figcaption>'
         . '<span class="msg-sticker__acts">'
@@ -922,11 +949,18 @@ function msg_emoji_attr(): string
     $labels = [];
     foreach (['msg_emoji' => 'button', 'msg_emoji_recent' => 'recent', 'msg_emoji_smileys' => 'smileys', 'msg_emoji_gestures' => 'gestures',
                  'msg_emoji_hearts' => 'hearts', 'msg_emoji_work' => 'work', 'msg_emoji_symbols' => 'symbols', 'msg_stickers' => 'stickers',
-                 'msg_sticker_send' => 'stickerSend'] as $key => $id) {
+                 'msg_sticker_send' => 'stickerSend', 'msg_stickers_anim' => 'animated', 'pwa_close' => 'close'] as $key => $id) {
         $labels[$id] = t($key);
     }
+    $item = static fn(string $id): array => ['id' => $id, 'label' => msg_sticker_label($id), 'src' => msg_sticker_thumb($id)];
     $labels['stickerDir'] = MSG_STICKER_DIR;
-    $labels['stickerList'] = array_map(static fn(string $id): array => ['id' => $id, 'label' => msg_sticker_label($id)], MSG_STICKERS);
+    $labels['stickerList'] = array_map($item, MSG_STICKERS);
+    // Анімовані: спершу з написом мовою сторінки, потім інші (порядок усередині груп — як у MSG_STICKERS_ANIM).
+    $other = current_lang() === 'uk' ? '_en' : '_ua';
+    $anim = MSG_STICKERS_ANIM;
+    usort($anim, static fn(string $a, string $b): int => [str_contains($a, $other), array_search($a, MSG_STICKERS_ANIM, true)]
+        <=> [str_contains($b, $other), array_search($b, MSG_STICKERS_ANIM, true)]);
+    $labels['stickerAnim'] = array_map($item, $anim);
 
     return ' data-emoji="' . htmlspecialchars((string) json_encode($labels, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') . '"';
 }

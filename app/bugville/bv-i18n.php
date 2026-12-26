@@ -3,29 +3,28 @@
 declare(strict_types=1);
 
 /**
- * Багвіль — переклад гри мовою інтерфейсу сайту (перемикач UA/EN, app/lang-switch.php; мова — current_lang()).
+ * Багвіль — англійська версія гри (перемикач UA/EN, app/lang-switch.php; мова — current_lang()).
  *
- * Джерело всіх текстів гри — українська (шаблони сторінок, згенеровані сцени, рівні, звання, значки, іспити,
- * рейтинг, повідомлення в JS). Переклад — тією ж системою, що й решта сайту (app/translation-cache.php:
- * Google Translation + кеш, ручні виправлення source='manual' не перезаписуються), у таблиці bv_translations
- * (міграція № 43), ключ — sha1 українського тексту.
+ * Джерело всіх текстів гри — українська (шаблони сторінок, згенеровані сцени, звання, іспити, повідомлення в JS).
+ * Англійські — словник lang/bugville-en.php [текст українською => англійською], його пише редакція; автоперекладу
+ * немає. Раніше збережені переклади з таблиці bv_translations лишаються запасним джерелом (лише читання).
+ * Числа в текстах узагальнюються: «Крок 3 з 5» у словнику перекладає й «Крок 1 з 7» (bv_tr_shape()).
+ * Рядка нема ніде — гра показує український. Перевірка пропусків: php tools/bugville/tr-check.php.
  *
- *  - Сервер: bv_tr_ob() — перекладає готовий HTML сторінки гри (текстові вузли й атрибути alt/title/aria-label/
- *    placeholder/content), не чіпаючи <script>, <style>, <textarea>, data-* і елементів з translate="no" / lang="en".
- *    У сторінку вбудовується #bv-i18n (JSON): мова, словник рядків bugville.js, зворотний словник EN → UA.
- *  - Браузер: assets/js/bugville-i18n.js — перекладає те, що гра малює на льоту (сцени, підказки, повідомлення),
- *    і перемикає мову НА МІСЦІ на сторінці місії (стан сцени на сервері й у сторінці не скидається).
+ *  - Сервер: bv_tr_ob() — готовий HTML сторінки (текстові вузли й атрибути alt/title/aria-label/placeholder/content),
+ *    крім <script>, <style>, <textarea>, data-* і елементів з translate="no" / lang="en". У сторінку вбудовується
+ *    #bv-i18n (JSON): мова, словник рядків bugville.js, зворотний словник EN → UA.
+ *  - Браузер: assets/js/bugville-i18n.js — те, що гра малює на льоту, і перемикання мови НА МІСЦІ на сторінці місії.
  *    Невідомі рядки — дія 'tr' у public/bv-api.php → bv_tr_many().
  *
- * Логіка гри, відповіді й прогрес — мовонезалежні: сервер завжди працює з українськими варіантами, переклад —
- * лише шар показу. Тому зміна мови посеред рівня не міняє ні варіант, ні бали.
+ * Логіка гри, відповіді й прогрес — мовонезалежні: переклад — лише шар показу.
  */
 
 require_once __DIR__ . '/../translations.php';
 require_once __DIR__ . '/bv-config.php';
 
 const BV_TR_CYR = '/[А-ЩЬЮЯҐЄІЇа-щьюяґєії]/u';
-/** Найдовший рядок, який перекладаємо (символів) — довші лишаються як є. */
+/** Найдовший рядок, який шукаємо у словнику (символів). */
 const BV_TR_MAX_LEN = 2000;
 
 function bv_tr_lang(): string
@@ -39,76 +38,14 @@ function bv_tr_active(?string $lang = null): bool
 }
 
 /**
- * Глосарій: слова, які в реченнях мають перекладатися завжди однаково (або не перекладатися зовсім) —
- * назви гри, імена героїв і людей зі сцен (транслітерація, а не «Віра» → Faith), ігрові терміни
- * («поломка» = bug — гра вчить тестування). Регістр важливий: «Роман» — імʼя, «роман» — книжка.
- * @return array<string, string> українською => англійською (довші — першими)
- */
-function bv_tr_glossary(): array
-{
-    static $g = null;
-    if ($g !== null) {
-        return $g;
-    }
-    $g = [
-        'Багвілем' => 'Bugville', 'Багвілю' => 'Bugville', 'Багвіля' => 'Bugville', 'Багвілі' => 'Bugville', 'Багвіль' => 'Bugville',
-        'Гайкою' => 'Gaika', 'Гайці' => 'Gaika', 'Гайку' => 'Gaika', 'Гайки' => 'Gaika', 'Гайко' => 'Gaika', 'Гайка' => 'Gaika',
-        // Терміни з «~» підставляються англійською БЕЗ захисту — Google сам узгоджує артиклі («Це bug» → «It's a bug»).
-        // «поломка» — bug (усі відмінки; «поломки» частіше множина)
-        'Поломка' => '~Bug', 'поломка' => '~bug', 'поломку' => '~bug', 'поломці' => '~bug', 'поломкою' => '~bug',
-        'Поломки' => '~Bugs', 'поломки' => '~bugs', 'поломок' => '~bugs', 'поломкам' => '~bugs', 'поломками' => '~bugs', 'поломках' => '~bugs',
-        'Майстер Гайка' => 'Master Gaika', 'майстер Гайка' => 'Master Gaika', 'майстра Гайки' => 'Master Gaika’s',
-        'майстрові Гайці' => 'Master Gaika', 'майстру Гайці' => 'Master Gaika', 'майстром Гайкою' => 'Master Gaika',
-        // назви рівнів (з великої — у заголовках і назвах сторінок)
-        'Автомат' => '~Vending Machine', 'Пошта' => '~Post Office', 'Вокзал' => '~Station', 'Диспетчерська' => '~Control Room',
-        'Двійник' => '~Duplicate',
-        // «решта» в автоматі — здача (change), а не «the rest»
-        'Решта неправильна' => 'Wrong change', 'Решта' => '~Change', 'решта' => '~change', 'решту' => '~change', 'решти' => '~change',
-        'Видано' => '~Dispensed',
-        // назви рівнів у лапках
-        '«Автомат»' => '“Vending Machine”', '«Пошта»' => '“Post Office”', '«Бібліотека»' => '“Library”',
-        '«Ратуша»' => '“Town Hall”', '«Вокзал»' => '“Station”', '«Диспетчерська»' => '“Control Room”',
-        'Фактично' => '~Actual', 'фактично' => '~actual', 'Очікувано' => '~Expected', 'очікувано' => '~expected',
-    ];
-    $first = ['Олег' => 'Oleh', 'Марта' => 'Marta', 'Ліна' => 'Lina', 'Ірина' => 'Iryna', 'Тарас' => 'Taras', 'Софія' => 'Sofiia',
-        'Іван' => 'Ivan', 'Дана' => 'Dana', 'Петро' => 'Petro', 'Оксана' => 'Oksana', 'Марко' => 'Marko', 'Надія' => 'Nadiia',
-        'Роман' => 'Roman', 'Галина' => 'Halyna', 'Микола' => 'Mykola', 'Зоя' => 'Zoia', 'Андрій' => 'Andrii', 'Віра' => 'Vira',
-        'Ніна' => 'Nina', 'Ольга' => 'Olha', 'Тамара' => 'Tamara', 'Ганна' => 'Hanna', 'Марія' => 'Mariia', 'Ігор' => 'Ihor'];
-    // Прізвища, які й самі по собі — лише прізвища (у таблицях стоять окремо).
-    $sur = ['Коваль' => 'Koval', 'Мельник' => 'Melnyk', 'Ткач' => 'Tkach', 'Шевченко' => 'Shevchenko', 'Бойко' => 'Boiko',
-        'Кравець' => 'Kravets', 'Гончар' => 'Honchar', 'Лисенко' => 'Lysenko', 'Савчук' => 'Savchuk', 'Олійник' => 'Oliinyk'];
-    // Прізвища-слова («Вітер», «Гай») — лише після імені.
-    $surWord = ['Гай' => 'Hai', 'Лан' => 'Lan', 'Брід' => 'Brid', 'Вітер' => 'Viter', 'Зелена' => 'Zelena', 'Сонях' => 'Soniakh'];
-    foreach ($first as $fu => $fe) {
-        foreach ($surWord as $su => $se) {
-            $g[$fu . ' ' . $su] = $fe . ' ' . $se;
-        }
-    }
-    // Терміни з малої — і з великої літери (початок речення: «Поломок: 1 з 2»).
-    foreach ($g as $uk => $en) {
-        $f = mb_substr($uk, 0, 1);
-        if ($f !== mb_strtoupper($f)) {
-            $ukU = mb_strtoupper($f) . mb_substr($uk, 1);
-            $enU = str_starts_with($en, '~') ? '~' . ucfirst(substr($en, 1)) : ucfirst($en);
-            $g[$ukU] ??= $enU;
-        }
-    }
-    $g += $first + $sur;
-    uksort($g, static fn(string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
-
-    return $g;
-}
-
-/**
- * Ручні переклади (вичитані): app/bugville/lang/<мова>.php → [українською => переклад]. Мають пріоритет над кешем
- * і автоперекладом — назви рівнів, місій, звань, ігрові терміни («поломка» = bug), щоб гра звучала однаково.
+ * Словник гри мовою $lang: lang/bugville-<мова>.php → [українською => переклад].
  * @return array<string, string>
  */
 function bv_tr_manual(string $lang): array
 {
     static $cache = [];
     if (!isset($cache[$lang])) {
-        $f = __DIR__ . '/lang/' . preg_replace('/[^a-z]/', '', $lang) . '.php';
+        $f = __DIR__ . '/../../lang/bugville-' . preg_replace('/[^a-z]/', '', $lang) . '.php';
         $cache[$lang] = is_file($f) ? (array) require $f : [];
     }
 
@@ -116,99 +53,267 @@ function bv_tr_manual(string $lang): array
 }
 
 /**
- * Узгодження перекладу фрагмента з оригіналом: текст між тегами (<em>, <b>) Google перекладає як окреме речення —
- * додає крапку й велику літеру. Прибираємо, якщо їх не було в оригіналі.
+ * «Форма» тексту: числа замінені мітками \x03 — [форма, [числа по порядку]]. Числа всередині слів (H2O) не чіпаються.
+ * @return array{0: string, 1: list<string>}
  */
-function bv_tr_fit(string $src, string $tr): string
+function bv_tr_shape(string $text): array
 {
-    if ($tr === '') {
-        return $tr;
-    }
-    // Розділовий знак на початку фрагмента («. Внесіть…», «, і я…») Google відкидає — повертаємо.
-    if (preg_match('/^[.,;:!?…)»—–-]+\s*/u', $src, $lead) === 1 && preg_match('/^[.,;:!?…)"”—–-]/u', $tr) !== 1) {
-        $tr = strtr($lead[0], ['»' => '”']) . $tr;
-    }
-    if (preg_match('/[.!?…]$/u', $src) !== 1 && preg_match('/[^.]\.$/u', $tr) === 1) {
-        $tr = mb_substr($tr, 0, -1);
-    }
-    $f = mb_substr($src, 0, 1);
-    if ($f !== mb_strtoupper($f) && preg_match('/^\p{Lu}\p{Ll}/u', $tr) === 1 && preg_match('/^(I|I\'m|I\'ll|I\'ve|Bugville|Gaika|XP)\b/u', $tr) !== 1) {
-        $tr = mb_strtolower(mb_substr($tr, 0, 1)) . mb_substr($tr, 1);
+    $nums = [];
+    $shape = (string) preg_replace_callback('~(?<![\p{L}\d&#])\d+(?:[.,:]\d+)*(?![\p{L}\d])~u', static function (array $m) use (&$nums): string {
+        $nums[] = $m[0];
+
+        return "\x03";
+    }, $text);
+
+    return [$shape, $nums];
+}
+
+/**
+ * Словник за формами: форма => [переклад, числа зразка]. Лише зразки, де всі числа різні й кожне є в перекладі
+ * рівно один раз — інакше підстановка була б неоднозначною.
+ * @return array<string, array{0: string, 1: list<string>}>
+ */
+function bv_tr_shapes(string $lang): array
+{
+    static $cache = [];
+    if (!isset($cache[$lang])) {
+        $cache[$lang] = [];
+        foreach (bv_tr_manual($lang) as $src => $tr) {
+            if (preg_match('/\d/', (string) $src) !== 1) {
+                continue;
+            }
+            [$shape, $nums] = bv_tr_shape((string) $src);
+            [, $trNums] = bv_tr_shape($tr);
+            if ($nums === [] || count(array_unique($nums)) !== count($nums) || count($trNums) !== count($nums)
+                || array_diff($nums, $trNums) !== []) {
+                continue;
+            }
+            $cache[$lang][$shape] ??= [$tr, $nums];
+        }
     }
 
-    return $tr;
+    return $cache[$lang];
+}
+
+/** Переклад за формою (інші числа, той самий текст) або null. */
+function bv_tr_by_shape(string $text, string $lang): ?string
+{
+    if (preg_match('/\d/', $text) !== 1) {
+        return null;
+    }
+    [$shape, $nums] = bv_tr_shape($text);
+    $hit = bv_tr_shapes($lang)[$shape] ?? null;
+    if ($hit === null || count($hit[1]) !== count($nums)) {
+        return null;
+    }
+    $map = array_combine($hit[1], $nums);
+
+    return (string) preg_replace_callback('~(?<![\p{L}\d&#])\d+(?:[.,:]\d+)*(?![\p{L}\d])~u',
+        static fn(array $m): string => $map[$m[0]] ?? $m[0], $hit[0]);
+}
+
+/**
+ * Зразки зі вставками: «Порожнє поле «{a}»» => 'Empty “{a}” field'. Вставка (назва поля, товар, імʼя…) перекладається
+ * окремо тим самим словником; якщо для неї перекладу нема — рядок лишається українським цілком.
+ * @return list<array{0: string, 1: string, 2: list<string>, 3: int, 4: string}> [регулярка, переклад, імена вставок, довжина, сталий початок]; довші зразки — першими
+ */
+function bv_tr_templates(string $lang): array
+{
+    static $cache = [];
+    if (!isset($cache[$lang])) {
+        $list = [];
+        foreach (bv_tr_manual($lang) as $src => $tr) {
+            if (preg_match_all('~\{([a-z])\}~', (string) $src, $m) < 1) {
+                continue;
+            }
+            $re = preg_replace('~\\\\\{([a-z])\\\\\}~', '(?<$1>.+?)', preg_quote((string) $src, '~'));
+            $list[] = ['~^' . $re . '$~us', $tr, $m[1], mb_strlen((string) $src), (string) strstr((string) $src, '{', true)];
+        }
+        usort($list, static fn(array $a, array $b): int => $b[3] <=> $a[3]);
+        $cache[$lang] = $list;
+    }
+
+    return $cache[$lang];
+}
+
+/** Переклад за зразком зі вставками або null. */
+function bv_tr_by_template(string $text, string $lang, int $depth = 0): ?string
+{
+    if ($depth > 6) {
+        return null;
+    }
+    foreach (bv_tr_templates($lang) as [$re, $tr, $names, , $prefix]) {
+        if (($prefix !== '' && !str_starts_with($text, $prefix)) || preg_match($re, $text, $m) !== 1) {
+            continue;
+        }
+        $rep = [];
+        foreach ($names as $n) {
+            $v = bv_tr_one($m[$n], $lang, $depth + 1);
+            if ($v === null) {
+                continue 2;   // вставка невідома — пробуємо інший зразок
+            }
+            $rep['{' . $n . '}'] = $v;
+        }
+
+        return strtr($tr, $rep);
+    }
+
+    return null;
+}
+
+/**
+ * Ділить текст за роздільником поза лапками «…» і тегами: '. ' — межі речень, інакше — рядок-роздільник.
+ * @return list<string> частини (для речень — разом зі своїм розділовим знаком)
+ */
+function bv_tr_split(string $text, string $sep): array
+{
+    $parts = [];
+    $buf = '';
+    $q = 0;
+    $tag = 0;
+    $open = 0;
+    $chars = mb_str_split($text);
+    $sl = mb_strlen($sep);
+    $n = count($chars);
+    for ($i = 0; $i < $n; $i++) {
+        $c = $chars[$i];
+        if ($c === '<') {
+            $tag++;
+            $open += ($chars[$i + 1] ?? '') === '/' ? -1 : (implode('', array_slice($chars, $i, 3)) === '<br' ? 0 : 1);
+        } elseif ($c === '>') {
+            $tag = max(0, $tag - 1);
+        } elseif ($c === '«') {
+            $q++;
+        } elseif ($c === '»') {
+            $q = max(0, $q - 1);
+        }
+        if ($q === 0 && $tag === 0 && $open <= 0) {
+            if ($sep === '. ') {
+                if (in_array($c, ['.', '!', '?', '…'], true) && ($chars[$i + 1] ?? '') === ' '
+                    && preg_match('/^[\p{Lu}\d«<]/u', $chars[$i + 2] ?? '') === 1) {
+                    $parts[] = $buf . $c;
+                    $buf = '';
+                    $i++;
+                    continue;
+                }
+            } elseif ($c === mb_substr($sep, 0, 1) && implode('', array_slice($chars, $i, $sl)) === $sep) {
+                $parts[] = $buf;
+                $buf = '';
+                $i += $sl - 1;
+                continue;
+            }
+        }
+        $buf .= $c;
+    }
+    $parts[] = $buf;
+
+    return $parts;
+}
+
+/**
+ * Складений текст: кілька речень, перелік «дія → дія», «а; б», «а · б», «Підпис: значення», «“а”, “б”». Кожна частина
+ * має бути у словнику — інакше null (увесь рядок лишається українським, а не мішаниною).
+ */
+function bv_tr_composed(string $text, string $lang, int $depth): ?string
+{
+    if ($depth > 6) {
+        return null;
+    }
+    foreach (['. ' => ' ', ' → ' => ' → ', ' › ' => ' › ', '; ' => '; ', ' · ' => ' · ', ' + ' => ' + ', ' — ' => ' — ', ', ' => ', ', ' і ' => ' and ', ' та ' => ' and '] as $sep => $glue) {
+        $parts = bv_tr_split($text, $sep);
+        if (count($parts) < 2) {
+            continue;
+        }
+        $out = [];
+        foreach ($parts as $p) {
+            $v = bv_tr_one($p, $lang, $depth + 1);
+            if ($v === null) {
+                continue 2;
+            }
+            $out[] = $v;
+        }
+
+        return implode($glue, $out);
+    }
+    if (preg_match('/^([✓✗›↳] ?|\d+\.\d+\.? (?=[\p{Lu}«]))(.+)$/us', $text, $m) === 1) {   // «✓ …», «10.2 Назва місії»
+        $v = bv_tr_one($m[2], $lang, $depth + 1);
+
+        return $v === null ? null : $m[1] . $v;
+    }
+    if (preg_match('/^(\p{Lu}[\p{Ll}ʼ]+)([ -])(\p{Lu}[\p{Ll}ʼ]+)$/u', $text, $m) === 1) {   // імʼя й прізвище, подвійне імʼя
+        $a = bv_tr_manual($lang)[$m[1]] ?? null;
+        $b = bv_tr_manual($lang)[$m[3]] ?? null;
+        if ($a !== null && $b !== null) {
+            return $a . $m[2] . $b;
+        }
+    }
+    if (preg_match('/^«(.+)»$/us', $text, $m) === 1 && count(bv_tr_split('«' . $m[1] . '»', ' ')) >= 1) {
+        $v = bv_tr_one($m[1], $lang, $depth + 1);
+
+        return $v === null ? null : '“' . $v . '”';
+    }
+    if (preg_match('/^(.+?)([.!?…:])$/us', $text, $m) === 1) {
+        $v = bv_tr_one($m[1], $lang, $depth + 1);
+
+        return $v === null ? null : $v . $m[2];
+    }
+    $parts = bv_tr_split($text, ': ');
+    if (count($parts) === 2) {
+        $k = bv_tr_one($parts[0], $lang, $depth + 1);
+        $v = $k === null ? null : bv_tr_one($parts[1], $lang, $depth + 1);
+
+        return $v === null ? null : $k . ': ' . $v;
+    }
+
+    return null;
+}
+
+/** «{a} coin~» → «1 coin» / «5 coins»: знак ~ після слова — множина за останнім числом перед ним. */
+function bv_tr_plural(string $s): string
+{
+    while (($p = strpos($s, '~')) !== false) {
+        $one = preg_match('/(\d[\d.,]*)\D*$/u', substr($s, 0, $p), $m) === 1 && rtrim($m[1], '.,') === '1';
+        $s = substr($s, 0, $p) . ($one ? '' : 's') . substr($s, $p + 1);
+    }
+
+    return $s;
+}
+
+/**
+ * Дані, а не слова: телефон із літерами замість цифр (050абв8879, 8З), задовге «БББББ» — лишаються як є;
+ * номери «В2» і «ТК-7» — латинкою. «200 грн» чи «3 шт.» сюди не підходить: літери мають стояти впритул до цифр.
+ */
+function bv_tr_data(string $text): ?string
+{
+    if (preg_match('/^(В|ТК-)(\d+)$/u', $text, $m) === 1) {
+        return ($m[1] === 'В' ? 'B' : 'TC-') . $m[2];
+    }
+
+    return preg_match('/^(?=.*\d)[+\d\s().-]*(?:\d\p{L}{1,3}|\p{L}{1,3}\d)[\d\s-]*\p{L}{0,2}$|^(\p{Lu})\1{4,}$/u', $text) === 1 ? $text : null;
+}
+
+/** Один рядок лише зі словника: точний → за формою → за зразком → складений. Без кирилиці — як є. */
+function bv_tr_one(string $text, string $lang, int $depth = 0): ?string
+{
+    static $memo = [];
+    if (preg_match(BV_TR_CYR, $text) !== 1) {
+        return $text;
+    }
+    if (array_key_exists($text, $memo[$lang] ?? [])) {
+        return $memo[$lang][$text];
+    }
+    if (preg_match('/\s\s|[\n\t]/u', $text) === 1) {   // переноси й відступи шаблону сторінки
+        return $memo[$lang][$text] = bv_tr_one((string) preg_replace('/\s+/u', ' ', $text), $lang, $depth);
+    }
+    $tr = bv_tr_manual($lang)[$text] ?? bv_tr_by_shape($text, $lang) ?? bv_tr_by_template($text, $lang, $depth) ?? bv_tr_composed($text, $lang, $depth) ?? bv_tr_data($text);
+
+    return $memo[$lang][$text] = $tr === null ? null : bv_tr_plural($tr);
 }
 
 /** Ключ кешу: sha1 оригіналу без крайових пробілів. */
 function bv_tr_hash(string $text): string
 {
     return sha1($text);
-}
-
-/**
- * Денний бюджет символів, що йдуть на автопереклад (захист від накрутки витрат API). true — можна.
- * Лічильник — mp_rate_limits (вікно = доба UTC). Немає таблиці — дозволяємо (як bv_rate_hit).
- */
-function bv_tr_budget_take(PDO $pdo, int $chars): bool
-{
-    $limit = (int) (bv_cfg('bugville_tr_daily_chars') ?? 400000);
-    if ($limit <= 0) {
-        return false;
-    }
-    $day = gmdate('Y-m-d 00:00:00');
-    $hash = hash('sha256', 'bv_tr_day|all');
-    try {
-        $st = $pdo->prepare('SELECT hits FROM mp_rate_limits WHERE key_hash = :k AND action = :a AND window_start = :w');
-        $st->execute([':k' => $hash, ':a' => 'bv_tr_day', ':w' => $day]);
-        if ((int) $st->fetchColumn() + $chars > $limit) {
-            return false;
-        }
-        $pdo->prepare('INSERT INTO mp_rate_limits (key_hash, action, window_start, hits) VALUES (:k, :a, :w, :n)
-                       ON DUPLICATE KEY UPDATE hits = hits + :n2')->execute([':k' => $hash, ':a' => 'bv_tr_day', ':w' => $day, ':n' => $chars, ':n2' => $chars]);
-
-        return true;
-    } catch (Throwable $e) {
-        error_log('[bugville] tr budget unavailable: ' . get_class($e));
-
-        return true;
-    }
-}
-
-/** Текст → HTML для Google (format=html): екранування + імена гри в <span translate="no">. */
-function bv_tr_prepare(string $text): string
-{
-    static $re = null;
-    $g = bv_tr_glossary();
-    $re ??= '/(?<![\p{L}ʼ\'])(' . implode('|', array_map(static fn(string $k): string => preg_quote($k, '/'), array_keys($g))) . ')(?![\p{L}ʼ\'])/u';
-    $h = htmlspecialchars($text, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8');
-
-    return (string) preg_replace_callback($re, static function (array $m) use ($g): string {
-        $en = $g[$m[1]];
-
-        return str_starts_with($en, '~') ? htmlspecialchars(substr($en, 1), ENT_NOQUOTES)
-            : '<span translate="no" data-g="1">' . htmlspecialchars($en, ENT_NOQUOTES) . '</span>';
-    }, $h);
-}
-
-/** Пробіли всередині лапок, які Google лишає навколо захищених слів: «" Wrong change "» → «"Wrong change"». */
-function bv_tr_quotes(string $t): string
-{
-    $t = (string) preg_replace_callback('~"([^"<>]*)"~u', static fn(array $m): string => '"' . trim($m[1]) . '"', $t);
-
-    return (string) preg_replace_callback('~“([^”<>]*)”~u', static fn(array $m): string => '“' . trim($m[1]) . '”', $t);
-}
-
-/** Відповідь Google (HTML) → звичайний текст. */
-function bv_tr_finish(string $html): string
-{
-    $t = (string) preg_replace('~<span translate="no"(?: data-g="1")?>\s*(.*?)\s*</span>(\s+(?=[.,!?;:)»]))?~su', '$1', $html);
-    $t = strip_tags($t);
-
-    $t = html_entity_decode($t, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-    // Українські лапки «…» → англійські “…” (Google лишає «» і вставляє пробіли всередині).
-    $t = (string) preg_replace(['/«\s*/u', '/\s*»/u'], ['“', '”'], $t);
-
-    return trim(bv_tr_quotes($t));
 }
 
 /** Рядкові теги, разом з якими речення перекладається цілим (а не шматками між тегами). */
@@ -250,107 +355,34 @@ function bv_tr_tokens(string $html): array
     return $out;
 }
 
-/** HTML-фрагмент → для Google: глосарій лише в тексті поза translate="no"; lang="en" теж не перекладати. */
-function bv_tr_prepare_html(string $html): string
-{
-    $out = '';
-    $depth = 0;   // усередині translate="no"
-    $stack = [];
-    foreach (bv_tr_tokens($html) as $tk) {
-        if ($tk[0] === 't') {
-            $out .= $depth > 0 ? $tk[1] : bv_tr_prepare(html_entity_decode($tk[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-        } elseif ($tk[0] === 'o') {
-            $no = preg_match('~\stranslate="no"|\slang="en"~i', $tk[2]) === 1;
-            $out .= '<' . $tk[1] . ($no ? ' translate="no"' : '') . '>';
-            if ($tk[1] !== 'br') {
-                $stack[] = $no;
-                $depth += $no ? 1 : 0;
-            }
-        } else {
-            $out .= '</' . $tk[1] . '>';
-            $no = array_pop($stack) ?? false;
-            $depth -= $no ? 1 : 0;
-        }
-    }
-
-    return $out;
-}
-
 /**
- * Відповідь Google для HTML-фрагмента → безпечний HTML: теги беруться з ОРИГІНАЛУ (за іменем і порядком), текст
- * екранується наново. Так у переклад не потрапить жоден чужий тег чи атрибут. null — теги не зійшлися.
- */
-function bv_tr_finish_html(string $tr, string $src): ?string
-{
-    $tr = (string) preg_replace('~<span translate="no" data-g="1">\s*(.*?)\s*</span>(\s+(?=[.,!?;:)»]))?~su', '$1', $tr);
-    $orig = [];
-    foreach (bv_tr_tokens($src) as $tk) {
-        if ($tk[0] === 'o') {
-            $orig[$tk[1]][] = $tk[2];
-        }
-    }
-    $out = '';
-    $open = [];
-    foreach (bv_tr_tokens($tr) as $tk) {
-        if ($tk[0] === 't') {
-            $t = html_entity_decode($tk[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
-            $t = (string) preg_replace(['/«\s*/u', '/\s*»/u'], ['“', '”'], $t);
-            $out .= htmlspecialchars(bv_tr_quotes($t), ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        } elseif ($tk[0] === 'o') {
-            if (empty($orig[$tk[1]])) {
-                return null;
-            }
-            $out .= array_shift($orig[$tk[1]]);
-            if ($tk[1] !== 'br') {
-                $open[] = $tk[1];
-            }
-        } else {
-            if (array_pop($open) !== $tk[1]) {
-                return null;
-            }
-            $out .= '</' . $tk[1] . '>';
-        }
-    }
-    if ($open !== [] || array_filter($orig) !== []) {
-        return null;
-    }
-    // Google ставить пробіл між закритим тегом і розділовим знаком: «<em>бреше</em> .»
-    $out = (string) preg_replace('~(</[a-z]+>)\s+(?=[.,!?;:)])~', '$1', $out);
-    // …і пробіли між лапками та виділенням: «" <b>Решта</b> "» → «"<b>Решта</b>"».
-    $out = (string) preg_replace(['~(^|\s)(["“])\s+(?=<[a-z])~', '~(</[a-z]+>)\s+(["”])(?=$|[\s.,!?;:)])~'], ['$1$2', '$1$2'], $out);
-
-    return trim($out);
-}
-
-/**
- * Переклад кількох рядків. Повертає [оригінал => переклад] лише для перекладених (решту викликач лишає як є).
- * Рядки без кирилиці, порожні й задовгі пропускаються. $api = false — лише з кешу (без звернень до Google).
+ * Переклад кількох рядків: словник → словник за формою (інші числа) → раніше збережені переклади (bv_translations).
+ * Повертає [оригінал => переклад] лише для знайдених; решту викликач лишає українською.
  *
  * @param list<string> $texts
  * @return array<string, string>
  */
-function bv_tr_many(array $texts, ?string $lang = null, bool $api = true): array
+function bv_tr_many(array $texts, ?string $lang = null): array
 {
     $lang = $lang ?? bv_tr_lang();
     if (!bv_tr_active($lang)) {
         return [];
     }
+    $out = [];
     $want = [];
     foreach ($texts as $t) {
         $t = trim((string) $t);
-        if ($t !== '' && mb_strlen($t) <= BV_TR_MAX_LEN && preg_match(BV_TR_CYR, $t) === 1) {
-            $want[bv_tr_hash($t)] = $t;
+        if ($t === '' || isset($out[$t]) || mb_strlen($t) > BV_TR_MAX_LEN || preg_match(BV_TR_CYR, $t) !== 1) {
+            continue;
         }
-    }
-    if ($want === []) {
-        return [];
-    }
-    $out = [];
-    $manual = bv_tr_manual($lang);
-    foreach ($want as $h => $t) {
-        if (isset($manual[$t])) {
-            $out[$t] = $manual[$t];
-            unset($want[$h]);
+        $tr = bv_tr_one($t, $lang);
+        if ($tr !== null && $tr !== '') {
+            $out[$t] = $tr;
+        } else {
+            $want[bv_tr_hash($t)] = $t;
+            if (isset($GLOBALS['BV_TR_LOG'])) {
+                $GLOBALS['BV_TR_LOG'][$t] = true;   // tools/bugville/tr-check.php
+            }
         }
     }
     if ($want === []) {
@@ -365,38 +397,7 @@ function bv_tr_many(array $texts, ?string $lang = null, bool $api = true): array
             foreach ($st->fetchAll(PDO::FETCH_KEY_PAIR) as $h => $tr) {
                 if (isset($want[$h]) && trim((string) $tr) !== '') {
                     $out[$want[$h]] = (string) $tr;
-                    unset($want[$h]);
                 }
-            }
-        }
-        if ($want === [] || !$api) {
-            return $out;
-        }
-        $chars = array_sum(array_map('mb_strlen', $want));
-        if (!bv_tr_budget_take($pdo, $chars)) {
-            error_log('[bugville] tr daily budget exhausted');
-
-            return $out;
-        }
-        $ins = $pdo->prepare("INSERT INTO bv_translations (text_hash, lang, source_text, translated_text, source)
-                              VALUES (:h, :l, :s, :t, 'auto')
-                              ON DUPLICATE KEY UPDATE translated_text = IF(source = 'manual', translated_text, VALUES(translated_text)),
-                                                      source_text = VALUES(source_text)");
-        foreach (array_chunk($want, 100, true) as $chunk) {
-            $res = google_translate_batch(array_map(static fn(string $t): string => bv_tr_is_html($t) ? bv_tr_prepare_html($t) : bv_tr_prepare($t),
-                array_values($chunk)), $lang, translation_source_lang(), 'html');
-            if ($res === null) {
-                break;   // мережа / ключ — показуємо оригінал, наступний запит спробує ще раз
-            }
-            $i = 0;
-            foreach ($chunk as $h => $src) {
-                $g = (string) ($res[$i++] ?? '');
-                $tr = bv_tr_is_html($src) ? (string) bv_tr_finish_html($g, $src) : bv_tr_fit($src, bv_tr_finish($g));
-                if ($tr === '') {
-                    continue;
-                }
-                $ins->execute([':h' => $h, ':l' => $lang, ':s' => $src, ':t' => $tr]);
-                $out[$src] = $tr;
             }
         }
     } catch (Throwable $e) {
@@ -426,7 +427,7 @@ function bv_tr_js_literals(): array
         return $list;
     }
     $src = (string) @file_get_contents(dirname(__DIR__, 2) . '/public/assets/js/bugville.js');
-    $src = (string) preg_replace('~^\s*//.*$|/\*.*?\*/~msu', '', $src);   // коментарі
+    $src = (string) preg_replace('~^[ \t]*//[^\r\n]*|/\*.*?\*/~msu', '', $src);   // коментарі
     preg_match_all("~'((?:[^'\\\\\\n]|\\\\.)*)'~u", $src, $m);
     $list = [];
     foreach ($m[1] as $lit) {
@@ -645,7 +646,7 @@ function bv_tr_config_json(string $lang, array $rev = []): string
 {
     $cfg = ['lang' => $lang, 'src' => translation_source_lang(), 'map' => (object) [], 'rev' => (object) $rev];
     if (bv_tr_active($lang)) {
-        $cfg['map'] = (object) bv_tr_many(bv_tr_js_literals(), $lang, false);
+        $cfg['map'] = (object) bv_tr_many(bv_tr_js_literals(), $lang);
     }
 
     return (string) json_encode($cfg, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);

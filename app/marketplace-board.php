@@ -437,6 +437,7 @@ function mpb_select_sql(?PDO $pdo = null): string
             FROM mp_listings l
             LEFT JOIN mp_sellers s ON s.id = l.seller_id
             LEFT JOIN mp_listing_translations tc ON tc.listing_id = l.id AND tc.lang = :lang
+                AND (tc.is_auto = 0 OR EXISTS (SELECT 1 FROM mp_sellers sp WHERE sp.id = l.seller_id AND sp.is_platform = 1))
             LEFT JOIN mp_listing_translations ts ON ts.listing_id = l.id AND ts.lang = l.source_lang";
 }
 
@@ -535,6 +536,7 @@ function mpb_search(PDO $pdo, string $lang, array $f, int $page): array
     $whereSql = implode(' AND ', $where);
     $from = ($geoJoin !== '' ? $geoJoin : 'FROM mp_listings l') . "
              LEFT JOIN mp_listing_translations tc ON tc.listing_id = l.id AND tc.lang = :lang
+                AND (tc.is_auto = 0 OR EXISTS (SELECT 1 FROM mp_sellers sp WHERE sp.id = l.seller_id AND sp.is_platform = 1))
              LEFT JOIN mp_listing_translations ts ON ts.listing_id = l.id AND ts.lang = l.source_lang
              WHERE $whereSql AND COALESCE(NULLIF(tc.title, ''), ts.title) IS NOT NULL";
 
@@ -556,7 +558,7 @@ function mpb_search(PDO $pdo, string $lang, array $f, int $page): array
             ORDER BY $order LIMIT " . MPB_PER_PAGE . ' OFFSET ' . (($page - 1) * MPB_PER_PAGE);
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params + [':lang' => $lang]);
-    $rows = mp_attach_categories($pdo, mpb_auto_translate($pdo, $stmt->fetchAll(PDO::FETCH_ASSOC), $lang), $lang);
+    $rows = mp_attach_categories($pdo, $stmt->fetchAll(PDO::FETCH_ASSOC), $lang);
     // Вакансії/курси/послуги компаній — власний вигляд картки (app/listing.php); решта — картка оголошення.
     $lstIds = [];
     foreach ($rows as $r) {
@@ -596,12 +598,6 @@ function mpb_categories(PDO $pdo, string $lang, ?string $section = null): array
     return $out;
 }
 
-/** Автопереклад оголошень дошки (заголовок і описи) — див. mp_auto_translate() в app/marketplace.php. */
-function mpb_auto_translate(PDO $pdo, array $rows, string $lang): array
-{
-    return mp_auto_translate($pdo, $rows, $lang, ['title', 'short_desc', 'full_desc']);
-}
-
 /** Оголошення за id з текстами (без контактів) — будь-який статус; видимість перевіряє викликач. */
 function mpb_listing(PDO $pdo, int $id, string $lang): ?array
 {
@@ -611,7 +607,6 @@ function mpb_listing(PDO $pdo, int $id, string $lang): ?array
     if ($row === false) {
         return null;
     }
-    $row = mpb_auto_translate($pdo, [$row], $lang)[0];
     $row = mp_attach_categories($pdo, [$row], $lang)[0];
     $row['photos'] = mpb_photos($pdo, $id);
 
@@ -633,21 +628,21 @@ function mpb_seller_other(PDO $pdo, int $sellerId, int $exceptId, string $lang, 
     );
     $stmt->execute([':lang' => $lang, ':sid' => $sellerId, ':ex' => $exceptId]);
 
-    return mp_attach_categories($pdo, mpb_auto_translate($pdo, $stmt->fetchAll(PDO::FETCH_ASSOC), $lang), $lang);
+    return mp_attach_categories($pdo, $stmt->fetchAll(PDO::FETCH_ASSOC), $lang);
 }
 
-/** Лічильник переглядів: не частіше 1 разу на сесію на оголошення; власник не рахується. */
+/** Лічильник переглядів: не частіше 1 разу на сесію на оголошення; власник і боти не рахуються. Після analytics_log_view(). */
 function mpb_count_view(PDO $pdo, int $id, ?int $sellerUserId): void
 {
-    if ($sellerUserId !== null && $sellerUserId === auth_user_id()) {
+    require_once __DIR__ . '/analytics.php';
+    if (analytics_device_class() === 'bot' || ($sellerUserId !== null && $sellerUserId === auth_user_id())) {
         return;
     }
     if (!empty($_SESSION['mpb_viewed'][$id])) {
         return;
     }
     $_SESSION['mpb_viewed'][$id] = 1;
-    $stmt = $pdo->prepare('UPDATE mp_listings SET views_count = views_count + 1 WHERE id = :id');
-    $stmt->execute([':id' => $id]);
+    analytics_count_listing($pdo, 'b', $id);
 }
 
 // =========================================================================
@@ -1070,9 +1065,7 @@ function mpb_save_listing(PDO $pdo, array $d, ?array $existing, int $userId, int
              ON DUPLICATE KEY UPDATE title = VALUES(title), short_desc = VALUES(short_desc), full_desc = VALUES(full_desc), is_auto = 0"
         );
         $tr->execute([':id' => $id, ':lang' => $textLang, ':t' => $d['title'], ':s' => $d['short_desc'], ':f' => $d['full_desc'] !== '' ? $d['full_desc'] : null]);
-        // Текст змінено — старі автопереклади видаляємо; при наступному перегляді перекладуться заново.
-        $pdo->prepare('DELETE FROM mp_listing_translations WHERE listing_id = :id AND lang <> :lang AND is_auto = 1')
-            ->execute([':id' => $id, ':lang' => $textLang]);
+        // Збережений текст іншою мовою не чіпаємо: у користувачів він не показується, у платформи EN редагують окремо.
 
         // Категорії: замінюємо набір
         $pdo->prepare('DELETE FROM mp_listing_categories WHERE listing_id = :id')->execute([':id' => $id]);

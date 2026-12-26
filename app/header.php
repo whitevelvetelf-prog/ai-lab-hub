@@ -29,8 +29,17 @@ if (!function_exists('css_asset')) {
     }
 }
 
+if (!function_exists('lang_hreflang_tags') && is_file(__DIR__ . '/lang-switch.php')) {
+    require_once __DIR__ . '/lang-switch.php';
+}
+// SEO: <link rel="alternate" hreflang> для всіх увімкнених мов + x-default (app/lang-switch.php).
+if (function_exists('lang_hreflang_tags')) {
+    echo lang_hreflang_tags();
+}
+
 ?>
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
+<style>.lang-only-note{display:inline-block;margin:6px 0;padding:3px 10px;border:1px solid rgba(251,191,36,.5);border-radius:999px;background:rgba(251,191,36,.12);font-size:.78rem;line-height:1.4}</style>
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#2116ad">
 <link rel="apple-touch-icon" href="/icons/icon-180.png">

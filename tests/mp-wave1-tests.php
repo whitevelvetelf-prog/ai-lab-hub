@@ -468,8 +468,14 @@ try {
     echo "== Статистика\n";
     $views = static fn(int $id): int => (int) $pdo->query("SELECT COALESCE(SUM(views),0) FROM mp_listing_views_daily WHERE listing_id = $id")->fetchColumn();
     $v0 = $views($A1);
-    http($base . '/marketplace-offer.php?id=' . $A1);
-    ok($views($A1) === $v0 + 1, 'гість (нова сесія без cookie): +1');
+    $guest = implode("\n", array_filter(http($base . '/marketplace-offer.php?id=' . $A1), 'is_string'));
+    ok($views($A1) === $v0, 'гість: до підтвердження браузера не рахується');
+    preg_match('~v:"([0-9a-z.]+)"~', $guest, $seen);
+    foreach ([1, 2] as $ignored) {
+        file_get_contents($base . '/seen.php', false, stream_context_create(['http' => ['method' => 'POST',
+            'header' => "Content-Type: application/x-www-form-urlencoded\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0) Chrome/140", 'content' => 'v=' . ($seen[1] ?? '')]]));
+    }
+    ok($views($A1) === $v0 + 1, 'гість після підтвердження (навіть повторного): +1');
     http($base . '/marketplace-offer.php?id=' . $A1, ['ua' => 'Mozilla/5.0 (compatible; Googlebot/2.1)']);
     ok($views($A1) === $v0 + 1, 'бот за User-Agent не рахується');
     http($base . '/marketplace-offer.php?id=' . $A1, ['head' => true]);

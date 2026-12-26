@@ -70,7 +70,7 @@ try {
     $csrf = $csrfOf($html);
     check($csrf !== '' && str_contains($html, 'id="bv-game"'), 'сторінка 1.5 відкривається, є оболонка гри');
     check(!preg_match('/"bugs"|bug_notes|"kinds"|seed/i', $html), 'HTML без правил варіанта');
-    preg_match_all('~(?:src|href)="(https?:)?//([^/"]+)~i', $html, $ext);
+    preg_match_all('~(?:src|href)="(https?:)?//(?!ailabhub-directory\.com/)([^/"]+)~i', $html, $ext);
     check($ext[2] === [], 'жодного зовнішнього src / href');
     $css = page($jar, $base . '/assets/css/bugville.css');
     check(str_contains($css, '../fonts/bugville/nunito-cyrillic-400-normal.woff2') && !preg_match('~fonts\.googleapis|fonts\.gstatic|https?://~i', $css),

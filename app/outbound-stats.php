@@ -216,11 +216,15 @@ function outbound_site_summary(PDO $pdo, int $days = 30): array
     };
 
     $views = $q('SELECT COUNT(*) AS v, COUNT(DISTINCT session_hash) AS s,
-                        SUM(device_class = \'bot\') AS bot_v,
-                        COUNT(DISTINCT CASE WHEN device_class = \'bot\' THEN session_hash END) AS bot_s,
+                        SUM(device_class IN (\'bot\', \'hidden\')) AS bot_v,
+                        COUNT(DISTINCT CASE WHEN device_class IN (\'bot\', \'hidden\') THEN session_hash END) AS bot_s,
                         SUM(device_class IS NULL) AS unknown_v
                    FROM page_views WHERE viewed_at >= :f', [':f' => $from])[0];
-    $humanSql = "viewed_at >= :f AND (device_class IS NULL OR device_class <> 'bot')";
+    // Боти з 25.12.2026 — у лічильнику page_views_bots.
+    $botCounter = site_stats_bot_counter($pdo, $from, gmdate('Y-m-d H:i:s', time() + 1));
+    $views['v'] = (int) $views['v'] + $botCounter;
+    $views['bot_v'] = (int) $views['bot_v'] + $botCounter;
+    $humanSql = "viewed_at >= :f AND (device_class IS NULL OR device_class NOT IN ('bot', 'hidden'))";
     $human = $q("SELECT COUNT(*) AS v, COUNT(DISTINCT session_hash) AS s FROM page_views WHERE {$humanSql}", [':f' => $from])[0];
 
     $langs = $q("SELECT lang, COUNT(*) AS n FROM page_views WHERE {$humanSql} AND lang IS NOT NULL AND lang <> '' GROUP BY lang ORDER BY n DESC LIMIT 5", [':f' => $from]);

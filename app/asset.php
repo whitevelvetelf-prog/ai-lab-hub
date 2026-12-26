@@ -187,7 +187,11 @@ function ast_licenses(PDO $pdo): array
 
 function ast_license_title(array $lic, string $lang): string
 {
-    return (string) ($lang === 'en' ? $lic['title_en'] : $lic['title_uk']);
+    if (!function_exists('tr_pair')) {
+        return (string) ($lang === 'en' ? $lic['title_en'] : $lic['title_uk']);
+    }
+
+    return tr_pair([(string) $lic['title_uk'], (string) $lic['title_en']], $lang === 'uk' ? current_lang() : $lang);
 }
 
 /** Чи можна завантажити оригінал: ліцензія дозволяє й автор дозволив (view_only / commercial_paid — ніколи). */
@@ -769,11 +773,13 @@ function ast_select_sql(): string
                    s.display_name AS seller_name, s.user_id AS seller_user_id,
                    COALESCE(NULLIF(tc.title, ''), ts.title) AS title,
                    COALESCE(NULLIF(tc.full_desc, ''), ts.full_desc) AS full_desc,
+                   IF(tc.title IS NULL OR tc.title = '', l.source_lang, tc.lang) AS text_lang,
                    a.*
             FROM mp_listings l
             JOIN mp_assets a ON a.listing_id = l.id
             LEFT JOIN mp_sellers s ON s.id = l.seller_id
             LEFT JOIN mp_listing_translations tc ON tc.listing_id = l.id AND tc.lang = :lang
+                AND (tc.is_auto = 0 OR EXISTS (SELECT 1 FROM mp_sellers sp WHERE sp.id = l.seller_id AND sp.is_platform = 1))
             LEFT JOIN mp_listing_translations ts ON ts.listing_id = l.id AND ts.lang = l.source_lang";
 }
 
@@ -1400,8 +1406,8 @@ function ast_license_badge(PDO $pdo, string $code): string
         return '';
     }
 
-    return '<span class="ast-license" title="' . ast_e(ast_lang() === 'en' ? $lic['summary_en'] : $lic['summary_uk']) . '">'
-        . '<span aria-hidden="true">' . ast_e($lic['icon']) . '</span> ' . ast_e(ast_license_title($lic, ast_lang())) . '</span>';
+    return '<span class="ast-license" title="' . ast_e(tr_pair([(string) $lic['summary_uk'], (string) $lic['summary_en']])) . '">'
+        . '<span aria-hidden="true">' . ast_e($lic['icon']) . '</span> ' . ast_e(ast_license_title($lic, current_lang())) . '</span>';
 }
 
 /** Картка активу у списку (превʼю — підписана адреса, alt обов'язковий). */

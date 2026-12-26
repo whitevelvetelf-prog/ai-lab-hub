@@ -39,7 +39,7 @@ if ($offer === null) {
     $k = $kind?->fetch(PDO::FETCH_ASSOC);
     if (is_array($k) && mpt_is_lst($k)) {
         require_once __DIR__ . '/../app/listing.php';
-        header('Location: /' . lst_url($k), true, 301);
+        header('Location: ' . lang_canonical('/' . lst_url($k)), true, 301); // ?lang= зберігається
         exit;
     }
     mp_not_found();
@@ -53,8 +53,6 @@ $cover = mp_cover_url($offer['cover_image'] ?? null);
 social_og(['title' => (string) $offer['title'] . ' — AI LAB HUB', 'description' => (string) ($offer['short_desc'] ?? ''),
     'type' => 'article'] + ($cover !== null ? ['image' => $cover, 'image_large' => true] : []));
 $skill = mp_skill_text($offer['skill_level'] ?? null);
-$fallbackLang = (string) $offer['text_lang'] !== $lang ? (string) $offer['text_lang'] : null;
-$langNames = active_languages();
 
 $facts = [];
 if (!empty($offer['platform'])) {
@@ -101,11 +99,7 @@ $blocks = [
         <p class="mp-card__tag"><span class="mp-card__tag--platform"><?= mp_e(t('mpt_from_platform')) ?></span></p>
         <h1 class="mp-title"><?= mp_e($offer['title']) ?></h1>
 
-        <?php if ($fallbackLang !== null): ?>
-            <p class="mp-note"><?= mp_e(sprintf(t('mp_original_lang'), $langNames[$fallbackLang] ?? strtoupper($fallbackLang))) ?></p>
-        <?php elseif ((int) ($offer['text_is_auto'] ?? 0) === 1): ?>
-            <p class="mp-note"><?= mp_e(t('mp_solution_auto_translated')) ?></p>
-        <?php endif; ?>
+        <?= lang_only_note((string) $offer['text_lang']) ?>
 
         <?php if ($cover !== null): ?>
             <img class="mp-offer__cover" src="<?= mp_e($cover) ?>" alt="<?= mp_e($offer['title']) ?>">

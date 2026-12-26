@@ -29,8 +29,8 @@
     var i18n = window.PWA_I18N || {};
 
     var standaloneQuery = window.matchMedia ? window.matchMedia('(display-mode: standalone)') : null;
-    // Межа мобільної шапки — та сама, що в app/footer.php (@media max-width: 768px).
-    var mobileQuery = window.matchMedia ? window.matchMedia('(max-width: 768px)') : null;
+    // Межа компактної шапки (кнопка «Додаток» — у меню) — та сама, що в app/footer.php ($hdrMq).
+    var mobileQuery = window.matchMedia ? window.matchMedia('(max-width: 768px), (max-height: 800px)') : null;
 
     function isStandalone() {
         return (standaloneQuery && standaloneQuery.matches) || window.navigator.standalone === true;

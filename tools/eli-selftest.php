@@ -110,6 +110,19 @@ $r = $run('429 Retry-After 60 → fallback ok', $base, static function (int $n, 
 }, 'переклад тексту');
 $check('Retry-After більший за ліміт часу → запасна модель відповіла', $r['response']['mode'] === 'ai' && $r['log']['used_fallback_model'] && $r['log']['attempts'] === 2);
 
+// 2c. Claude основний, запасна — Gemini (інший провайдер зі своїм ключем)
+$cross = eli_settings(['provider' => 'claude', 'api_key' => 'sk-ant-test', 'model' => 'claude-haiku-5-5', 'gemini_api_key' => 'test-key',
+                       'claude_fallback_model' => 'gemini-3.5-flash-lite', 'cache_ttl_hours' => 24, 'rate_limit_per_minute' => 100]);
+$claudeRefusal = $http(200, '{"stop_reason":"refusal","content":[]}');
+foreach (['401' => $http(401, '{"error":{"message":"invalid x-api-key"}}'), '529' => $http(529), 'refusal' => $claudeRefusal] as $case => $bad) {
+    $r = $run('Claude ' . $case . ' → Gemini', $cross, static fn(int $n, string $model, string $payload) =>
+        $model === 'claude' ? $bad : $geminiOk($validIdsFromPayload($payload)), 'переклад тексту');
+    $check('Claude ' . $case . ': відповіла запасна Gemini, у журналі її провайдер', $r['response']['mode'] === 'ai' && $r['log']['used_fallback_model']
+        && $r['log']['provider'] === 'gemini' && $r['log']['model'] === 'gemini-3.5-flash-lite');
+}
+$check('без ключа Gemini запасної моделі немає', eli_settings(['provider' => 'claude', 'api_key' => 'sk-ant-test',
+    'claude_fallback_model' => 'gemini-3.5-flash-lite'])['fallback_model'] === '');
+
 // 3. 500, потім успіх (повтор)
 $r = $run('500 → повтор ok', $base, static function (int $n, string $m, string $payload) use ($http, $geminiOk, $validIdsFromPayload) {
     return $n === 1 ? $http(500) : $geminiOk($validIdsFromPayload($payload));

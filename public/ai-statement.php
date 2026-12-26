@@ -37,9 +37,7 @@ mpb_open($title, $markers > 0, '');
             <div class="mp-alert mp-alert--error" role="alert"><?= mp_e(sprintf(t('ais_admin_warning'), $markers)) ?></div>
         <?php endif; ?>
         <h1 class="mp-title"><?= mp_e($title) ?></h1>
-        <?php if (current_lang() !== 'uk'): ?>
-            <p class="mp-note"><?= mp_e(sprintf(t('mp_original_lang'), 'UA')) ?></p>
-        <?php endif; ?>
+        <?= lang_only_note('uk') ?>
         <article class="mp-panel mp-rules" lang="uk">
             <?= $doc['html'] /* усе екрановано в mpb_rules_render() */ ?>
         </article>

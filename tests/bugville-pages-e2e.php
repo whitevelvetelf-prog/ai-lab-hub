@@ -135,7 +135,7 @@ try {
         // Власні скрипти гри: bugville.js, переклад гри bugville-i18n.js і спільний перемикач мови lang-switch.js.
         check($sc[1] !== [] && array_filter($sc[1], static fn($s) => preg_match('~^/assets/js/(bugville|bugville-i18n|lang-switch)\.js\?~', $s) !== 1) === [],
             "$name: лише власні скрипти (bugville.js, bugville-i18n.js, lang-switch.js)");
-        preg_match_all('/<link\b[^>]*\bhref="([^"]+)"/i', $body, $ln);
+        preg_match_all('/<link\b(?!\srel="alternate")[^>]*\bhref="([^"]+)"/i', $body, $ln);
         check(array_filter($ln[1], static fn($s) => !str_starts_with($s, '/')) === [], "$name: стилі й іконка лише з власного сайту");
         preg_match_all('/<a\b[^>]*\bhref="([^"]+)"/i', $body, $an);
         check(array_filter($an[1], static fn($h) => preg_match('~^(https?:)?//~i', $h) === 1) === [], "$name: жодного зовнішнього посилання");

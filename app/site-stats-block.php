@@ -104,6 +104,9 @@ $pvDelta = static function (?array $d) use ($pvIcon): string {
                     </div>
                     <p class="pv-card__period"><?= e($pvPeriod) ?></p>
                     <p class="pv-card__value"><?= site_stats_num($pvC['views']) ?> <span class="pv-card__unit"><?= e(t('pv_views')) ?></span></p>
+                    <?php if ($pvC['bots'] !== null): ?>
+                        <p class="pv-card__sessions"><?= e($pvT('pv_bots', ['{n}' => site_stats_num($pvC['bots']), '{h}' => site_stats_num($pvC['hidden'])])) ?></p>
+                    <?php endif; ?>
                     <p class="pv-card__sessions"><?= site_stats_num($pvC['sessions']) ?> <?= e(t('pv_sessions')) ?></p>
 
                     <?php if ($pvC['delta_views'] === null): ?>

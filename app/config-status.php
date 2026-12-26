@@ -51,10 +51,6 @@ function config_status(?PDO $pdo): array
     // База
     $add('База', 'config/database.php — підключення', $pdo instanceof PDO ? 'ok' : 'missing');
 
-    // Переклад
-    $tr = cfgs_load('translation.php');
-    $add('Переклад', 'ключ API перекладу (config/translation.php)', cfgs_filled(is_string($tr) ? $tr : ($tr['api_key'] ?? null)) ? 'ok' : 'missing');
-
     // Еля
     $ai = cfgs_load('ai-assistant.php');
     $provider = is_array($ai) ? strtolower((string) ($ai['provider'] ?? 'gemini')) : '';
@@ -123,6 +119,10 @@ function config_status(?PDO $pdo): array
             require_once __DIR__ . '/donations.php';
             $d = donate_status($pdo);
             $add('Донати', 'сторінка донатів (Кабінет → Донати)', !empty($d['configured']) ? 'ok' : 'missing');
+            // Реквізити донатів: лише «заповнено / порожньо», значення не показується.
+            $add('Донати', 'реквізити донатів (номер картки)', $d['card'] === 'заповнено' ? ($d['card_shown'] ? 'ok' : 'off') : 'missing',
+                $d['card'] === 'заповнено' ? ($d['card_shown'] ? 'заповнено, показується' : 'заповнено, показ вимкнено')
+                    : ($d['card_was_filled'] ? 'порожньо (раніше було заповнено!)' : $d['card']));
         } catch (Throwable $e) {
             $add('Донати', 'сторінка донатів', 'missing', 'не вдалося перевірити');
         }

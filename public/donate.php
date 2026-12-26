@@ -5,11 +5,12 @@ declare(strict_types=1);
 /**
  * AI LAB HUB — сторінка донатів.
  *
- * Публікується ЛИШЕ посилання на банку monobank (кнопка + необов'язковий QR того ж
- * посилання). Номер картки, IBAN, ПІБ тощо на сторінці НЕ показуються (рішення
- * власниці, 2026-11-15). Значення — у site_settings (app/donations.php), їх вводить
- * адмін у кабінеті (розділ «Донати»). Поки сторінку вимкнено або посилання немає
- * чи воно некоректне — кнопки немає, лише нейтральний текст «Скоро».
+ * Публікуються посилання на банку monobank (кнопка + необов'язковий QR того ж посилання)
+ * і блок «Картка monobank» (номер групами по 4, «Скопіювати», отримувач) — блок лише якщо
+ * номер заповнено й коректний та ввімкнено donate_show_card (рішення власниці, 2026-12-18).
+ * IBAN, SWIFT тощо НЕ показуються. Значення — у site_settings (app/donations.php), їх вводить
+ * адмін у кабінеті (розділ «Донати»). Поки сторінку вимкнено або немає ні посилання, ні
+ * показаного номера — лише нейтральний текст «Скоро».
  * Без сторонніх скриптів і шрифтів: QR будується локально
  * (public/assets/js/vendor/qrcode-generator-1.4.4.js, MIT).
  */
@@ -24,14 +25,19 @@ $pdo = require __DIR__ . '/../config/database.php';
 $cfg = donate_config($pdo);
 $lang = current_lang();
 $enabled = $cfg['donate_enabled'] === '1';
-$extraText = $lang === 'en' ? $cfg['donate_text_en'] : $cfg['donate_text_uk'];
+$extraText = trim((string) $cfg['donate_text_uk']) === '' ? '' : tr_pair([(string) $cfg['donate_text_uk'], (string) ($cfg['donate_text_en'] ?: $cfg['donate_text_uk'])]);
 
 $jarUrl = trim($cfg['donate_jar_url']);
 if (!donate_jar_url_ok($jarUrl)) {
     $jarUrl = '';   // некоректне значення в БД не публікуємо
 }
-$showPage = $enabled && $jarUrl !== '';
-$showQr = $showPage && $cfg['donate_show_qr'] === '1';
+$cardRaw = trim($cfg['donate_card_number']);
+$cardDigits = donate_card_ok($cardRaw) ? donate_digits($cardRaw) : '';   // некоректне не публікуємо
+$showCard = $enabled && $cardDigits !== '' && $cfg['donate_show_card'] === '1';
+$cardHolder = trim($cfg['donate_card_holder']);
+$showPage = $enabled && ($jarUrl !== '' || $showCard);
+$showQr = $showPage && $jarUrl !== '' && $cfg['donate_show_qr'] === '1';
+$needJs = $showQr || $showCard;
 
 $e = static fn(mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES);
 $v = static fn(string $f): int => (int) @filemtime(__DIR__ . '/assets/' . $f);
@@ -206,6 +212,111 @@ $v = static fn(string $f): int => (int) @filemtime(__DIR__ . '/assets/' . $f);
             color: var(--text-muted);
         }
 
+        .donate-rows {
+            margin: 0;
+        }
+
+        .donate-row {
+            padding: 12px 0;
+            border-top: 1px solid var(--card-border);
+        }
+
+        .donate-row:first-child {
+            border-top: 0;
+            padding-top: 0;
+        }
+
+        .donate-row dt {
+            margin-bottom: 4px;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .donate-row dd {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px 12px;
+            margin: 0;
+        }
+
+        .donate-value {
+            min-width: 0;
+            font-size: 1.2rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        .donate-value--text {
+            font-size: 1.02rem;
+            letter-spacing: 0;
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+
+        .donate-copy {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-height: 36px;
+            padding: 6px 16px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.45);
+            background: rgba(255, 255, 255, 0.06);
+            color: #ffffff;
+            font: inherit;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .donate-copy:hover {
+            background: rgba(255, 255, 255, 0.16);
+        }
+
+        .donate-copy:focus-visible,
+        .page a:focus-visible {
+            outline: 2px solid #ffe08a;
+            outline-offset: 2px;
+        }
+
+        .donate-copy.is-copied {
+            background: #34d399;
+            border-color: #34d399;
+            color: #00032c;
+        }
+
+        .donate-copy svg {
+            width: 15px;
+            height: 15px;
+        }
+
+        .donate-card__actions {
+            margin: 16px 0 0;
+        }
+
+        .page a.donate-link {
+            font-weight: 600;
+            color: #ffe08a;
+        }
+
+        .page a.donate-link:hover {
+            color: #ffffff;
+        }
+
+        @media (max-width: 420px) {
+            .donate-card {
+                padding: 18px 16px;
+            }
+
+            .donate-value {
+                font-size: 1.08rem;
+            }
+        }
+
         .donate-legal {
             margin-top: 28px;
             font-size: 0.9rem;
@@ -229,6 +340,7 @@ $v = static fn(string $f): int => (int) @filemtime(__DIR__ . '/assets/' . $f);
         <p class="stub__text donate-extra"><?= $e($extraText) ?></p>
         <?php endif; ?>
 
+        <?php if ($jarUrl !== ''): ?>
         <section class="donate-card" aria-labelledby="donate-jar-title">
             <h2 class="donate-card__title" id="donate-jar-title"><?= $e(t('donate_jar_title')) ?></h2>
             <div class="donate-jar">
@@ -242,6 +354,34 @@ $v = static fn(string $f): int => (int) @filemtime(__DIR__ . '/assets/' . $f);
             </div>
             <p class="donate-card__note"><?= $e(t('donate_jar_note')) ?></p>
         </section>
+        <?php endif; ?>
+
+        <?php if ($showCard): ?>
+        <section class="donate-card" aria-labelledby="donate-card-title" data-donate-card>
+            <h2 class="donate-card__title" id="donate-card-title"><?= $e(t('donate_card_title')) ?></h2>
+            <dl class="donate-rows">
+                <div class="donate-row">
+                    <dt><?= $e(t('donate_card')) ?></dt>
+                    <dd>
+                        <span class="donate-value" data-card-number><?= $e(donate_card_format($cardDigits)) ?></span>
+                        <button type="button" class="donate-copy" data-copy="<?= $e($cardDigits) ?>" aria-label="<?= $e(t('donate_copy') . ': ' . t('donate_card')) ?>">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+                            <span aria-live="polite"><?= $e(t('donate_copy')) ?></span>
+                        </button>
+                    </dd>
+                </div>
+                <?php if ($cardHolder !== ''): ?>
+                <div class="donate-row">
+                    <dt><?= $e(t('donate_recipient')) ?></dt>
+                    <dd><span class="donate-value donate-value--text"><?= $e($cardHolder) ?></span></dd>
+                </div>
+                <?php endif; ?>
+            </dl>
+            <?php if ($jarUrl !== ''): ?>
+            <p class="donate-card__actions"><a class="donate-link" href="<?= $e($jarUrl) ?>" target="_blank" rel="noopener noreferrer"><?= $e(t('donate_jar_btn')) ?> →</a></p>
+            <?php endif; ?>
+        </section>
+        <?php endif; ?>
 
         <p class="stub__text" style="margin-top: 24px;"><?= $e(t('donate_thanks')) ?></p>
         <p class="donate-legal"><?= $e(t('donate_legal_note')) ?> <a href="terms.php#donations"><?= $e(t('donate_terms_link')) ?></a></p>
@@ -249,8 +389,13 @@ $v = static fn(string $f): int => (int) @filemtime(__DIR__ . '/assets/' . $f);
     </main>
 
     <?php include __DIR__ . '/../app/footer.php'; ?>
+    <?php if ($needJs): ?>
+    <script>window.DONATE_I18N = <?= json_encode(['copied' => t('donate_copied'), 'failed' => t('donate_copy_failed')], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
+    <?php endif; ?>
     <?php if ($showQr): ?>
     <script src="/assets/js/vendor/qrcode-generator-1.4.4.js?v=<?= $v('js/vendor/qrcode-generator-1.4.4.js') ?>" defer></script>
+    <?php endif; ?>
+    <?php if ($needJs): ?>
     <script src="/assets/js/donate.js?v=<?= $v('js/donate.js') ?>" defer></script>
     <?php endif; ?>
 </body>

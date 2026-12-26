@@ -273,7 +273,11 @@ function blog_read_file(string $filename): ?array
  */
 function blog_file_lang(array $files, string $lang): string
 {
-    return isset($files[$lang]) ? $lang : BLOG_DEFAULT_LANG;
+    if (isset($files[$lang])) {
+        return $lang;
+    }
+
+    return BLOG_DEFAULT_LANG;
 }
 
 /**

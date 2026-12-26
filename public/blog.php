@@ -314,7 +314,7 @@ $topicLabels = static function (string $slug) use ($taxonomy): array {
             <div class="blog-list">
                 <?php foreach ($articles as $i => $article): ?>
                     <?php if ($i === $promoAfter) { echo $promoSlotHtml; } ?>
-                    <a class="blog-card" href="<?= htmlspecialchars(blog_article_url($article['slug'], $article['lang']), ENT_QUOTES) ?>">
+                    <a class="blog-card" href="<?= htmlspecialchars(blog_article_url($article['slug'], current_lang()), ENT_QUOTES) ?>">
                         <?php $labels = $topicLabels($article['slug']); ?>
                         <?php if ($labels !== []): ?>
                             <ul class="blog-card__tags">
@@ -326,7 +326,7 @@ $topicLabels = static function (string $slug) use ($taxonomy): array {
                         <h2 class="blog-card__title" lang="<?= htmlspecialchars($article['lang'], ENT_QUOTES) ?>"><?= htmlspecialchars($article['title'], ENT_QUOTES) ?></h2>
                         <p class="blog-card__text" lang="<?= htmlspecialchars($article['lang'], ENT_QUOTES) ?>"><?= htmlspecialchars($article['description'], ENT_QUOTES) ?></p>
                         <?php if ($article['lang'] !== current_lang()): ?>
-                            <p class="blog-card__pending"><?= htmlspecialchars(t('blog_translation_pending'), ENT_QUOTES) ?></p>
+                            <?= lang_only_note($article['lang']) ?>
                         <?php endif; ?>
                     </a>
                 <?php endforeach; ?>

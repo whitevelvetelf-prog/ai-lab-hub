@@ -18,12 +18,20 @@ require_once __DIR__ . '/../app/promo.php';
 /** @var PDO $pdo */
 $pdo = require __DIR__ . '/../config/database.php';
 
+// uk / en — вбудовані тексти.
 $lang = current_lang() === 'en' ? 'en' : 'uk';
 $custom = trim(promo_setting($pdo, 'rules_text_' . $lang, '')) ?: trim(promo_setting($pdo, 'rules_text_uk', ''));
 $prohibited = trim(promo_setting($pdo, 'prohibited_categories_text_' . $lang, '')) ?: trim(promo_setting($pdo, 'prohibited_categories_text_uk', ''));
+if (!in_array(current_lang(), ['uk', 'en'], true)) {
+    // Тексти з адмінки: інша мова — переклад українського (поки нема — англійська редакція, якщо є).
+    $ukCustom = trim(promo_setting($pdo, 'rules_text_uk', ''));
+    $custom = $ukCustom !== '' ? tr_pair([$ukCustom, trim(promo_setting($pdo, 'rules_text_en', '')) ?: $ukCustom]) : '';
+    $ukProhibited = trim(promo_setting($pdo, 'prohibited_categories_text_uk', ''));
+    $prohibited = $ukProhibited !== '' ? tr_pair([$ukProhibited, trim(promo_setting($pdo, 'prohibited_categories_text_en', '')) ?: $ukProhibited]) : '';
+}
 
 // Вбудована чернетка (без цін, строків і реквізитів — це вирішує адміністрація).
-$draft = [
+$docs = [
     'uk' => [
         'title' => 'Правила розміщення реклами',
         'draft_note' => 'Чернетка правил. Остаточна редакція — після юридичної перевірки.',
@@ -132,12 +140,13 @@ $draft = [
             ]],
         ],
     ],
-][$lang];
+];
+$draft = tr_doc($docs['uk'], $docs['en']);
 
 $e = static fn(mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES);
 ?>
 <!DOCTYPE html>
-<html lang="<?= $e($lang) ?>">
+<html lang="<?= $e(current_lang()) ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">

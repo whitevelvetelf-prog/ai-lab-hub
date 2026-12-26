@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+// Стаття має власні hreflang (мовні версії через &hl=) — спільні з app/header.php не виводимо.
+$GLOBALS['alh_own_hreflang'] = true;
+
 /**
  * AI LAB HUB — Блог: стаття.
  */
@@ -14,11 +17,12 @@ require_once __DIR__ . '/../app/promo.php';
 
 $slug = (string) ($_GET['slug'] ?? '');
 
-// Мова статті = мова сайту (глобальний перемикач UA/EN у шапці).
-// &hl= — адреса мовної версії для пошуковиків (hreflang/sitemap): відкриття
-// такої адреси вмикає цю мову для всього сайту; перемикач у шапці прибирає hl.
-if (isset($_GET['hl'])) {
-    set_lang((string) $_GET['hl']);
+// Мова статті = мова сайту (глобальний перемикач у шапці).
+// &hl= — адреса мовної версії для пошуковиків (hreflang/sitemap). Вона вмикає мову лише тому, хто мову ще
+// не обирав (прийшов із пошуку); обраної людиною мови hl не перебиває — інакше посилання на статтю з &hl=en
+// (переклад ще в черзі) мовчки перемикало б на англійську весь сайт. Лише відкриття сторінки, не фонові запити.
+if (isset($_GET['hl']) && is_string($_GET['hl']) && !lang_chosen() && lang_request_is_navigation()) {
+    set_lang($_GET['hl']);
 }
 
 $pageLang = current_lang();
@@ -363,7 +367,7 @@ if ($article !== null) {
                 <p class="blog-draft">Чернетка: стаття ще не опублікована, її бачать лише працівники й адміністратори.</p>
             <?php endif; ?>
             <?php if ($translationPending): ?>
-                <p class="translation-pending"><?= htmlspecialchars(t('blog_translation_pending'), ENT_QUOTES) ?></p>
+                <?= lang_only_note($article['lang']) ?>
             <?php endif; ?>
             <h1 class="stub__title" lang="<?= htmlspecialchars($article['lang'], ENT_QUOTES) ?>"><?= htmlspecialchars($article['title'], ENT_QUOTES) ?></h1>
             <div class="article" lang="<?= htmlspecialchars($article['lang'], ENT_QUOTES) ?>"><?= $article['html'] ?></div>

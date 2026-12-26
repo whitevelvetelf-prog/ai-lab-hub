@@ -135,10 +135,10 @@ try {
     [$c, $b] = http($base . '/about.php');
     ok(str_contains($b, 'href="ai-statement.php"'), 'посилання в підвалі з’явилося');
     [$c, $b] = http($base . '/ai-statement.php', null, 'en');
-    ok($c === 200 && str_contains($b, 'Text in the original language: UA') && str_contains($b, 'lang="uk"'), 'EN — текст оригіналу з позначкою «Text in the original language: UA»');
+    ok($c === 200 && str_contains($b, 'Available in Ukrainian only') && str_contains($b, 'lang="uk"'), 'EN — український текст із позначкою «Available in Ukrainian only»');
     ok(str_contains($b, 'href="ai-statement.php">How we use AI<'), 'EN — пункт підвалу «How we use AI»');
     [$c, $b] = http($base . '/ai-statement.php');
-    ok(!str_contains($b, 'Text in the original language') && !str_contains($b, 'Текст мовою оригіналу'), 'UA — без позначки мови');
+    ok(!str_contains($b, 'class="lang-only-note') && !str_contains($b, 'Текст мовою оригіналу'), 'UA — без позначки мови');
     stop($proc);
     $proc = null;
 
@@ -152,7 +152,7 @@ try {
     ok(str_contains($h, '<a href="privacy.php">посилання</a>'), 'відносне посилання *.php');
     ok(!str_contains($h, 'href="javascript'), 'javascript: не стає посиланням');
     $real = mpb_rules_render(AIS_FILE);
-    ok($real !== null && substr_count($real['html'], '<h2>') === 9, 'чернетка: 9 розділів ## → h2');
+    ok($real !== null && substr_count($real['html'], '<h2>') === 8, 'чернетка: 8 розділів ## → h2');
     ok($real !== null && str_contains($real['html'], '<mark class="mp-ph">[ПІДТВЕРДИТИ: дата]</mark>'), 'маркери підсвічено');
     ok($real !== null && !str_contains($real['html'], '**') && str_contains($real['html'], '<a href="privacy.php">Політиці конфіденційності</a>'), 'у чернетці немає «сирої» розмітки, посилання на Політику працює');
 

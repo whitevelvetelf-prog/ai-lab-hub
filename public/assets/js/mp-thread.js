@@ -229,7 +229,10 @@
             symbols: '👀 🙈 💤 🆗 🆕 🆓 🔝 ➡️ ⬅️ ⬆️ ⬇️ 🔄 ✔️ ☑️ ➕ ➖ ✖️ 💲 ⭕ 🚫 ⛔ 🟢 🟡 🔴 ⚪ ⚫ 🔵 🟣'
         };
         var LS = 'alh_emoji_recent';
-        var stickers = Array.isArray(labels.stickerList) && labels.stickerDir ? labels.stickerList : [];
+        // Одна вкладка «Стікери з Елею»: спершу анімовані (WebP), за ними звичайні PNG.
+        var animated = Array.isArray(labels.stickerAnim) && labels.stickerDir ? labels.stickerAnim : [];
+        var stickers = animated.concat(Array.isArray(labels.stickerList) && labels.stickerDir ? labels.stickerList : []);
+        var packs = { stickers: stickers };
         var order = ['recent', 'stickers', 'smileys', 'gestures', 'hearts', 'work', 'symbols'];
         var icons = { recent: '🕘', stickers: '🐱', smileys: '😊', gestures: '👍', hearts: '❤️', work: '💼', symbols: '✔️' };
         var recent = [];
@@ -259,7 +262,18 @@
         var grid = document.createElement('div');
         grid.className = 'msg-emoji__grid';
         grid.setAttribute('role', 'tabpanel');
-        panel.appendChild(tabs);
+        // Рядок вкладок + кнопка ✕ (завжди видима; ще закривають Esc, повторний 😊 і клік поза панеллю).
+        var bar = document.createElement('div');
+        bar.className = 'msg-emoji__bar';
+        var closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'msg-emoji__close';
+        closeBtn.textContent = '✕';
+        closeBtn.setAttribute('aria-label', labels.close || '✕');
+        closeBtn.title = labels.close || '';
+        bar.appendChild(tabs);
+        bar.appendChild(closeBtn);
+        panel.appendChild(bar);
         panel.appendChild(grid);
         form.appendChild(panel);
         var current = recent.length ? 'recent' : (stickers.length ? 'stickers' : 'smileys');
@@ -272,7 +286,7 @@
         function render() {
             tabs.textContent = '';
             order.forEach(function (id) {
-                if ((id === 'recent' && !recent.length) || (id === 'stickers' && !stickers.length)) { return; }
+                if ((id === 'recent' && !recent.length) || (packs[id] && !packs[id].length)) { return; }
                 var t = document.createElement('button');
                 t.type = 'button';
                 t.className = 'msg-emoji__tab' + (id === current ? ' is-active' : '');
@@ -286,9 +300,9 @@
             });
             grid.textContent = '';
             grid.setAttribute('aria-label', labels[current]);
-            grid.classList.toggle('msg-emoji__grid--stickers', current === 'stickers');
-            if (current === 'stickers') {
-                stickers.forEach(function (s) {
+            grid.classList.toggle('msg-emoji__grid--stickers', !!packs[current]);
+            if (packs[current]) {
+                packs[current].forEach(function (s) {
                     var b = document.createElement('button');
                     b.type = 'button';
                     b.className = 'msg-emoji__sticker';
@@ -296,7 +310,7 @@
                     b.title = s.label;
                     b.setAttribute('aria-label', (labels.stickerSend || '%s').replace('%s', s.label));
                     var img = document.createElement('img');
-                    img.src = labels.stickerDir + s.id + '.png';
+                    img.src = s.src || (labels.stickerDir + s.id + '.png');
                     img.alt = '';
                     img.width = 72;
                     img.height = 72;
@@ -346,6 +360,7 @@
         }
 
         btn.addEventListener('click', function () { if (panel.hidden) { open(); } else { close(false); } });
+        closeBtn.addEventListener('click', function () { close(true); });
         tabs.addEventListener('click', function (e) {
             var t = e.target.closest('[data-set]');
             if (!t) { return; }
@@ -459,12 +474,12 @@
     }
     function info(fig) {
         var src = fig.getAttribute('data-sticker-src') || '';
-        return { src: src, abs: new URL(src, window.location.href).href, name: fig.getAttribute('data-sticker-name') || 'sticker.png',
-            label: fig.getAttribute('data-sticker-label') || '' };
+        return { src: src, png: fig.getAttribute('data-sticker-png') || src, abs: new URL(src, window.location.href).href,
+            name: fig.getAttribute('data-sticker-name') || 'sticker.png', label: fig.getAttribute('data-sticker-label') || '' };
     }
     function warm(e) {
         var fig = e.target.closest && e.target.closest('.msg-sticker');
-        if (fig) { blobOf(info(fig).src); }
+        if (fig) { var i = info(fig); blobOf(i.src); if (i.png !== i.src) { blobOf(i.png); } }
     }
     document.addEventListener('pointerover', warm, { passive: true });
     document.addEventListener('touchstart', warm, { passive: true });
@@ -479,7 +494,7 @@
         if (btn.hasAttribute('data-sticker-copy')) {
             if (navigator.clipboard && navigator.clipboard.write && window.ClipboardItem) {
                 var item;
-                try { item = new ClipboardItem({ 'image/png': blobOf(s.src) }); } catch (err) { item = null; }
+                try { item = new ClipboardItem({ 'image/png': blobOf(s.png) }); } catch (err) { item = null; }
                 if (item) {
                     navigator.clipboard.write([item]).then(function () { flash(btn, btn.dataset.done); })
                         .catch(function () { copyLink(s.abs, btn); });
@@ -493,7 +508,7 @@
         if (!navigator.share) { copyLink(s.abs, btn); return; }
         var shareWith = function (blob) {
             var file = null;
-            try { file = new File([blob], s.name, { type: 'image/png' }); } catch (err) { file = null; }
+            try { file = new File([blob], s.name, { type: blob.type || 'image/png' }); } catch (err) { file = null; }
             if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
                 return navigator.share({ files: [file], title: s.label });
             }

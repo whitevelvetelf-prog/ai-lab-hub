@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 /**
  * AI LAB HUB — збереження налаштувань донатів (розділ «Донати» в account.php).
- * Зберігаються лише поля DONATE_FIELDS; інші ключі donate_* у БД не зачіпаються.
+ * Зберігаються лише поля DONATE_FIELDS (поля картки — лише з маркером donate_card_form=1);
+ * інші ключі donate_* у БД не зачіпаються. Кожна зміна — запис у admin_audit_log БЕЗ значень.
  * Лише POST, лише admin (перевірка за БД), CSRF обов'язковий.
  * Помилка валідації — нічого не зберігається, введене повертається у форму.
  */
@@ -30,21 +31,26 @@ if (!donate_csrf_verify()) {
     $back(false, ['Сесія застаріла. Оновіть сторінку й спробуйте ще раз.']);
 }
 
-[$values, $errors] = donate_validate($_POST);
+[$values, $errors, $notes] = donate_validate($_POST);
 if ($errors !== []) {
     $_SESSION['donate_old'] = array_intersect_key($_POST, DONATE_FIELDS);
     $back(false, $errors);
 }
 
+$before = donate_config($pdo);
 try {
     site_settings_save($pdo, $values);
+    admin_audit_settings($pdo, auth_user_id(), 'donate_settings', $before, $values,
+        array_keys(array_filter(DONATE_FIELDS, static fn(string $r): bool => $r === 'flag')));
 } catch (Throwable $e) {
     error_log('[donate] save: ' . $e->getMessage());
     $back(false, ['Не вдалося зберегти. Чи застосовано міграцію site_settings?']);
 }
 
-$back(true, [match (true) {
-    $values['donate_enabled'] !== '1' => 'Збережено. Сторінка донатів вимкнена — відвідувачі бачать «Скоро».',
-    $values['donate_jar_url'] === '' => 'Збережено, але посилання на банку порожнє — відвідувачі бачать «Скоро».',
-    default => 'Збережено. Сторінка донатів увімкнена, кнопка банки показується.',
-}]);
+$st = donate_status($pdo);
+$back(true, array_merge([match (true) {
+    !$st['enabled'] => 'Збережено. Сторінка донатів вимкнена — відвідувачі бачать «Скоро».',
+    !$st['configured'] => 'Збережено, але немає ні посилання на банку, ні показаного номера картки — відвідувачі бачать «Скоро».',
+    default => 'Збережено. Сторінка донатів увімкнена: '
+        . implode(', ', array_filter([$st['jar'] === 'є' ? 'кнопка банки' : '', $st['card_shown'] ? 'номер картки' : ''])) . ' показується.',
+}], $notes));

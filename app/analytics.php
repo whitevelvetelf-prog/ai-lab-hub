@@ -19,6 +19,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/site-stats.php';
+require_once __DIR__ . '/session-policy.php';
 
 /** Анонімний хеш поточної сесії — не персональні дані, IP у явному вигляді не зберігається. */
 function analytics_session_hash(): string
@@ -37,7 +38,7 @@ function analytics_session_hash(): string
 function analytics_device_class(): string
 {
     $ua = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
-    if ($ua === '' || preg_match('~bot|crawl|spider|slurp|scrap|headless|lighthouse|pagespeed|preview|facebookexternalhit|curl|wget|python|java/|go-http|httpclient|okhttp|axios|node-fetch|monitor|uptime~i', $ua)) {
+    if (session_is_bot_ua($ua)) {   // той самий шаблон, за яким ботам не заводиться сесія (app/session-policy.php)
         return 'bot';
     }
     if (preg_match('~iPad|Tablet|PlayBook|Silk|Android(?!.*Mobile)~i', $ua)) {
@@ -45,6 +46,126 @@ function analytics_device_class(): string
     }
 
     return preg_match('~Mobi|iPhone|iPod|Android~i', $ua) ? 'mobile' : 'desktop';
+}
+
+/*
+ * Приховані боти (видають себе за звичайний браузер). Перегляд пишеться з device_class = 'hidden'; підвал додає
+ * скрипт, який у видимій вкладці надсилає підписаний номер рядка на public/seen.php, і той ставить справжній клас
+ * пристрою. Хто не виконує JavaScript або керується автоматично (navigator.webdriver), лишається 'hidden' і в
+ * людській статистиці не рахується. Нікого не блокуємо. Без config-секрету реклами — запис як раніше.
+ */
+const ANALYTICS_SEEN_MAX_AGE = 86400;
+
+function analytics_seen_secret(): string
+{
+    static $secret = null;
+    if ($secret === null) {
+        require_once __DIR__ . '/promo.php';
+        $s = (string) (promo_config()['secret'] ?? '');
+        $secret = strlen($s) >= 32 ? $s : '';
+    }
+
+    return $secret;
+}
+
+/** Номер непідтвердженого рядка цієї сторінки: із $id — запам'ятати, без — прочитати (0 — нема). */
+function analytics_pending_view(?int $id = null): int
+{
+    static $pending = 0;
+    if ($id !== null) {
+        $pending = $id;
+    }
+
+    return $pending;
+}
+
+/**
+ * Лічильники переглядів оголошення Marketplace: b — mp_listings.views_count, l — mp_listing_stats_daily,
+ * d — mp_listing_views_daily (статистика автора).
+ */
+const ANALYTICS_LISTING_COUNTERS = [
+    'b' => 'UPDATE mp_listings SET views_count = views_count + 1 WHERE id = :id',
+    'l' => 'INSERT INTO mp_listing_stats_daily (listing_id, day, views) VALUES (:id, CURDATE(), 1) ON DUPLICATE KEY UPDATE views = views + 1',
+    'd' => 'INSERT INTO mp_listing_views_daily (listing_id, stat_date, views) VALUES (:id, CURDATE(), 1) ON DUPLICATE KEY UPDATE views = views + 1',
+];
+
+/** Лічильники, які чекають підтвердження цієї сторінки (літери ANALYTICS_LISTING_COUNTERS). */
+function analytics_pending_counters(string $add = ''): string
+{
+    static $flags = '';
+    if ($add !== '' && !str_contains($flags, $add)) {
+        $flags .= $add;
+    }
+
+    return $flags;
+}
+
+/**
+ * +1 перегляд оголошення. Якщо перегляд сторінки чекає підтвердження браузера (analytics_log_view() викликано
+ * раніше) — додасться разом із ним у seen.php; інакше (співробітник, нема секрету) — одразу.
+ */
+function analytics_count_listing(PDO $pdo, string $counter, int $listingId): void
+{
+    if (analytics_pending_view() > 0) {
+        analytics_pending_counters($counter);
+
+        return;
+    }
+    try {
+        $pdo->prepare(ANALYTICS_LISTING_COUNTERS[$counter])->execute([':id' => $listingId]);
+    } catch (Throwable $e) {
+        error_log('[analytics] listing ' . $counter . ': ' . $e->getMessage());
+    }
+}
+
+function analytics_seen_sig(int $id, int $time, string $counters = ''): string
+{
+    return substr(hash_hmac('sha256', "seen|$id|$time|$counters", analytics_seen_secret()), 0, 32);
+}
+
+/** Скрипт підтвердження для підвалу; порожньо, якщо підтверджувати нема чого. */
+function analytics_seen_html(): string
+{
+    $id = analytics_pending_view();
+    if ($id <= 0) {
+        return '';
+    }
+    $now = time();
+    $counters = analytics_pending_counters();
+    $token = "$id.$now.$counters." . analytics_seen_sig($id, $now, $counters);
+
+    return '<script>(function(){if(navigator.webdriver)return;var d=document,done=false;function go(){'
+        . 'if(done||d.visibilityState!=="visible")return;done=true;var b=new URLSearchParams({v:"' . $token . '"});'
+        . 'if(!(navigator.sendBeacon&&navigator.sendBeacon("/seen.php",b)))fetch("/seen.php",{method:"POST",body:b,keepalive:true}).catch(function(){});}'
+        . 'd.addEventListener("visibilitychange",go);go();})();</script>' . "\n";
+}
+
+/** Підтвердити перегляд за токеном: 'hidden' → справжній клас пристрою. Повторний виклик нічого не змінює. */
+function analytics_confirm_view(PDO $pdo, string $token): bool
+{
+    if (analytics_seen_secret() === '' || !preg_match('/^([1-9]\d{0,9})\.(\d{10})\.([bld]{0,3})\.([0-9a-f]{32})$/D', $token, $m)) {
+        return false;
+    }
+    [$id, $time] = [(int) $m[1], (int) $m[2]];
+    $device = analytics_device_class();
+    if ($device === 'bot' || abs(time() - $time) > ANALYTICS_SEEN_MAX_AGE || !hash_equals(analytics_seen_sig($id, $time, $m[3]), $m[4])) {
+        return false;
+    }
+    $st = $pdo->prepare("UPDATE page_views SET device_class = :d, viewed_at = viewed_at WHERE id = :id AND device_class = 'hidden'");
+    $st->execute([':d' => $device, ':id' => $id]);
+    if ($st->rowCount() !== 1) {
+        return false;   // уже підтверджено — лічильники вдруге не додаються
+    }
+    if ($m[3] !== '') {
+        $row = $pdo->prepare("SELECT page_id FROM page_views WHERE id = :id AND page_type = 'marketplace_listing'");
+        $row->execute([':id' => $id]);
+        $listingId = (int) $row->fetchColumn();
+        foreach ($listingId > 0 ? str_split($m[3]) : [] as $counter) {
+            analytics_count_listing($pdo, $counter, $listingId);
+        }
+    }
+
+    return true;
 }
 
 /**
@@ -62,7 +183,23 @@ function analytics_log_view(PDO $pdo, string $pageType, ?int $pageId = null, ?st
     if (site_stats_skip_view($pdo)) {
         return;
     }
+    // Боти — погодинним лічильником (міграція № 51), а не рядком на кожен перегляд; без таблиці — рядком, як раніше.
+    if (analytics_device_class() === 'bot') {
+        try {
+            $pdo->prepare('INSERT INTO page_views_bots (hour_utc, page_type, views) VALUES (?, ?, 1)
+                           ON DUPLICATE KEY UPDATE views = views + 1')
+                ->execute([gmdate('Y-m-d H:00:00'), $pageType]);
+
+            return;
+        } catch (PDOException $e) {
+            // таблиці ще нема — нижче звичайний запис
+        }
+    }
     $lang = function_exists('current_lang') ? substr(current_lang(), 0, 5) : null;
+    $device = analytics_device_class();
+    if ($device !== 'bot' && analytics_seen_secret() !== '') {
+        $device = 'hidden';   // справжній клас запише public/seen.php, коли браузер виконає скрипт із підвалу
+    }
     try {
         $stmt = $pdo->prepare(
             'INSERT INTO page_views (page_type, page_id, page_slug, session_hash, device_class, lang)
@@ -73,9 +210,12 @@ function analytics_log_view(PDO $pdo, string $pageType, ?int $pageId = null, ?st
             ':id' => $pageId,
             ':slug' => $pageSlug,
             ':hash' => analytics_session_hash(),
-            ':dev' => analytics_device_class(),
+            ':dev' => $device,
             ':lang' => $lang,
         ]);
+        if ($device === 'hidden') {
+            analytics_pending_view((int) $pdo->lastInsertId());
+        }
 
         return;
     } catch (PDOException $e) {

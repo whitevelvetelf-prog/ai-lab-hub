@@ -77,6 +77,19 @@ if ($listingId > 0) {
     }
 }
 
+// EN-версія пропозиції (mp_listing_translations, lang = 'en') і поле «Платформа» англійською (ui_translations).
+$mpEnFields = ['title', 'short_desc', 'full_desc', 'features', 'for_whom'];
+$existingEn = [];
+$platformEn = '';
+if ($existing !== null) {
+    $est = $pdo->prepare("SELECT title, short_desc, full_desc, features, for_whom FROM mp_listing_translations WHERE listing_id = :id AND lang = 'en'");
+    $est->execute([':id' => $listingId]);
+    $existingEn = $est->fetch(PDO::FETCH_ASSOC) ?: [];
+    if ((string) ($existing['platform'] ?? '') !== '') {
+        $platformEn = (string) (translation_lookup($pdo, 'ui_translations', ['key_name' => 'mp_platform_' . md5((string) $existing['platform'])], 'en')['translated_text'] ?? '');
+    }
+}
+
 // --- Значення форми ---------------------------------------------------------
 $v = [
     'title'         => (string) ($existing['title'] ?? ''),
@@ -92,6 +105,10 @@ $v = [
     'delivery_url'  => (string) ($existing['delivery_url'] ?? ''),
     'status'        => (string) ($existing['status'] ?? 'draft'),
 ];
+foreach ($mpEnFields as $f) {
+    $v[$f . '_en'] = (string) ($existingEn[$f] ?? '');
+}
+$v['platform_en'] = $platformEn;
 if (!isset(mp_form_statuses()[$v['status']])) {
     $v['status'] = 'draft'; // pending/rejected у формі не вибираються
 }
@@ -117,6 +134,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $v['features'] = $str('features');
         $v['for_whom'] = $str('for_whom');
         $v['platform'] = $str('platform');
+        $enText = '';
+        foreach ($mpEnFields as $f) {
+            $v[$f . '_en'] = $str($f . '_en');
+            $enText .= $v[$f . '_en'];
+        }
+        $v['platform_en'] = $str('platform_en');
         $v['skill_level'] = $str('skill_level');
         $v['license'] = $str('license');
         $v['delivery_type'] = $str('delivery_type');
@@ -132,6 +155,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // --- Валідація ---
         if (mb_strlen($v['title']) < 3 || mb_strlen($v['title']) > 200) {
             $errors[] = 'Назва: від 3 до 200 символів.';
+        }
+        if ($enText !== '' && $v['title_en'] === '') {
+            $errors[] = 'EN: заповніть назву англійською або залиште порожніми всі поля EN.';
+        }
+        if (mb_strlen($v['title_en']) > 200 || mb_strlen($v['short_desc_en']) > 500 || mb_strlen($v['platform_en']) > 100) {
+            $errors[] = 'EN: назва — до 200 символів, короткий опис — до 500, платформа — до 100.';
         }
         if (mb_strlen($v['short_desc']) > 500) {
             $errors[] = 'Короткий опис: не більше 500 символів (зараз ' . mb_strlen($v['short_desc']) . ').';
@@ -300,9 +329,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':features' => $v['features'] !== '' ? $v['features'] : null,
                     ':for_whom' => $v['for_whom'] !== '' ? $v['for_whom'] : null,
                 ]);
-                // Текст змінено — старі автопереклади видаляємо; при наступному перегляді перекладуться заново.
-                $pdo->prepare("DELETE FROM mp_listing_translations WHERE listing_id = :id AND lang <> 'uk' AND is_auto = 1")
-                    ->execute([':id' => $savedId]);
+                // EN-версія від редакції. Порожня — сторінка показує український текст із позначкою.
+                if ($enText !== '' || $existingEn !== []) {
+                    $trEn = $pdo->prepare(
+                        "INSERT INTO mp_listing_translations (listing_id, lang, title, short_desc, full_desc, features, for_whom, is_auto)
+                         VALUES (:id, 'en', :title, :short, :full, :features, :for_whom, 0)
+                         ON DUPLICATE KEY UPDATE title = VALUES(title), short_desc = VALUES(short_desc), full_desc = VALUES(full_desc),
+                            features = VALUES(features), for_whom = VALUES(for_whom), is_auto = 0"
+                    );
+                    $trEn->execute([
+                        ':id' => $savedId, ':title' => $v['title_en'],
+                        ':short' => $v['short_desc_en'] !== '' ? $v['short_desc_en'] : null,
+                        ':full' => $v['full_desc_en'] !== '' ? $v['full_desc_en'] : null,
+                        ':features' => $v['features_en'] !== '' ? $v['features_en'] : null,
+                        ':for_whom' => $v['for_whom_en'] !== '' ? $v['for_whom_en'] : null,
+                    ]);
+                }
+                if ($v['platform'] !== '' && ($v['platform_en'] !== '' || $platformEn !== '')) {
+                    translation_store($pdo, 'ui_translations', ['key_name' => 'mp_platform_' . md5($v['platform'])], 'en', $v['platform_en'], 'manual', tr_hash($v['platform']));
+                }
 
                 // Категорії: додаємо нові, прибираємо зняті
                 $toAdd = array_diff($v['categories'], $existingCats);
@@ -416,31 +461,61 @@ $maxMb = round(((int) $cfg['max_upload_bytes']) / 1048576, 1);
         <form class="form" method="post" enctype="multipart/form-data" action="mp-add-offer.php<?= $isEdit ? '?id=' . $listingId : '' ?>" id="offerForm">
             <?= mp_csrf_field() ?>
 
+            <div class="bi">
             <div class="field">
-                <label class="field__label" for="title">Назва <span class="req">*</span></label>
+                <label class="field__label" for="title">Назва (UA) <span class="req">*</span></label>
                 <input class="input" type="text" id="title" name="title" maxlength="200" value="<?= mp_e($v['title']) ?>" required autocomplete="off">
                 <p class="dupcheck" id="dupcheck" aria-live="polite"></p>
             </div>
-
             <div class="field">
-                <label class="field__label" for="short_desc">Короткий опис <span class="field__hint" style="display:inline">(до 500 символів)</span></label>
+                <label class="field__label" for="title_en">Назва (EN)</label>
+                <input class="input" type="text" id="title_en" name="title_en" lang="en" maxlength="200" value="<?= mp_e($v['title_en']) ?>">
+            </div>
+            </div>
+
+            <div class="bi">
+            <div class="field">
+                <label class="field__label" for="short_desc">Короткий опис (UA) <span class="field__hint" style="display:inline">(до 500 символів)</span></label>
                 <textarea class="textarea" id="short_desc" name="short_desc" maxlength="500" rows="3"><?= mp_e($v['short_desc']) ?></textarea>
                 <p class="counter" id="shortCounter"></p>
             </div>
-
             <div class="field">
-                <label class="field__label" for="full_desc">Повний опис</label>
+                <label class="field__label" for="short_desc_en">Короткий опис (EN)</label>
+                <textarea class="textarea" id="short_desc_en" name="short_desc_en" lang="en" rows="3" maxlength="500"><?= mp_e($v['short_desc_en']) ?></textarea>
+            </div>
+            </div>
+
+            <div class="bi">
+            <div class="field">
+                <label class="field__label" for="full_desc">Повний опис (UA)</label>
                 <textarea class="textarea" id="full_desc" name="full_desc" rows="6"><?= mp_e($v['full_desc']) ?></textarea>
             </div>
-
             <div class="field">
-                <label class="field__label" for="features">Основні функції</label>
-                <textarea class="textarea" id="features" name="features" rows="4" placeholder="По одному пункту на рядок"><?= mp_e($v['features']) ?></textarea>
+                <label class="field__label" for="full_desc_en">Повний опис (EN)</label>
+                <textarea class="textarea" id="full_desc_en" name="full_desc_en" lang="en" rows="6"><?= mp_e($v['full_desc_en']) ?></textarea>
+            </div>
             </div>
 
+            <div class="bi">
             <div class="field">
-                <label class="field__label" for="for_whom">Для кого призначено</label>
+                <label class="field__label" for="features">Основні функції (UA)</label>
+                <textarea class="textarea" id="features" name="features" rows="4" placeholder="По одному пункту на рядок"><?= mp_e($v['features']) ?></textarea>
+            </div>
+            <div class="field">
+                <label class="field__label" for="features_en">Основні функції (EN)</label>
+                <textarea class="textarea" id="features_en" name="features_en" lang="en" rows="4"><?= mp_e($v['features_en']) ?></textarea>
+            </div>
+            </div>
+
+            <div class="bi">
+            <div class="field">
+                <label class="field__label" for="for_whom">Для кого призначено (UA)</label>
                 <textarea class="textarea" id="for_whom" name="for_whom" rows="2"><?= mp_e($v['for_whom']) ?></textarea>
+            </div>
+            <div class="field">
+                <label class="field__label" for="for_whom_en">Для кого призначено (EN)</label>
+                <textarea class="textarea" id="for_whom_en" name="for_whom_en" lang="en" rows="2"><?= mp_e($v['for_whom_en']) ?></textarea>
+            </div>
             </div>
 
             <div class="field">
@@ -462,6 +537,7 @@ $maxMb = round(((int) $cfg['max_upload_bytes']) / 1048576, 1);
                 <div class="field">
                     <label class="field__label" for="platform">Платформа / інструмент</label>
                     <input class="input" type="text" id="platform" name="platform" maxlength="100" value="<?= mp_e($v['platform']) ?>" placeholder="напр. ChatGPT, Claude, n8n">
+                    <input class="input" type="text" id="platform_en" name="platform_en" lang="en" maxlength="100" value="<?= mp_e($v['platform_en']) ?>" placeholder="EN (якщо відрізняється)" aria-label="Платформа (EN)" style="margin-top:8px">
                 </div>
                 <div class="field">
                     <label class="field__label" for="skill_level">Рівень навичок</label>

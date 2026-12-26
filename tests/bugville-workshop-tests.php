@@ -173,7 +173,7 @@ try {
     $gp = page($g, $base . '/bugville-workshop.php');
     check($gp['code'] === 200 && str_contains($gp['body'], 'Майстерня — для акаунтів') && !str_contains($gp['body'], 'data-action="ws_buy"')
         && preg_match_all('/class="bvw-item(?: is-[a-z]+)*"/', $gp['body']) === 12, 'гість: каталог із 12 предметів без кнопок купівлі');
-    preg_match_all('~(?:src|href)="(https?:)?//~i', $gp['body'], $ext);
+    preg_match_all('~(?:src|href)="(https?:)?//(?!ailabhub-directory\.com/)~i', $gp['body'], $ext);
     check($ext[0] === [] && !str_contains($gp['body'], '₴') && !preg_match('/грн|оплат/u', $gp['body']), 'без зовнішніх ресурсів і без реальних грошей на сторінці');
     $gb = api($base, $g, csrf_of($gp['body']), ['action' => 'ws_buy', 'item' => 'sticker_star']);
     check($gb['code'] === 403 && ($gb['json']['error'] ?? '') === 'auth_required', 'гість: ws_buy — 403');

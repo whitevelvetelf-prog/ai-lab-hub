@@ -72,19 +72,7 @@ const LST_DETAILS = [
 ];
 
 /** Країни для форми й фільтра (ISO 3166-1 alpha-2) → [uk, en]. Невеликий список; 'XX' — «міжнародно / не прив'язано». */
-const LST_COUNTRIES = [
-    'UA' => ['Україна', 'Ukraine'], 'PL' => ['Польща', 'Poland'], 'DE' => ['Німеччина', 'Germany'],
-    'GB' => ['Велика Британія', 'United Kingdom'], 'US' => ['США', 'United States'], 'CA' => ['Канада', 'Canada'],
-    'NL' => ['Нідерланди', 'Netherlands'], 'FR' => ['Франція', 'France'], 'ES' => ['Іспанія', 'Spain'],
-    'IT' => ['Італія', 'Italy'], 'PT' => ['Португалія', 'Portugal'], 'IE' => ['Ірландія', 'Ireland'],
-    'CZ' => ['Чехія', 'Czechia'], 'SK' => ['Словаччина', 'Slovakia'], 'RO' => ['Румунія', 'Romania'],
-    'LT' => ['Литва', 'Lithuania'], 'LV' => ['Латвія', 'Latvia'], 'EE' => ['Естонія', 'Estonia'],
-    'SE' => ['Швеція', 'Sweden'], 'FI' => ['Фінляндія', 'Finland'], 'DK' => ['Данія', 'Denmark'],
-    'NO' => ['Норвегія', 'Norway'], 'CH' => ['Швейцарія', 'Switzerland'], 'AT' => ['Австрія', 'Austria'],
-    'BE' => ['Бельгія', 'Belgium'], 'IL' => ['Ізраїль', 'Israel'], 'AE' => ['ОАЕ', 'United Arab Emirates'],
-    'IN' => ['Індія', 'India'], 'SG' => ['Сінгапур', 'Singapore'], 'JP' => ['Японія', 'Japan'],
-    'AU' => ['Австралія', 'Australia'], 'XX' => ['Міжнародно / без прив\'язки', 'International / any'],
-];
+define('LST_COUNTRIES', lang_pairs('countries'));
 
 /** Шаблони причин відхилення (ключі lst_tr('rej_*')). */
 const LST_REJECT_TEMPLATES = ['prohibited', 'misleading', 'not_ai', 'broken_link', 'incomplete', 'duplicate', 'unverified', 'other'];
@@ -164,7 +152,7 @@ function lst_country_name(?string $code): string
         return '';
     }
 
-    return LST_COUNTRIES[$code][lst_lang() === 'en' ? 1 : 0];
+    return function_exists('tr_pair') ? tr_pair(LST_COUNTRIES[$code]) : LST_COUNTRIES[$code][lst_lang() === 'en' ? 1 : 0];
 }
 
 /** Теги «AI-спрямування» з назвами мовою інтерфейсу. @return list<array{id:int,slug:string,name:string}> */
@@ -259,6 +247,7 @@ function lst_select_sql(): string
             FROM mp_listings l
             LEFT JOIN mp_sellers s ON s.id = l.seller_id
             LEFT JOIN mp_listing_translations tc ON tc.listing_id = l.id AND tc.lang = :lang
+                AND (tc.is_auto = 0 OR EXISTS (SELECT 1 FROM mp_sellers sp WHERE sp.id = l.seller_id AND sp.is_platform = 1))
             LEFT JOIN mp_listing_translations ts ON ts.listing_id = l.id AND ts.lang = l.source_lang";
 }
 
@@ -280,7 +269,7 @@ function lst_hydrate(PDO $pdo, array $rows, string $lang): array
     }
     unset($r);
 
-    return mp_attach_categories($pdo, mp_auto_translate($pdo, $rows, $lang, ['title', 'short_desc', 'full_desc']), $lang);
+    return mp_attach_categories($pdo, $rows, $lang);
 }
 
 /**
@@ -349,6 +338,7 @@ function lst_search(PDO $pdo, string $lang, string $type, array $f, int $page, i
     $cnt = $pdo->prepare(
         "SELECT COUNT(*) FROM mp_listings l
          LEFT JOIN mp_listing_translations tc ON tc.listing_id = l.id AND tc.lang = :lang
+                AND (tc.is_auto = 0 OR EXISTS (SELECT 1 FROM mp_sellers sp WHERE sp.id = l.seller_id AND sp.is_platform = 1))
          LEFT JOIN mp_listing_translations ts ON ts.listing_id = l.id AND ts.lang = l.source_lang
          WHERE $whereSql"
     );
@@ -724,8 +714,7 @@ function lst_save(PDO $pdo, array $d, ?array $existing, int $userId, int $seller
              VALUES (:id, :lang, :t, :s, :f, 0)
              ON DUPLICATE KEY UPDATE title = VALUES(title), short_desc = VALUES(short_desc), full_desc = VALUES(full_desc), is_auto = 0"
         )->execute([':id' => $id, ':lang' => $textLang, ':t' => $d['title'], ':s' => $d['short_desc'], ':f' => $d['full_desc'] !== '' ? $d['full_desc'] : null]);
-        $pdo->prepare('DELETE FROM mp_listing_translations WHERE listing_id = :id AND lang <> :lang AND is_auto = 1')
-            ->execute([':id' => $id, ':lang' => $textLang]);
+        // Збережений текст іншою мовою не чіпаємо: у користувачів він не показується, у платформи EN редагують окремо.
 
         $pdo->prepare('DELETE FROM mp_listing_categories WHERE listing_id = :id')->execute([':id' => $id]);
         $lc = $pdo->prepare('INSERT INTO mp_listing_categories (listing_id, category_id) VALUES (:id, :c)');
@@ -901,14 +890,14 @@ function lst_stat_bump(PDO $pdo, int $id, string $col): void
     }
 }
 
-/** Перегляд: 1 раз на сесію на оголошення. */
+/** Перегляд: 1 раз на сесію на оголошення. Після analytics_log_view(). */
 function lst_count_view(PDO $pdo, int $id, ?int $ownerUserId): void
 {
     if (!empty($_SESSION['lst_viewed'][$id]) || !lst_countable($ownerUserId)) {
         return;
     }
     $_SESSION['lst_viewed'][$id] = 1;
-    lst_stat_bump($pdo, $id, 'views');
+    analytics_count_listing($pdo, 'l', $id);
 }
 
 /** Перехід: не частіше 1 разу на 30 хв у сесії на оголошення. */
@@ -1324,6 +1313,7 @@ function lst_card_html(array $row): string
     return '<article class="mp-card lst-card">'
         . '<p class="mp-card__tag">' . lst_e(lst_tr('type1_' . $row['section'])) . ' · ' . lst_e((string) $row['company_name']) . '</p>'
         . '<h3 class="mp-card__name"><a href="' . lst_e($url) . '"' . $lang . '>' . lst_e($row['title']) . '</a></h3>'
+        . lang_only_note((string) ($row['text_lang'] ?? ''))
         . (!empty($row['short_desc']) ? '<p class="mp-card__desc mp-card__info"' . $lang . '>' . lst_e($row['short_desc']) . '</p>' : '')
         . ($row['section'] === 'job' && function_exists('mpj_card_line')
             ? '<p class="mp-card__price mp-card__info lst-card__jobline">' . lst_e(mpj_card_line($row)) . '</p>'

@@ -69,7 +69,7 @@ $canonical = 'https://ailabhub-directory.com/advertise-guide.php';
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= $tr('guide_title') ?> — AI LAB HUB</title>
     <meta name="description" content="<?= $tr('guide_meta') ?>">
-    <link rel="canonical" href="<?= $e($canonical) ?>">
+    <link rel="canonical" href="<?= $e(lang_canonical($canonical)) ?>">
     <meta property="og:title" content="<?= $tr('guide_title') ?>">
     <meta property="og:description" content="<?= $tr('guide_meta') ?>">
     <meta property="og:url" content="<?= $e($canonical) ?>">
@@ -150,7 +150,7 @@ $canonical = 'https://ailabhub-directory.com/advertise-guide.php';
                 <tbody>
                 <?php foreach (promo_placements_public($pdo) as $pl): ?>
                 <tr>
-                    <td><?= $e(promo_placement_title($pdo, $pl, $lang)) ?></td>
+                    <td><?= $e(promo_placement_title($pdo, $pl, current_lang())) ?></td>
                     <td><?= isset($rates[$pl]['cpm']) ? $e(promo_money($rates[$pl]['cpm'])) : '—' ?></td>
                     <td><?= isset($rates[$pl]['cpc']) ? $e(promo_money($rates[$pl]['cpc'])) : '—' ?></td>
                 </tr>
@@ -166,7 +166,7 @@ $canonical = 'https://ailabhub-directory.com/advertise-guide.php';
         </ul>
         <?php if ($example !== null): ?>
         <p class="adv-note">
-            <?= $tr('guide_cost_example_cpm', promo_money($minTopup), promo_placement_title($pdo, $example['placement'], $lang), $num($example['impressions'])) ?>
+            <?= $tr('guide_cost_example_cpm', promo_money($minTopup), promo_placement_title($pdo, $example['placement'], current_lang()), $num($example['impressions'])) ?>
             <?php if ($example['clicks'] !== null): ?> <?= $tr('guide_cost_example_cpc', $num($example['clicks'])) ?><?php endif; ?>
         </p>
         <?php endif; ?>
@@ -205,7 +205,7 @@ $canonical = 'https://ailabhub-directory.com/advertise-guide.php';
             <h3><?= $tr('guide_dl_where') ?></h3>
             <ul class="adv-list">
                 <?php foreach (promo_placements_public($pdo) as $pl): ?>
-                <li><strong><?= $e(promo_placement_title($pdo, $pl, $lang)) ?></strong> — <?= $e(promo_placement_description($pdo, $pl, $lang)) ?></li>
+                <li><strong><?= $e(promo_placement_title($pdo, $pl, current_lang())) ?></strong> — <?= $e(promo_placement_description($pdo, $pl, current_lang())) ?></li>
                 <?php endforeach; ?>
             </ul>
         </div>

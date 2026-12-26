@@ -179,11 +179,11 @@ function promo_cabinet_render(PDO $pdo, array $user): void
     $byPlacement = promo_stats_rows($pdo, $userId, $statsCampaign ?: null, $statsFrom, $statsTo, 'placement');
     $maxImpr = max([1, ...array_map(static fn($r) => (int) $r['impressions'], $byDay)]);
 
-    $catName = static fn(array $row): string => $lang === 'en' && !empty($row['name_en']) ? (string) $row['name_en'] : (string) $row['name'];
+    $catName = static fn(array $row): string => localized_name($row);
     // Людська назва місця (ad_placements); старі ключі до 18.10 — з позначкою періоду.
     $placementLabel = static fn(string $pl): string => isset(PROMO_LEGACY_PLACEMENTS[$pl])
         ? promo_tr('placement_legacy', promo_tr('placement_' . $pl))
-        : promo_placement_title($pdo, $pl, $lang);
+        : promo_placement_title($pdo, $pl, current_lang());
     ?>
             <div class="accordion" id="acc-promo">
                 <button type="button" class="accordion__header" aria-expanded="false" aria-controls="acc-promo-panel">
@@ -401,7 +401,7 @@ function promo_cabinet_render(PDO $pdo, array $user): void
                                         <select name="advertiser_category" data-summary="advertiser_category">
                                             <option value=""><?= pc_e(promo_tr('choose')) ?></option>
                                             <?php foreach (PROMO_ADVERTISER_CATEGORIES as $k => $labels): ?>
-                                            <option value="<?= $k ?>"<?= $f['advertiser_category'] === $k ? ' selected' : '' ?>><?= pc_e($labels[$lang === 'en' ? 1 : 0]) ?></option>
+                                            <option value="<?= $k ?>"<?= $f['advertiser_category'] === $k ? ' selected' : '' ?>><?= pc_e(tr_pair($labels)) ?></option>
                                             <?php endforeach; ?>
                                         </select>
                                         <small class="pc-muted"><?= pc_e(promo_tr('advertiser_category_hint')) ?></small>

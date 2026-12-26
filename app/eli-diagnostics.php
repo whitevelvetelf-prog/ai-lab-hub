@@ -109,21 +109,22 @@ function eli_diagnose(PDO $pdo, array $cfg, ?callable $transport = null, ?callab
         $models['запасна'] = $cfg['fallback_model'];
     }
     foreach ($models as $role => $model) {
+        $callCfg = $role === 'основна' ? $cfg : eli_fallback_cfg($cfg);   // запасна може бути в іншого провайдера
         $row = ['role' => $role, 'model' => $model, 'status' => null, 'error_type' => 'other', 'latency_ms' => 0, 'message' => ''];
         if (!$out['key_found']) {
             $row['error_type'] = 'no_key';
             $row['message'] = 'Ключ не налаштовано — запит не надсилався.';
         } else {
             $t = microtime(true);
-            $r = eli_provider_call($cfg, $model, 'Reply with the JSON object {"ok": true} only.', 'ping', 15, $transport);
+            $r = eli_provider_call($callCfg, $model, 'Reply with the JSON object {"ok": true} only.', 'ping', 15, $transport);
             $row['latency_ms'] = (int) round((microtime(true) - $t) * 1000);
             $row['status'] = $r['status'];
             $row['error_type'] = $r['ok'] ? 'none' : $r['error_type'];
-            $row['message'] = $r['ok'] ? '' : eli_diag_sanitize($r['detail'], $cfg['api_key']);
+            $row['message'] = $r['ok'] ? '' : eli_diag_sanitize($r['detail'], $callCfg['api_key']);
             $row['retry_after'] = $r['retry_after'];
         }
         $out['models'][] = $row;
-        eli_log($pdo, ['provider' => $cfg['provider'], 'model' => $model, 'http_status' => $row['status'], 'error_type' => $row['error_type'],
+        eli_log($pdo, ['provider' => $callCfg['provider'], 'model' => $model, 'http_status' => $row['status'], 'error_type' => $row['error_type'],
                        'source' => 'diag', 'latency_ms' => $row['latency_ms'], 'attempts' => $out['key_found'] ? 1 : 0,
                        'used_fallback_model' => $role !== 'основна', 'lang' => '', 'session_hash' => '']);
     }

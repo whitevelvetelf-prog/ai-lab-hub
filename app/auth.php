@@ -17,7 +17,13 @@ app_canonical_redirect();
 /** Скільки живе вхід без активності (секунди): кукі й файл сесії. */
 const AUTH_SESSION_LIFETIME = 30 * 86400;
 
-if (session_status() === PHP_SESSION_NONE) {
+require_once __DIR__ . '/session-policy.php';
+
+if (session_status() === PHP_SESSION_NONE && PHP_SAPI !== 'cli' && session_should_skip($_SERVER, $_COOKIE, session_name())) {
+    // Бот без кукі сесії, лише читання: сесію не стартуємо — інакше кожен його запит лишав файл у storage/sessions
+    // на 30 днів (2026-12-19 вичерпали ліміт інодів хостингу). Порожній масив — код поводиться як з новим відвідувачем.
+    $_SESSION = [];
+} elseif (session_status() === PHP_SESSION_NONE) {
     // Кукі сесії: HttpOnly (JS не читає — XSS не краде сесію), SameSite=Lax (посилання з листа чи іншого сайту
     // несе кукі, міжсайтові POST — ні), Secure — коли запит по HTTPS. Домен не задаємо: кукі лише канонічного хоста.
     // Кукі постійна (30 днів), а не «до закриття браузера»: на iPhone застосунок з екрана «Додому» втрачає
@@ -114,6 +120,10 @@ function auth_login(array $user): void
     $_SESSION['user_id'] = (int) $user['id'];
     $_SESSION['role'] = (string) $user['role'];
     auth_promo_quiet_mark();
+    // Мова: вибір цього пристрою (кукі) йде в профіль; нема вибору — мова з профілю (обрана на іншому пристрої).
+    if (function_exists('lang_after_login')) {
+        lang_after_login((int) $user['id']);
+    }
 }
 
 /**
@@ -180,8 +190,13 @@ function auth_current_next(): ?string
     $uri = (string) ($_SERVER['REQUEST_URI'] ?? '');
     $path = (string) parse_url($uri, PHP_URL_PATH);
     $query = (string) parse_url($uri, PHP_URL_QUERY);
+    $next = basename($path) . ($query !== '' ? '?' . $query : '');
+    // Без ?lang= — інакше після входу людину повертало б на мову, яка колись стояла в адресі.
+    if (function_exists('lang_strip_param')) {
+        $next = lang_strip_param($next);
+    }
 
-    return auth_safe_next(basename($path) . ($query !== '' ? '?' . $query : ''));
+    return auth_safe_next($next);
 }
 
 /** Запам'ятовує next із GET (login.php, register.php, auth-google.php) — повернення після входу. */

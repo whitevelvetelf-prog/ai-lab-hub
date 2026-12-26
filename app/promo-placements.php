@@ -156,15 +156,15 @@ function promo_placements_normalize(array $keys): array
     return array_values(array_unique($out));
 }
 
-/** Назва місця мовою (uk|en); старі ключі — назва зі словника кабінету. */
+/** Назва місця мовою $lang (uk / en — з таблиці); старі ключі — назва зі словника кабінету. */
 function promo_placement_title(PDO $pdo, string $key, string $lang = 'uk'): string
 {
     $p = promo_placements($pdo)[$key] ?? null;
     if ($p !== null) {
-        return $lang === 'en' ? $p['title_en'] : $p['title_uk'];
+        return promo_pair_text([(string) $p['title_uk'], (string) $p['title_en']], $lang);
     }
     if (defined('PROMO_I18N') && isset(PROMO_I18N['placement_' . $key])) {
-        return PROMO_I18N['placement_' . $key][$lang === 'en' ? 1 : 0];
+        return promo_pair_text(PROMO_I18N['placement_' . $key], $lang);
     }
 
     return $key;
@@ -174,7 +174,17 @@ function promo_placement_description(PDO $pdo, string $key, string $lang = 'uk')
 {
     $p = promo_placements($pdo)[$key] ?? null;
 
-    return $p === null ? '' : ($lang === 'en' ? $p['description_en'] : $p['description_uk']);
+    return $p === null ? '' : promo_pair_text([(string) $p['description_uk'], (string) $p['description_en']], $lang);
+}
+
+/** Пара [uk, en] мовою $lang. */
+function promo_pair_text(array $pair, string $lang): string
+{
+    if (function_exists('tr_pair')) {
+        return tr_pair($pair, $lang);
+    }
+
+    return (string) ($pair[$lang === 'en' ? 1 : 0] ?? $pair[0]);
 }
 
 /**
@@ -487,7 +497,7 @@ function promo_placement_capacity(PDO $pdo, string $key, array $cats, array $sub
     $from = promo_today(-PROMO_CAPACITY_DAYS);
     [$fromUtc] = promo_day_bounds_utc($from);
     [, $toUtc] = promo_day_bounds_utc($to);
-    $where = "v.viewed_at >= :f AND v.viewed_at < :t AND v.device_class IS NOT NULL AND v.device_class <> 'bot'";
+    $where = "v.viewed_at >= :f AND v.viewed_at < :t AND v.device_class IS NOT NULL AND v.device_class NOT IN ('bot', 'hidden')";
     $params = [':f' => $fromUtc, ':t' => $toUtc];
     if ($lang === 'uk' || $lang === 'en') {
         $where .= ' AND v.lang = :lang';

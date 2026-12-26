@@ -116,11 +116,15 @@
    Чат «Повідомлення» (2026-11-22): список ліворуч + розмова праворуч; телефон — список → розмова з «Назад».
    Кольори — лише наявні: #00032c, #2116ad, білий, напівпрозорий білий, #5b8cff (фокус, як у решті сайту).
    ===================================================================== */
+/* Висота робочої області «як у месенджері»: вікно мінус закріплені шапка й підвал (--hdr-h / --ftr-h задає
+   app/footer.php медіа-запитами по висоті вікна), не менше 420px — на ще нижчих вікнах прокручується сторінка,
+   а не стискається чат. Від неї ж — панель емодзі/стікерів (≤ 40% області чату). */
+:root { --msg-chat-h: max(420px, calc(100dvh - var(--hdr-h, 72px) - var(--ftr-h, 72px) - 8px)); }
 .msg-chat {
     display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 16px;
     width: 100%; min-width: 0; box-sizing: border-box;   /* body — flex-колонка: без width блок розтягується по довгих назвах */
     max-width: 1200px; margin: 0 auto; padding: 12px max(16px, env(safe-area-inset-left)) 12px max(16px, env(safe-area-inset-right));
-    height: calc(100dvh - var(--header-h, 72px) - var(--footer-h, 72px) - 8px); min-height: 300px;
+    height: var(--msg-chat-h);
 }
 .msg-chat__list, .msg-chat__main {
     min-width: 0; min-height: 0; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 16px;
@@ -152,7 +156,7 @@
 
 .msg-pane { display: flex; flex-direction: column; min-height: 0; height: 100%; }
 .msg-pane__head {
-    display: flex; align-items: center; gap: 10px; padding: 10px 12px; flex: none;
+    display: flex; align-items: center; gap: 10px; padding: 3px 10px; flex: none; box-sizing: border-box; max-height: 48px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.14); background: linear-gradient(135deg, rgba(0, 3, 44, 0.6), rgba(33, 22, 173, 0.45));
 }
 .msg-pane__back {
@@ -161,10 +165,10 @@
 }
 .msg-pane__back-text { font-size: 0.95rem; }
 .msg-pane__listing { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; color: #ffffff; text-decoration: none; }
-.msg-thumb--sm { width: 40px !important; height: 40px !important; }
+.msg-thumb--sm { width: 36px !important; height: 36px !important; }
 .msg-pane__titles { min-width: 0; }
-.msg-pane__title { display: block; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.msg-pane__meta { display: block; font-size: 0.8rem; color: rgba(255, 255, 255, 0.75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.msg-pane__title { display: block; font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.msg-pane__meta { display: block; font-size: 0.8rem; line-height: 1.2; color: rgba(255, 255, 255, 0.75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .msg-pane > .mp-alert, .msg-pane > .mp-flash { margin: 8px 12px 0; }
 .msg-pane__scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .msg-pane__notice { margin: 8px 12px 12px; }
@@ -173,7 +177,7 @@
 
 .msg-menu { position: relative; flex: none; }
 .msg-menu__btn {
-    list-style: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+    list-style: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px;
     border-radius: 12px; cursor: pointer; font-size: 1.4rem; line-height: 1; color: #ffffff; background: rgba(255, 255, 255, 0.08);
 }
 .msg-menu__btn::-webkit-details-marker { display: none; }
@@ -239,11 +243,19 @@
 .msg-emoji {
     position: absolute; left: 8px; bottom: calc(100% + 6px); z-index: 20;
     width: min(360px, calc(100% - 16px)); display: flex; flex-direction: column;
+    max-height: calc(var(--msg-chat-h) * 0.4);   /* повідомлення над панеллю лишаються видимими */
     border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.2);
     background: #0b0f4a; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); overflow: hidden;
 }
 .msg-emoji[hidden] { display: none; }
-.msg-emoji__tabs { display: flex; gap: 2px; padding: 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+.msg-emoji__bar { display: flex; align-items: center; gap: 2px; padding: 0 6px 0 0; border-bottom: 1px solid rgba(255, 255, 255, 0.12); flex: none; }
+.msg-emoji__tabs { display: flex; gap: 2px; padding: 6px; flex: 1; min-width: 0; }
+.msg-emoji__close {
+    flex: none; width: 36px; height: 36px; border: 0; border-radius: 8px; cursor: pointer; padding: 0;
+    background: rgba(255, 255, 255, 0.08); color: #ffffff; font-size: 1.1rem; line-height: 1;
+}
+.msg-emoji__close:hover { background: rgba(255, 255, 255, 0.18); }
+.msg-emoji__close:focus-visible { outline: 2px solid #5b8cff; outline-offset: -2px; }
 .msg-emoji__tab {
     flex: 1; min-width: 0; height: 36px; border: 0; border-radius: 8px; cursor: pointer; font-size: 1.1rem;
     background: transparent; color: #ffffff; opacity: 0.65;
@@ -253,7 +265,7 @@
 .msg-emoji__tab:focus-visible, .msg-emoji__item:focus-visible { outline: 2px solid #5b8cff; outline-offset: -2px; }
 .msg-emoji__grid {
     display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 2px;
-    padding: 6px; max-height: 216px; overflow-y: auto; overscroll-behavior: contain;
+    padding: 6px; flex: 1 1 auto; min-height: 0; max-height: 216px; overflow-y: auto; overscroll-behavior: contain;
 }
 .msg-emoji__item {
     height: 40px; border: 0; border-radius: 8px; cursor: pointer; padding: 0;
@@ -262,10 +274,10 @@
 .msg-emoji__item:hover { background: rgba(255, 255, 255, 0.12); }
 @media (max-width: 768px) {
     .msg-emoji { left: 8px; right: 8px; width: auto; }
-    .msg-emoji__grid { max-height: 196px; }
 }
 
 @media (max-width: 768px) {
+    :root { --msg-chat-h: calc(100dvh - var(--hdr-h, 56px)); }
     .msg-chat { display: block; height: auto; min-height: 0; padding: 12px max(16px, env(safe-area-inset-left)) 0 max(16px, env(safe-area-inset-right)); }
     .msg-chat__list, .msg-chat__main { border: 0; border-radius: 0; background: transparent; }
     .msg-chat__list { overflow: visible; padding: 0; }
@@ -282,6 +294,18 @@
     .msg-compose__send { padding-left: 12px; padding-right: 12px; }
     .msg-compose__send-text { display: none; }
     .msg-compose__send-icon { display: inline; font-size: 1.1rem; }
+
+    /* Відкрита розмова на телефоні — на весь екран: шапка 48px (назад, логотип, «Поділитися», меню; Еля й пошук —
+       з меню/головної), підвал сховано (його посилання є в меню й на інших сторінках). */
+    .msg-body:has(.msg-chat--open) { --hdr-h: calc(48px + env(safe-area-inset-top, 0px)); }
+    .msg-body:has(.msg-chat--open) .site-header,
+    .msg-body:has(.msg-chat--open) .site-header.is-scrolled-away { height: var(--hdr-h); transform: none; }   /* не ховається при прокрутці: під нею липкий заголовок розмови */
+    .msg-body:has(.msg-chat--open) .site-header .site-header__cta,
+    .msg-body:has(.msg-chat--open) .site-header .site-search-toggle { display: none; }
+    .msg-body:has(.msg-chat--open) .site-header .site-nav { max-height: calc(100dvh - var(--hdr-h)); }
+    .msg-body:has(.msg-chat--open) .site-footer { display: none; }
+    .msg-body:has(.msg-chat--open) .msg-pane { min-height: calc(100dvh - var(--hdr-h)); }
+    .msg-body:has(.msg-chat--open) .msg-pane__head { top: var(--hdr-h); }
 }
 .msg-chat--single { grid-template-columns: minmax(0, 1fr); max-width: 900px; }
 
@@ -304,7 +328,7 @@
 .msg-sticker__btn.is-done { border-color: #2fbf71; color: #b9f5d3; }
 .msg-row--sticker .msg-bubble__label, .msg-row--sticker .msg-bubble__time { text-align: center; color: rgba(255, 255, 255, 0.8); }
 .msg-row--mine.msg-row--sticker .msg-read { color: rgba(255, 255, 255, 0.8); }
-.msg-emoji__grid--stickers { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); max-height: 252px; }
+.msg-emoji__grid--stickers { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); max-height: none; }
 .msg-emoji__sticker {
     height: 80px; border: 0; border-radius: 10px; cursor: pointer; padding: 4px; background: transparent;
     display: flex; align-items: center; justify-content: center;
@@ -312,4 +336,9 @@
 .msg-emoji__sticker img { width: 72px; height: 72px; display: block; }
 .msg-emoji__sticker:hover { background: rgba(255, 255, 255, 0.12); }
 .msg-emoji__sticker:focus-visible { outline: 2px solid #5b8cff; outline-offset: -2px; }
-@media (max-width: 768px) { .msg-emoji__grid--stickers { max-height: 232px; } }
+/* Низькі вікна: дрібніші мініатюри, більше колонок. */
+@media (max-height: 800px) {
+    .msg-emoji__grid--stickers { grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); }
+    .msg-emoji__sticker { height: 62px; padding: 3px; }
+    .msg-emoji__sticker img { width: 54px; height: 54px; }
+}

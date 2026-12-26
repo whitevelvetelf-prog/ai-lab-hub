@@ -20,6 +20,10 @@ require_once __DIR__ . '/marketplace.php';
 require_once __DIR__ . '/mp-legal-i18n.php';   // «Правила Marketplace» у підвалі
 require_once __DIR__ . '/ai-statement.php';   // «Як ми використовуємо АІ»: посилання лише без маркерів [ПІДТВЕРДИТИ]
 
+// Компактна шапка (один рядок 56 px: назад, лого, Еля, пошук-лупа, поділитися, меню): телефони (≤ 768px)
+// і низькі вікна (висота ≤ 800px) — бюджет висоти закріплених шапки й підвалу. Ті самі межі — у JS нижче й у pwa-install.js.
+$hdrMq = '(max-width: 768px), (max-height: 800px)';
+
 ?>
 <style>
     /* ===== Закріплена стрілка «назад» (на всіх сторінках) =====
@@ -286,7 +290,7 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
 
     /* ≤ 768px: довгий підпис із розмітки ховається (font-size: 0), текст показує ::after —
        тут ту саму специфічність, що й у правила вище, інакше підпис подвоївся б. */
-    @media (max-width: 768px) {
+    @media <?= $hdrMq ?> {
         .site-header .site-nav__link--cta.site-header__cta {
             font-size: 0;
         }
@@ -481,7 +485,7 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
        Повний набір правил нижче, після базових стилів перемикача мови
        (щоб перебивати їх за рівної специфічності). */
 
-    /* ===== Перемикач мови UA/EN у шапці =====
+    /* ===== Перемикач мови у шапці («🌐 UA» + список; стилі кнопки й списку — assets/css/lang-menu.css) =====
        Розмітку вставляє скрипт унизу цього файлу — у кожній шапці
        (.site-header) сайту, перед кнопкою «Викликати Асистента». */
     .site-lang {
@@ -491,30 +495,6 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
         padding: 3px;
         border-radius: 999px;
         border: 1px solid rgba(255, 255, 255, 0.25);
-    }
-
-    .site-lang__btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 38px;
-        padding: 6px 10px;
-        border-radius: 999px;
-        font-size: 0.8rem;
-        font-weight: 700;
-        letter-spacing: 0.04em;
-        text-decoration: none;
-        color: rgba(255, 255, 255, 0.75);
-        transition: color 0.15s ease, background 0.15s ease;
-    }
-
-    .site-lang__btn:hover {
-        color: #ffffff;
-    }
-
-    .site-lang__btn.is-active {
-        color: #00032c;
-        background: linear-gradient(135deg, #5b8cff, #a5c0ff);
     }
 
     /* ===== Мобільна шапка (< 768px) =====
@@ -532,7 +512,7 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
         }
     }
 
-    @media (max-width: 768px) {
+    @media <?= $hdrMq ?> {
         .site-header {
             justify-content: flex-start;
         }
@@ -856,7 +836,7 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
     /* Мобільний — поле на всю ширину рядка (немає сенсу тримати 65%-обмеження
        на вузькому екрані), трохи більший розмір торкання. Рядок 1 (лого,
        кнопка Елі, гамбургер) цей блок не займає — лишається компактним. */
-    @media (max-width: 768px) {
+    @media <?= $hdrMq ?> {
         .site-search__inner {
             width: 100%;
             max-width: none;
@@ -1109,18 +1089,17 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
        [пошук] [поділитися] [меню], gap 8px, без накладання. Логотип не стискається (flex 0 0 auto) і
        лежить над світінням кнопки Елі (z-index); кнопка Елі стискається першою (flex 0 1 auto,
        min-width 0, підпис обрізається з «…»), її неонове кільце на мобільному менше.
-       До 408px кнопка Елі — іконка + «Еля» (повний підпис не вміщається поруч зі стрілкою). Мова, Головна, Кабінет, Моя добірка — у меню.
+       До 408px кнопка Елі — іконка + «Еля» (повний підпис не вміщається поруч зі стрілкою). Мова — іконка глобуса поруч із «Поділитися»; Головна, Кабінет, Моя добірка — у меню.
        Меню й розкритий пошук не змінюють висоту шапки: меню — панель поверх контенту, пошук
        заміщає вміст рядка. При прокрутці вниз шапка ховається (transform), угору —
        з'являється (скрипт нижче). Підвал — у потоці документа в кінці сторінки, на
        коротких сторінках притиснутий до низу (body — flex-колонка, margin-top: auto). */
     .site-search-toggle,
-    .site-search__close,
-    .site-nav .site-lang--menu {
+    .site-search__close {
         display: none;
     }
 
-    @media (max-width: 768px) {
+    @media <?= $hdrMq ?> {
         html {
             scroll-padding-top: 72px;
         }
@@ -1145,8 +1124,45 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
             content: none;
         }
 
-        .site-header > .site-lang {
+        /* Перемикач мови — компактна іконка глобуса (без коду й стрілки) поруч із «Поділитися», 40×44, не стискається.
+           Список мов — панель під шапкою праворуч (як меню: висота шапки не змінюється). */
+        .site-header > .site-lang,
+        .site-header > .site-lang.site-lang--dd {
+            order: 1;
+            position: static;
+            flex: 0 0 auto;
+            margin: 0;
+        }
+
+        .site-header > .site-lang .site-lang__dd {
+            position: static;
+        }
+
+        .site-header > .site-lang .site-lang__toggle {
+            justify-content: center;
+            width: 40px;
+            height: 44px;
+            min-height: 0;
+            padding: 0;
+            border-radius: 10px;
+            border-color: rgba(255, 255, 255, 0.25);
+        }
+
+        .site-header > .site-lang .site-lang__globe {
+            width: 22px;
+            height: 22px;
+        }
+
+        .site-header > .site-lang .site-lang__cur,
+        .site-header > .site-lang .site-lang__caret {
             display: none;
+        }
+
+        .site-header > .site-lang .site-lang__panel {
+            top: 100%;
+            inset-inline-end: max(8px, env(safe-area-inset-right, 0px));
+            width: min(280px, calc(100vw - 16px));
+            max-height: calc(100dvh - 72px - env(safe-area-inset-top, 0px));
         }
 
         /* Стрілка «назад» — першою в рядку: 40×44 (≤ 360px — 32×44), не стискається. */
@@ -1344,21 +1360,6 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
             box-shadow: none;
         }
 
-        /* order: -1 — базові правила .site-lang для ≤ 480px ставлять order: 3 (перемикач у шапці). */
-        .site-header .site-nav .site-lang--menu {
-            display: inline-flex;
-            order: -1;
-            flex-basis: auto;
-            align-self: flex-start;
-            margin: 0 0 6px;
-        }
-
-        .site-header .site-nav .site-lang--menu .site-lang__btn {
-            min-width: 52px;
-            min-height: 40px;
-            box-sizing: border-box;
-        }
-
         /* Пошук: іконка розкриває поле на всю ширину рядка (заміщає логотип і кнопки). */
         .site-header > .site-search {
             display: none;
@@ -1418,6 +1419,10 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
             max-height: calc(100dvh - 80px - env(safe-area-inset-top, 0px));
         }
 
+    }
+
+    /* Телефони (≤ 768px): підвал у потоці документа. Низькі вікна ПК — компактний закріплений підвал (нижче). */
+    @media (max-width: 768px) {
         /* Підвал у потоці документа, лише прокрутка сторінки. */
         body {
             display: flex;
@@ -1492,7 +1497,7 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
         }
     }
 
-    @media (max-width: 768px) and (prefers-reduced-motion: reduce) {
+    @media (max-width: 768px) and (prefers-reduced-motion: reduce), (max-height: 800px) and (prefers-reduced-motion: reduce) {
         .site-header {
             transition: none;
         }
@@ -1514,6 +1519,17 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
             content: <?= '"' . addcslashes(t('nav_eli_tiny'), '"\\') . '"' ?>;
             margin-left: 5px;
         }
+
+        /* У рядку ще глобус мови: іконки пошуку, «Поділитися» й меню — 40px завширшки (висота 44px), щоб «Еля» вміщалась. */
+        .site-header .site-search-toggle,
+        .site-header .site-nav__toggle,
+        .site-header > .share-btn {
+            width: 40px;
+        }
+
+        .site-header .site-nav__link--cta.site-header__cta {
+            padding: 0 10px;
+        }
     }
 
     /* ≤ 360px (320px): тісніше — проміжки 6px, поля 8px, стрілка 32px завширшки. */
@@ -1530,6 +1546,94 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
 
         .site-header .site-nav__link--cta.site-header__cta {
             padding: 0 8px;
+        }
+    }
+
+    /* ===== Телефони (≤ 768px): компактна шапка 48px замість 56px =====
+       Значки менші на ~20–25 % (логотип 34→27, глобус і значки 22→17, стрілка 20→16, «Поділитися» 20→16,
+       значок Елі 18→14), але зона натискання кожної кнопки — 40×40px. Кнопка Елі — завжди в рядку.
+       Низьких вікон ПК (> 768px) це не стосується — там лишається рядок 56px. */
+    @media (max-width: 768px) {
+        :root {
+            --hdr-h: calc(48px + env(safe-area-inset-top, 0px));
+        }
+
+        html {
+            scroll-padding-top: 60px;
+        }
+
+        .site-header {
+            height: calc(48px + env(safe-area-inset-top, 0px));
+            gap: 6px;
+            padding-left: max(8px, env(safe-area-inset-left, 0px));
+            padding-right: max(8px, env(safe-area-inset-right, 0px));
+        }
+
+        .site-header > .site-back,
+        .site-header > .share-btn,
+        .site-header .site-nav__toggle,
+        .site-header .site-search-toggle,
+        .site-header > .site-lang .site-lang__toggle,
+        .site-search__close {
+            width: 40px;
+            height: 40px;
+            border-radius: 9px;
+        }
+
+        .site-header > .site-back svg,
+        .site-header > .share-btn svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        .site-header .site-nav__toggle svg,
+        .site-header .site-search-toggle svg,
+        .site-header > .site-lang .site-lang__globe,
+        .site-search__close svg {
+            width: 17px;
+            height: 17px;
+        }
+
+        .site-header__brand {
+            min-width: 27px;
+        }
+
+        .site-header .site-header__logo {
+            width: 27px;
+            min-width: 27px;
+            height: 27px;
+        }
+
+        .site-header .site-nav__link--cta.site-header__cta {
+            height: 40px;
+            padding: 0 10px;
+        }
+
+        .site-header .site-nav__link--cta.site-header__cta > svg {
+            width: 14px;
+            height: 14px;
+        }
+
+        .site-header .site-nav__link--cta.site-header__cta::after {
+            margin-left: 5px;
+            font-size: 0.8rem;
+        }
+
+        .site-header .site-search__input {
+            height: 40px;
+        }
+
+        .site-header .site-nav,
+        .site-header .site-nav.is-open {
+            max-height: calc(100dvh - 48px - env(safe-area-inset-top, 0px));
+        }
+
+        .site-header > .site-lang .site-lang__panel {
+            max-height: calc(100dvh - 64px - env(safe-area-inset-top, 0px));
+        }
+
+        .site-header .site-search__results {
+            max-height: calc(100dvh - 72px - env(safe-area-inset-top, 0px));
         }
     }
     /* Соцмережі (app/social.php): круглі кнопки-значки. На телефоні — у тому ж рядку, що «Підтримати» і «▲»,
@@ -1569,6 +1673,156 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
         .site-footer__social-link {
             width: 40px;
             height: 40px;
+        }
+    }
+
+    /* ===== Бюджет висоти закріплених шапки й підвалу =====
+       Висоти задає CSS (медіа-запити по висоті вікна), не JS: --hdr-h / --ftr-h — для розкладок
+       «на всю висоту» (Повідомлення тощо). Повний вигляд (вікна вище 800px) — висоти змінні, тож
+       беремо виміряні --header-h / --footer-h (їх пише скрипт нижче; він потрібен стрілці «назад»,
+       кнопці «Додаток» і схованню підвалу при екранній клавіатурі). */
+    :root {
+        --hdr-h: var(--header-h, 151px);
+        --ftr-h: var(--footer-h, 143px);
+    }
+
+    @media <?= $hdrMq ?> {
+        :root {
+            --hdr-h: calc(56px + env(safe-area-inset-top, 0px));
+        }
+    }
+
+    @media (max-width: 768px) {
+        :root {
+            --ftr-h: 0px;   /* підвал у потоці документа */
+        }
+    }
+
+    /* ===== Низькі вікна ПК (ширина > 768px, висота ≤ 800px) =====
+       Шапка — той самий рядок 56px, що й на телефоні, але кнопка Елі — лише іконка (назва —
+       у підказці title, її ставить скрипт), а меню — панель праворуч, а не на всю ширину.
+       Підвал — один рядок 44px: посилання в рядок із горизонтальною прокруткою, соцмережі,
+       «Підтримати проєкт» і «▲ Підписатись» (розсилка й дисклеймер розгортаються вгору). */
+    @media (min-width: 769px) and (max-height: 800px) {
+        :root {
+            --ftr-h: 44px;
+        }
+
+        html {
+            scroll-padding-top: 72px;
+        }
+
+        .site-header {
+            padding-left: 16px;
+            padding-right: 16px;
+            gap: 10px;
+        }
+
+        .site-header .site-nav__link--cta.site-header__cta {
+            flex: 0 0 auto;
+            width: 44px;
+            justify-content: center;
+            padding: 0;
+        }
+
+        .site-header .site-nav__link--cta.site-header__cta::after {
+            content: none;
+        }
+
+        .site-header .site-nav,
+        .site-header .site-nav.is-open {
+            left: auto;
+            right: 12px;
+            width: 320px;
+            max-height: calc(100dvh - 56px - 44px - 16px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 0 0 14px 14px;
+        }
+
+        .site-header.is-search-open > .site-search {
+            justify-content: center;
+        }
+
+        .site-header.is-search-open .site-search__inner {
+            flex: 0 1 720px;
+        }
+
+        body {
+            padding-bottom: 44px;
+        }
+
+        .site-footer {
+            padding: 0 16px;
+            max-height: calc(100dvh - 56px);
+        }
+
+        .site-footer__inner {
+            max-width: none;
+            height: 43px;   /* + 1px рамка зверху = 44px */
+            flex-wrap: nowrap;
+            gap: 12px;
+        }
+
+        /* Посилання — один рядок із прокруткою вбік (колесо миші теж гортає вбік — скрипт нижче);
+           правий край м'яко згасає, щоб було видно, що є продовження. */
+        .site-footer__links {
+            flex: 1 1 auto;
+            min-width: 0;
+            flex-wrap: nowrap;
+            gap: 18px;
+            overflow-x: auto;
+            overflow-y: hidden;
+            scrollbar-width: none;
+            white-space: nowrap;
+            padding-right: 24px;
+            -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+            mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+        }
+
+        .site-footer__links::-webkit-scrollbar {
+            display: none;
+        }
+
+        .site-footer__links a {
+            display: block;
+            padding: 6px 0;
+            font-size: 0.85rem;
+            line-height: 1.2;
+        }
+
+        .site-footer__social {
+            flex: 0 0 auto;
+            gap: 6px;
+        }
+
+        .site-footer__social-link {
+            width: 30px;
+            height: 30px;
+        }
+
+        .site-footer__social-link svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        .site-footer__support,
+        .site-footer__toggle {
+            flex: 0 0 auto;
+            box-sizing: border-box;
+            height: 32px;
+            padding: 0 14px;
+            font-size: 0.82rem;
+            white-space: nowrap;
+            box-shadow: none;
+        }
+
+        .site-footer__toggle {
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .site-footer__more {
+            padding: 10px 0 4px;
         }
     }
 </style>
@@ -1785,7 +2039,7 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
 </script>
 <script src="/assets/js/site-search.js?v=<?= (int) @filemtime(__DIR__ . '/../public/assets/js/site-search.js') ?>"></script>
 <script>
-    /* Мобільна шапка (≤ 768px): іконка пошуку розкриває наявне поле .site-search на всю
+    /* Компактна шапка (≤ 768px або висота вікна ≤ 800px): іконка пошуку розкриває наявне поле .site-search на всю
        ширину рядка шапки (клас .is-search-open), стрілка або Esc — закривають. Логіка пошуку
        (site-search.js) не змінюється. На десктопі обидві кнопки сховані CSS. */
     (function () {
@@ -1851,9 +2105,9 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
                 close(true);
             }
         });
-        // Перехід на десктопну ширину — поле знову звичайним рядком.
+        // Перехід на повну шапку (широке й високе вікно) — поле знову звичайним рядком.
         if (window.matchMedia) {
-            var mq = window.matchMedia('(max-width: 768px)');
+            var mq = window.matchMedia(<?= json_encode($hdrMq) ?>);
             if (mq.addEventListener) {
                 mq.addEventListener('change', function () {
                     if (!mq.matches) {
@@ -1919,9 +2173,31 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
     })();
 </script>
 
+<script>
+    /* Компактна шапка на ПК: кнопка Елі — лише іконка, тож назва — у підказці (title).
+       Компактний підвал: посилання в один рядок — вертикальне колесо миші гортає їх вбік. */
+    (function () {
+        var cta = document.querySelector('.site-header .site-header__cta');
+        if (cta && !cta.title) {
+            cta.title = cta.textContent.replace(/\s+/g, ' ').trim();
+        }
+        var links = document.querySelector('.site-footer__links');
+        if (!links) {
+            return;
+        }
+        links.addEventListener('wheel', function (e) {
+            if (links.scrollWidth <= links.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+                return;
+            }
+            links.scrollLeft += e.deltaY;
+            e.preventDefault();
+        }, { passive: false });
+    })();
+</script>
+
 <?php /* ===== Перемикач мови UA/EN: спільний компонент app/lang-switch.php (розмітка + lang-switch.js) =====
-   Розмітку дає PHP у <template>, скрипт нижче ставить її в шапку (перед «Викликати Асистента») і копію —
-   першим пунктом мобільного меню. Перемикання — fetch + перезавантаження тієї ж адреси, без перенаправлень. */ ?>
+   Розмітку дає PHP у <template>, скрипт нижче ставить її в шапку (перед «Викликати Асистента»); на телефоні —
+   іконка глобуса в тому ж рядку шапки. Перемикання — та сама адреса з ?lang=xx, без перенаправлень. */ ?>
 <style>
     .site-lang-bar { display: flex; justify-content: flex-end; padding: 8px 16px; background: #00032c; }
 </style>
@@ -1950,13 +2226,6 @@ require_once __DIR__ . '/ai-statement.php';   // «Як ми використо�
             header.appendChild(box);
         }
 
-        // Копія — першим пунктом мобільного меню (у шапці на ≤ 768px перемикач схований CSS).
-        var nav = document.getElementById('siteNav');
-        if (nav) {
-            var menuBox = box.cloneNode(true);
-            menuBox.classList.add('site-lang--menu');
-            nav.insertBefore(menuBox, nav.firstChild);
-        }
     })();
 </script>
 
@@ -2050,3 +2319,7 @@ require_once __DIR__ . '/cookie-consent.php';
 echo cookie_consent_html();   // банер cookie: до реклами, бо ad-popup.js читає window.alhConsent
 echo promo_quiet_html(translation_pdo());   // body[data-promo-suppress] — тиша на сторінках входу й після нього
 echo ad_popup_bootstrap(translation_pdo());
+// Підтвердження перегляду справжнім браузером — app/analytics.php.
+if (function_exists('analytics_seen_html')) {
+    echo analytics_seen_html();
+}
