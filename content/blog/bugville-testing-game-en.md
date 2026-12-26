@@ -1,8 +1,8 @@
 ---
 title: "Bugville: a free game where you learn software testing by hunting bugs across a whole town"
-description: "Bugville is a free browser game about software testing: boundary values, bug reports, test cases, smoke and regression testing decision tables and test plans through a vending machine, a post office, a railway station, a port and a bridge. 60 missions, 8 machines for endless play, exams, a Junior certificate, no ads and no sign-up."
+description: "Bugville is a free browser game about software testing: boundary values, bug reports, test cases, smoke and regression testing, decision tables, APIs and automated tests through a vending machine, a post office, a railway station, a port and a factory. 75 missions, 8 machines for endless play, exams, Junior and Middle certificates, no ads and no sign-up."
 date: "2026-12-01"
-updated: "2026-12-13"
+updated: "2026-12-26"
 ---
 
 # Bugville: learn software testing by hunting bugs
@@ -16,10 +16,10 @@ You can [open Bugville](/bugville.php) right now without signing up (switch the 
 ## Bugville at a glance
 
 - **What it is:** a browser game about finding bugs in software, in Ukrainian and English. It works on phones and computers, with nothing to install.
-- **How big:** four chapters are open now, the whole Junior path and the first Middle chapter: 12 buildings and 60 missions. Three more chapters are in progress. The Machines mode adds 8 machines, 18 levels, free play and a marathon for endless bug hunting.
+- **How big:** five chapters are open now, the whole Junior path and the whole Middle path: 15 buildings and 75 missions. Two more chapters are in progress. The Machines mode adds 8 machines, 18 levels, free play and a marathon for endless bug hunting.
 - **Price:** free, with no ads and no real-money purchases.
 - **Who it is for:** anyone curious about QA, career changers moving into IT, teenagers and adults. Children can play as guests.
-- **What it teaches:** boundary values and equivalence classes, testing forms and tables, bug reports, severity and priority, test cases, checklists, smoke and regression testing, release decisions, and on the Middle path decision tables, state transitions, pairwise testing, risks, estimates, test plans, exit criteria, unit, integration and acceptance testing, performance and usability.
+- **What it teaches:** boundary values and equivalence classes, testing forms and tables, bug reports, severity and priority, test cases, checklists, smoke and regression testing, release decisions, and on the Middle path decision tables, state transitions, pairwise testing, risks, estimates, test plans, exit criteria, unit, integration and acceptance testing, performance, usability, API requests and responses, database queries, test data, automated tests and release pipelines.
 
 ## Why a game and not another course
 
@@ -63,6 +63,16 @@ The **Observatory** launches a night-tour app: you sort its parts by risk, estim
 
 The **Bridge** with its sensors and display teaches unit, integration and acceptance testing, performance under load and usability: a sign that is too small to read is a problem too, even if nothing is broken.
 
+### Chapter 5 "Helpers and tools": what happens behind the screen
+
+The first four chapters look at the screen. The fifth shows what is behind it, and you don't have to write any code.
+
+At the **Telegraph Office** the ticket office, the display board and the tickets app write to each other. You build a **request**, tell **status codes** apart, find the wrong line in a response, check that nobody gets other people's tickets without an access **token**, and set up a **mock** in place of a part that doesn't exist yet.
+
+In the **Archive** you build a **query** that finds exactly the right books, choose test data for every case, compare the screen with the database and work out from "before / after" totals what a **migration** damaged. The last mission is about privacy: real phone numbers and addresses don't belong in test data.
+
+The **Factory** automates checks. You decide what to hand to the robot and what to leave to people, put together a test script, catch a test that always passes because it checks nothing (**assert**) and a **flaky** test that passes or fails for no reason. Then comes the **pipeline** that released a version it should have stopped.
+
 ## Scenes where you act instead of guess
 
 Most missions are small interactive scenes: a vending machine with a keypad, a post office form, a table where you mark suspicious cells, a box of bug reports, a board of cards, a ticket machine, a book of requirements and a test run. No dragging is needed, everything works with taps, the keyboard and a screen reader.
@@ -98,7 +108,7 @@ Machines give points **for every completed run**, not just the first: the first 
 
 ## Magic words: the tester's English
 
-After each mission Master Gaika gives you a "magic word", a professional English term with a pronunciation guide and an example sentence: bug, boundary, expected and actual, reproduce, severity and priority, retest, test case, smoke, regression, blocker, decision table, risk, test plan and 47 more. They collect in the Book of Magic Words, where account holders can practise them.
+After each mission Master Gaika gives you a "magic word", a professional English term with a pronunciation guide and an example sentence: bug, boundary, expected and actual, reproduce, severity and priority, retest, test case, smoke, regression, blocker, decision table, risk, test plan, request, flaky and 58 more. They collect in the Book of Magic Words, where account holders can practise them.
 
 ## Ranks, badges, the Bug of the Day and the Workshop
 
@@ -108,9 +118,13 @@ After each mission Master Gaika gives you a "magic word", a professional English
 - **The Workshop**, where game coins (never real money) buy frames, stickers and map backgrounds. Decorations give no advantage.
 - **The leaderboard** for the week, the month and all time shows only nicknames, points, ranks and badge counts, with at most 300 XP per day counted.
 
-## Exams and the Junior certificate
+## Exams and the Junior and Middle certificates
 
-Each building ends with a level exam: 5 tasks, a 70% pass mark and a retry after an hour. After all nine level exams the **final "Bugville Junior" exam** opens: 15 tasks, five from each chapter, with an 80% pass mark. Passing it earns the "Bugville Junior" badge and a printable Junior certificate. Exams, certificates and saved progress are available to account holders aged 16 and over.
+Each building ends with a level exam: 5 tasks, a 70% pass mark and a retry after an hour. After all nine level exams of Chapters 1–3 the **final "Bugville Junior" exam** opens: 15 tasks, five from each chapter, with an 80% pass mark. Passing it earns the "Bugville Junior" badge and a printable Junior certificate.
+
+The Middle path works the same way: after the six level exams of Chapters 4 and 5 the **final "Bugville Middle" exam** opens, with 16 tasks, eight from each chapter, and an 80% pass mark. It earns the "Bugville Middle" badge and a Middle certificate, and you don't need to pass the Junior exam first. If you don't pass a final exam, you can try again after 24 hours.
+
+Exams, certificates and saved progress are available to account holders aged 16 and over.
 
 ## Safe for children and private
 
@@ -121,7 +135,7 @@ Each building ends with a level exam: 5 tasks, a 70% pass mark and a retry after
 
 ## What's next
 
-Chapters 1–3 make up the Junior path, and Chapter 4 "Planning tests" opens the Middle path, with its own exams and badges. Next on the town map: Chapter 5 "Helpers and tools", Chapter 6 "Team and risks" and Chapter 7 "Quality of the whole product".
+Chapters 1–3 make up the Junior path, and Chapters 4–5 make up the Middle path, with its own exams and badges. Next on the town map: Chapter 6 "Team and risks" and Chapter 7 "Quality of the whole product".
 
 ## Start in five minutes
 
@@ -145,4 +159,4 @@ Yes. Free play in Machines never runs out: every run has a different set of bugs
 **Will the game get me a testing job?**
 Not by itself, but it gives you the basics, practised hands-on. After that, practise on the training sites listed in [Practice sites for testers](blog-post.php?slug=qa-practice-sites).
 
-*This description reflects the game as of 13 December 2026. Bugville keeps growing: new chapters, missions and decorations will appear on the town map.*
+*This description reflects the game as of 26 December 2026. Bugville keeps growing: new chapters, missions and decorations will appear on the town map.*
