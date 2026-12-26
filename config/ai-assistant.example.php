@@ -37,7 +37,8 @@ $ai_max_tokens = 4096;   // верхня межа токенів відпові�
 $ai_timeout    = 45;     // (застаріле, не використовується — див. request_timeout_sec)
 
 // --- Надійність Елі (app/eli.php). Усі ключі необов'язкові: без них діють ці значення.
-$ai_fallback_model       = 'gemini-3.5-flash'; // запасна модель активного провайдера (Claude: напр. 'claude-haiku-4-5')
+$ai_fallback_model       = 'gemini-3.5-flash'; // запасна модель, коли активний Gemini
+$claude_fallback_model   = 'claude-haiku-4-5'; // запасна, коли активний Claude; можна й gemini-… (тоді потрібен ключ Gemini)
 $ai_request_timeout_sec  = 25;   // загальний ліміт часу на відповідь AI, секунд (разом із повторами)
 $ai_max_retries          = 2;    // повтори основної моделі для 429 / 5xx / мережі
 $ai_max_candidates       = 50;   // скільки відібраних продуктів іде в промпт
@@ -63,6 +64,7 @@ return [
     'timeout'        => $ai_timeout,
 
     'fallback_model'        => $ai_fallback_model,
+    'claude_fallback_model' => $claude_fallback_model,
     'request_timeout_sec'   => $ai_request_timeout_sec,
     'max_retries'           => $ai_max_retries,
     'max_candidates'        => $ai_max_candidates,

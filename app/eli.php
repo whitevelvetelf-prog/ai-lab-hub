@@ -82,6 +82,31 @@ const ELI_STOP_WORDS = [
     'bardzo', 'wszystko', 'przez', 'przy', 'pod', 'nad', 'bez',
 ];
 
+/** Провайдер за назвою моделі; невідома назва — $default. */
+function eli_model_provider(string $model, string $default): string
+{
+    return match (true) {
+        str_starts_with($model, 'gemini-') => 'gemini',
+        str_starts_with($model, 'claude-') => 'claude',
+        default => $default,
+    };
+}
+
+/**
+ * Налаштування для виклику запасної моделі: якщо вона в іншого провайдера — його назва й ключ.
+ *
+ * @param array<string,mixed> $cfg
+ * @return array<string,mixed>
+ */
+function eli_fallback_cfg(array $cfg): array
+{
+    if (($cfg['fallback_provider'] ?? $cfg['provider']) === $cfg['provider']) {
+        return $cfg;
+    }
+
+    return array_merge($cfg, ['provider' => $cfg['fallback_provider'], 'api_key' => $cfg['fallback_api_key']]);
+}
+
 /**
  * Налаштування з config/ai-assistant.php разом зі значеннями за замовчуванням
  * для нових ключів (щоб старий файл на хостингу без них працював).
@@ -107,12 +132,25 @@ function eli_settings(array $ai): array
         $keyOk = str_starts_with($key, 'sk-ant-') && stripos($key, 'REPLACE') === false && stripos($key, 'YOUR_') === false;
     }
 
+    // Запасна модель може бути в іншого провайдера (визначається за назвою: gemini-… / claude-…) — тоді потрібен і його ключ.
+    $fallbackProvider = eli_model_provider($fallback, $provider);
+    $fallbackKey = $keyOk ? $key : '';
+    if ($fallbackProvider !== $provider) {
+        $fallbackKey = trim((string) ($ai[$fallbackProvider === 'gemini' ? 'gemini_api_key' : 'api_key'] ?? ''));
+        if ($fallbackKey === '' || stripos($fallbackKey, 'YOUR_') !== false || stripos($fallbackKey, 'REPLACE') !== false) {
+            $fallbackKey = '';
+            $fallback = '';   // без ключа іншого провайдера запасної моделі немає
+        }
+    }
+
     return [
         'provider' => $provider,
         'api_key' => $keyOk ? $key : '',
         'workspace_id' => trim((string) ($ai['workspace_id'] ?? '')),
         'model' => $model,
         'fallback_model' => $fallback !== $model ? $fallback : '',
+        'fallback_provider' => $fallbackProvider,
+        'fallback_api_key' => $fallbackKey,
         'max_tokens' => min(4096, max(256, (int) ($ai['max_tokens'] ?? 1200))),
         'request_timeout_sec' => min(55, max(8, (int) ($ai['request_timeout_sec'] ?? 25))),
         'max_retries' => min(3, max(0, (int) ($ai['max_retries'] ?? 2))),
@@ -741,9 +779,7 @@ function eli_provider_call(array $cfg, string $model, string $system, string $me
             'system' => $system,
             'messages' => [['role' => 'user', 'content' => $message]],
         ];
-        if ($temperature !== null) {
-            $body['temperature'] = $temperature;   // лише коли викликач просить (напр. перефразування листів аутрічу)
-        }
+        // $temperature для Claude не надсилаємо: нові моделі (Haiku 5.5 та ін.) її не підтримують.
         $payload = json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
     $res = ['ok' => false, 'text' => '', 'status' => null, 'error_type' => 'other', 'detail' => '', 'retry_after' => null];
@@ -922,7 +958,7 @@ function eli_parse_answer(string $text, array $valid, ?string $lang = null): ?ar
  * не вдалося розібрати.
  *
  * @param array<int,true> $valid
- * @return array{answer:?array, model:string, status:?int, error_type:string, attempts:int, used_fallback:bool, detail:string}
+ * @return array{answer:?array, provider:string, model:string, status:?int, error_type:string, attempts:int, used_fallback:bool, detail:string}
  */
 function eli_call_llm(array $cfg, string $system, string $simpleSystem, string $message, array $valid, callable $transport, ?callable $sleep = null): array
 {
@@ -930,7 +966,7 @@ function eli_call_llm(array $cfg, string $system, string $simpleSystem, string $
     $deadline = microtime(true) + $cfg['request_timeout_sec'];
     $perCall = max(6, (int) floor($cfg['request_timeout_sec'] * 0.6));
     $transient = ['timeout', 'rate_limit', 'server_error', 'network'];
-    $out = ['answer' => null, 'model' => $cfg['model'], 'status' => null, 'error_type' => 'none', 'attempts' => 0, 'used_fallback' => false, 'detail' => ''];
+    $out = ['answer' => null, 'provider' => $cfg['provider'], 'model' => $cfg['model'], 'status' => null, 'error_type' => 'none', 'attempts' => 0, 'used_fallback' => false, 'detail' => ''];
     $firstError = null;
     $simplified = false;
 
@@ -941,15 +977,19 @@ function eli_call_llm(array $cfg, string $system, string $simpleSystem, string $
 
     foreach ($models as $mi => $model) {
         $retries = $mi === 0 ? $cfg['max_retries'] : 1;
+        $callCfg = $mi === 0 ? $cfg : eli_fallback_cfg($cfg);
+        // Далі — модель іншого провайдера: їй не заважають ні ключ, ні запит, ні фільтр, на яких спинилася ця.
+        $otherNext = $mi === 0 && isset($models[1]) && eli_fallback_cfg($cfg)['provider'] !== $cfg['provider'];
         for ($try = 0; $try <= $retries; $try++) {
             $left = $deadline - microtime(true);
             if ($left < 3) {
                 break 2;
             }
             $out['attempts']++;
+            $out['provider'] = $callCfg['provider'];
             $out['model'] = $model;
             $out['used_fallback'] = $mi > 0;
-            $r = eli_provider_call($cfg, $model, $simplified ? $simpleSystem : $system, $message, (int) min($perCall, floor($left - 1)), $transport);
+            $r = eli_provider_call($callCfg, $model, $simplified ? $simpleSystem : $system, $message, (int) min($perCall, floor($left - 1)), $transport);
             $out['status'] = $r['status'];
 
             if ($r['ok']) {
@@ -970,12 +1010,19 @@ function eli_call_llm(array $cfg, string $system, string $simpleSystem, string $
             // Не-JSON / порожньо / блокування — одна спроба з простішою інструкцією, далі запасний режим.
             if (in_array($r['error_type'], ['invalid_json', 'empty_response', 'safety_block'], true)) {
                 if ($simplified) {
+                    if ($otherNext) {
+                        $simplified = false;
+                        continue 2;
+                    }
                     break 2;
                 }
                 $simplified = true;
                 continue;
             }
             if (in_array($r['error_type'], ['auth', 'bad_request'], true)) {
+                if ($otherNext) {
+                    continue 2;
+                }
                 break 2; // постійна помилка (ключ / запит) — повтори не допоможуть
             }
             if (!in_array($r['error_type'], $transient, true) || $r['error_type'] === 'timeout') {
@@ -1373,7 +1420,7 @@ function eli_answer(PDO $pdo, string $message, string $lang, array $cfg, array &
         $context = eli_product_context($index, $cand['ids'], $lang);
         $res = eli_call_llm($cfg, eli_system_prompt($context, $lang), eli_system_prompt($context, $lang, true), $message,
             array_fill_keys($cand['ids'], true), $transport, $sleep);
-        $log = array_merge($log, ['model' => $res['model'], 'http_status' => $res['status'], 'error_type' => $res['error_type'],
+        $log = array_merge($log, ['provider' => $res['provider'], 'model' => $res['model'], 'http_status' => $res['status'], 'error_type' => $res['error_type'],
                                   'attempts' => $res['attempts'], 'used_fallback_model' => $res['used_fallback']]);
         if ($res['answer'] === null && $res['detail'] !== '') {
             error_log('[eli-chat] ' . $res['error_type'] . ' ' . $res['model'] . ': ' . $res['detail']);
