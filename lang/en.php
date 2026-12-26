@@ -425,7 +425,7 @@ return [
     'eli_send'                => 'Send',
     // Підказка під полем вводу (public/eli.php): постачальник — за config/ai-assistant.php → provider.
     'eli_privacy_hint'        => 'Do not enter personal data. Requests are processed by Google.',
-    'eli_privacy_hint_claude' => 'Do not enter personal data. Requests are processed by Anthropic.',
+    'eli_privacy_hint_claude' => 'Do not enter personal data. Requests are processed by Anthropic and Google.',
     'eli_privacy_more'        => 'Learn more',
     'eli_tech_error'          => 'Sorry, we are having technical difficulties right now. Please try again in a minute.',
     'eli_thinking'            => 'Elya is thinking…',
