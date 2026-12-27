@@ -206,7 +206,7 @@ function mpb_open(string $title, bool $noindex = true, ?string $nav = null, ?str
     $lang = current_lang();
     $robots ??= $noindex ? 'noindex, nofollow' : null;
     echo "<!DOCTYPE html>\n<html lang=\"" . mp_e($lang) . "\">\n<head>\n<meta charset=\"utf-8\">\n"
-        . "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+        . "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n"
         . ($robots !== null ? '<meta name="robots" content="' . mp_e($robots) . "\">\n" : '')
         . '<title>' . mp_e($title) . ' — ' . mp_e(t('title_marketplace')) . "</title>\n";
     include __DIR__ . '/header.php';

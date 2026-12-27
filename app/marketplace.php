@@ -634,7 +634,7 @@ function mp_coming_soon(): never
 <html lang="<?= $lang ?>">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="robots" content="noindex, nofollow">
     <title><?= $h('mp_soon_title') ?> — AI LAB HUB</title>
     <style>
@@ -685,7 +685,7 @@ function mp_not_found(): never
     require_once __DIR__ . '/lang-switch.php';
     $uk = current_lang() === 'uk';
     echo "<!DOCTYPE html>\n<html lang=\"" . htmlspecialchars(current_lang(), ENT_QUOTES) . "\"><head><meta charset=\"utf-8\">"
-        . '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">'
+        . '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex">'
         . '<title>404 ' . ($uk ? 'Сторінку не знайдено' : 'Not Found') . '</title>';
     lang_switch_assets(true);
     echo '</head><body>' . '<div class="site-lang-bar">' . share_button_html('/') . lang_switch_html() . '</div>'

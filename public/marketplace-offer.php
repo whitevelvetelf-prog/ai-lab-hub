@@ -81,7 +81,7 @@ $blocks = [
 <html lang="<?= mp_e($lang) ?>">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title><?= mp_e($offer['title']) ?> — <?= mp_e(t('title_marketplace')) ?></title>
     <?php if (!empty($offer['short_desc'])): ?>
         <meta name="description" content="<?= mp_e($offer['short_desc']) ?>">

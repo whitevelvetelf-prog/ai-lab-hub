@@ -109,7 +109,7 @@ if ($ready) {
 <html lang="<?= mp_e(mpl_lang()) ?>">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="robots" content="noindex, nofollow">
     <title>AI LAB HUB — <?= mp_e(mpl_tr('a_title_legal')) ?></title>
     <link rel="stylesheet" href="/assets/css/crm-ads.css">

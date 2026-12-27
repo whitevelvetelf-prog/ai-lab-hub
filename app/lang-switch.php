@@ -143,6 +143,8 @@ function lang_switch_assets(bool $withCss = false): void
     if ($withCss && !$done['css']) {
         $done['css'] = true;
         echo '<link rel="stylesheet" href="' . htmlspecialchars($ver('assets/css/lang-switch.css'), ENT_QUOTES) . '">' . "\n";
+        // Сторінки без app/header.php: відступ під годинник iPhone (на решті цей файл підключає app/header.php).
+        echo '<link rel="stylesheet" href="' . htmlspecialchars($ver('assets/css/safe-area.css'), ENT_QUOTES) . '">' . "\n";
     }
     if (!$done['dd']) {
         $done['dd'] = true;

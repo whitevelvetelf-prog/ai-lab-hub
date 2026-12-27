@@ -71,7 +71,7 @@ $render = static function (int $status, string $title, string $bodyHtml) use ($o
 <html lang="<?= mp_e($lang) ?>">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="robots" content="noindex, nofollow">
     <title><?= mp_e($title) ?> — <?= mp_e(t('title_marketplace')) ?></title>
     <?php include __DIR__ . '/../app/header.php'; ?>

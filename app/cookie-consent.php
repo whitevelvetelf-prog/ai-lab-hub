@@ -48,8 +48,8 @@ function cookie_consent_html(): string
     ?>
 <style>
     .cc-banner {
-        position: fixed; z-index: 990; left: 16px; right: 16px;
-        bottom: calc(var(--footer-h, 0px) + 12px);
+        position: fixed; z-index: 990; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px));
+        bottom: calc(max(var(--footer-h, 0px), env(safe-area-inset-bottom, 0px)) + 12px);
         max-width: 560px; box-sizing: border-box; padding: 16px 18px;
         background: #10155a; color: #fff; border: 1px solid rgba(255, 255, 255, .25); border-radius: 14px;
         box-shadow: 0 10px 32px rgba(0, 0, 0, .45);

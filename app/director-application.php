@@ -136,7 +136,7 @@ $heading   = $positionKey === 'ceo' ? t('apply_ceo_heading') : t('apply_exec_hea
 <html lang="<?= htmlspecialchars(current_lang(), ENT_QUOTES) ?>">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title><?= e($pageTitle) ?></title>
     <style>
         *,

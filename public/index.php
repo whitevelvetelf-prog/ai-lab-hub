@@ -60,7 +60,7 @@ $categoryIcons = [
 <html lang="<?= htmlspecialchars(current_lang(), ENT_QUOTES) ?>">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <!-- Google Search Console: розкоментувати й вписати код підтвердження власності. -->
     <!-- <meta name="google-site-verification" content="ЗАМІНИ_НА_КОД" /> -->
     <title><?= htmlspecialchars(t('title_home'), ENT_QUOTES) ?></title>

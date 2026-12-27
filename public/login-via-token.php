@@ -58,7 +58,7 @@ if (preg_match('/^[0-9a-f]{64}$/', $token) === 1) {
 <html lang="<?= htmlspecialchars(current_lang(), ENT_QUOTES) ?>">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title><?= htmlspecialchars(t('token_invalid_title'), ENT_QUOTES) ?></title>
     <style>
         *,

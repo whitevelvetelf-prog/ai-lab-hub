@@ -220,7 +220,7 @@ $flashAdAdded = isset($_GET['ad_added']);
 <html lang="uk">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>AI LAB HUB — CRM: кампанія «<?= crm_ads_e($campaign['advertiser_name']) ?>»</title>
     <link rel="stylesheet" href="/assets/css/crm-ads.css">
     <?php include __DIR__ . '/../app/header.php'; ?>

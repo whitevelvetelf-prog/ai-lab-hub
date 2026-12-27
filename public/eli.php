@@ -36,7 +36,7 @@ $eliPrivacyLink = ais_is_public();
 <html lang="<?= htmlspecialchars(current_lang(), ENT_QUOTES) ?>">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title><?= htmlspecialchars(t('title_eli'), ENT_QUOTES) ?></title>
     <style>
         *,

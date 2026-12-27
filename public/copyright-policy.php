@@ -100,7 +100,7 @@ $e = static fn(mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES);
 <html lang="<?= $e(current_lang()) ?>">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title><?= $e($doc['title']) ?> — AI LAB HUB</title>
     <style>
         .legal-list li { margin: 0 0 8px; overflow-wrap: anywhere; }

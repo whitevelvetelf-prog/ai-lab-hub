@@ -1352,7 +1352,7 @@ function lst_open(string $title, bool $noindex, string $head = '', string $nav =
 {
     $lang = current_lang();
     echo "<!DOCTYPE html>\n<html lang=\"" . lst_e($lang) . "\">\n<head>\n<meta charset=\"utf-8\">\n"
-        . "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+        . "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n"
         . ($noindex ? "<meta name=\"robots\" content=\"noindex, nofollow\">\n" : '')
         . '<title>' . lst_e($title) . ' — ' . lst_e(t('title_marketplace')) . "</title>\n" . $head . "\n";
     include __DIR__ . '/header.php';

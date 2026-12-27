@@ -1444,7 +1444,7 @@ function ast_open(string $title, string $head, string $nav = 'assets'): void
 {
     $lang = current_lang();
     echo "<!DOCTYPE html>\n<html lang=\"" . ast_e($lang) . "\">\n<head>\n<meta charset=\"utf-8\">\n"
-        . "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+        . "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n"
         . '<title>' . ast_e($title) . ' — ' . ast_e(t('title_marketplace')) . "</title>\n" . $head . "\n";
     include __DIR__ . '/header.php';
     echo "\n<link rel=\"stylesheet\" href=\"/assets/css/site-nav.css\">\n"

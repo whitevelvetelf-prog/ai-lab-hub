@@ -550,7 +550,7 @@ function mpt_open(string $title, string $description, string $canonical, bool $n
     $base = function_exists('app_canonical_base') ? app_canonical_base() : null;
     $abs = $base !== null ? $base['scheme'] . '://' . $base['host'] . $base['port'] . '/' . ltrim($canonical, '/') : '/' . ltrim($canonical, '/');
     echo "<!DOCTYPE html>\n<html lang=\"" . mp_e($lang) . "\">\n<head>\n<meta charset=\"utf-8\">\n"
-        . "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+        . "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n"
         . ($noindex ? "<meta name=\"robots\" content=\"noindex, follow\">\n" : '')
         . '<title>' . mp_e($title) . "</title>\n"
         . '<meta name="description" content="' . mp_e(mb_substr($description, 0, 300)) . "\">\n"

@@ -73,7 +73,7 @@ if ($article !== null) {
 <html lang="<?= htmlspecialchars($pageLang, ENT_QUOTES) ?>">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <?php if ($article !== null): ?>
         <title><?= htmlspecialchars($article['title'], ENT_QUOTES) ?> — AI LAB HUB</title>
         <meta name="description" content="<?= htmlspecialchars($article['description'], ENT_QUOTES) ?>">

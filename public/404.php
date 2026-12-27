@@ -22,7 +22,7 @@ header('Cache-Control: no-store');
 <html lang="<?= htmlspecialchars(current_lang(), ENT_QUOTES) ?>">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <base href="/">
     <meta name="robots" content="noindex">
     <title>AI LAB HUB — <?= htmlspecialchars(t('err404_title'), ENT_QUOTES) ?></title>

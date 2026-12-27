@@ -1,0 +1,32 @@
+/* AI LAB HUB — безпечні відступи iPhone: сайт, відкритий з екрана «Додому», малює сторінку під годинником і батареєю
+   (apple-mobile-web-app-status-bar-style: black-translucent). Працює разом із viewport-fit=cover у <meta name="viewport">.
+   На екранах без вирізу env(safe-area-inset-*) = 0, тож нічого не змінюється. Шапка й підвал сайту — в app/footer.php. */
+
+/* Непрозорий фон під системною смужкою: вміст під час прокручування не змішується з годинником. */
+html::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: env(safe-area-inset-top, 0px);
+    background: #00032c;
+    z-index: 2147483000;
+    pointer-events: none;
+}
+
+/* Телефон горизонтально: вміст не заходить у виріз. Рамка, а не padding, — щоб не чіпати відступів сторінок.
+   «Повідомлення» (.msg-body) і стара версія гри (.bv) мають власні бокові відступи. */
+body:not(.msg-body):not(.bv) {
+    border-left: env(safe-area-inset-left, 0px) solid transparent;
+    border-right: env(safe-area-inset-right, 0px) solid transparent;
+}
+
+/* Рядок угорі сторінок без спільної шапки */
+.site-lang-bar {
+    padding-top: calc(8px + env(safe-area-inset-top, 0px)) !important;
+}
+
+@media print {
+    html::before { content: none; }
+}

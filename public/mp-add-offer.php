@@ -398,7 +398,7 @@ $maxMb = round(((int) $cfg['max_upload_bytes']) / 1048576, 1);
 <html lang="uk">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>AI LAB HUB — Marketplace: <?= $isEdit ? 'редагування' : 'нова' ?> пропозиція</title>
     <link rel="stylesheet" href="/assets/css/crm-ads.css">
     <link rel="stylesheet" href="/assets/css/mp-crm.css">

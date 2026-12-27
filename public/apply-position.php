@@ -107,7 +107,7 @@ if (!$invalid && $_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="<?= htmlspecialchars(current_lang(), ENT_QUOTES) ?>">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="robots" content="noindex, nofollow">
     <title><?= htmlspecialchars(t('title_apply_position'), ENT_QUOTES) ?></title>
     <style>

@@ -46,7 +46,7 @@ $v = static fn(string $f): int => (int) @filemtime(__DIR__ . '/assets/' . $f);
 <html lang="<?= $e($lang) ?>">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title><?= $e(t('donate_page_title')) ?> — AI LAB HUB</title>
     <meta name="description" content="<?= $e(t('donate_intro')) ?>">
     <style>

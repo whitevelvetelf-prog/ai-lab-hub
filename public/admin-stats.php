@@ -183,7 +183,7 @@ try {
 <html lang="<?= e(current_lang()) ?>">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>AI LAB HUB — Статистика сайту</title>
     <style>
         *,

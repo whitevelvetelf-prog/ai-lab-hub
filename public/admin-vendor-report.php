@@ -80,7 +80,7 @@ if ($product !== null) {
 <html lang="<?= $e(current_lang()) ?>">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="robots" content="noindex, nofollow">
     <title>AI LAB HUB — Звіт про переходи<?= $product ? ' — ' . $e($product['name']) : '' ?></title>
     <link rel="stylesheet" href="<?= '/assets/css/admin-report.css?v=' . (int) @filemtime(__DIR__ . '/assets/css/admin-report.css') ?>">

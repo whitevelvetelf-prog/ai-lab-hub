@@ -65,7 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="uk">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>AI LAB HUB — CRM: нова рекламна кампанія</title>
     <link rel="stylesheet" href="/assets/css/crm-ads.css">
     <?php include __DIR__ . '/../app/header.php'; ?>

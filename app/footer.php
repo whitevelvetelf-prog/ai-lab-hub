@@ -867,7 +867,7 @@ $hdrMq = '(max-width: 768px), (max-height: 800px)';
         bottom: 0;
         z-index: 100;
         margin-top: 0;
-        padding: 10px 24px;
+        padding: 10px max(24px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px));
         max-height: 80vh;
         overflow-y: auto;
         background: linear-gradient(160deg, #00032c 0%, #2116ad 100%);
@@ -1636,6 +1636,28 @@ $hdrMq = '(max-width: 768px), (max-height: 800px)';
             max-height: calc(100dvh - 72px - env(safe-area-inset-top, 0px));
         }
     }
+    /* ===== Безпечні відступи iPhone / iPad (застосунок з екрана «Додому») =====
+       Поза вирізом env() = 0, тож звичайні екрани не змінюються. Вертикально — у висоті шапки вище;
+       тут: висока шапка планшета й комп'ютера. Бокові відступи вмісту (телефон горизонтально) — рамка body
+       в assets/css/safe-area.css; шапка й підвал у потоці документа лишаються на всю ширину. */
+    @media (min-width: 769px) and (min-height: 801px) {
+        .site-header {
+            border-top: env(safe-area-inset-top, 0px) solid #00032c;
+        }
+    }
+
+    body:not(.msg-body) > .site-header {
+        margin-left: calc(0px - env(safe-area-inset-left, 0px));
+        margin-right: calc(0px - env(safe-area-inset-right, 0px));
+    }
+
+    @media (max-width: 768px) {
+        body:not(.msg-body) > .site-footer {
+            margin-left: calc(0px - env(safe-area-inset-left, 0px));
+            margin-right: calc(0px - env(safe-area-inset-right, 0px));
+        }
+    }
+
     /* Соцмережі (app/social.php): круглі кнопки-значки. На телефоні — у тому ж рядку, що «Підтримати» і «▲»,
        висотою 40 px, як ці кнопки, тож висота підвалу не зростає. */
     .site-footer__social {
@@ -1705,7 +1727,7 @@ $hdrMq = '(max-width: 768px), (max-height: 800px)';
        «Підтримати проєкт» і «▲ Підписатись» (розсилка й дисклеймер розгортаються вгору). */
     @media (min-width: 769px) and (max-height: 800px) {
         :root {
-            --ftr-h: 44px;
+            --ftr-h: calc(44px + env(safe-area-inset-bottom, 0px));
         }
 
         html {
@@ -1713,8 +1735,8 @@ $hdrMq = '(max-width: 768px), (max-height: 800px)';
         }
 
         .site-header {
-            padding-left: 16px;
-            padding-right: 16px;
+            padding-left: max(16px, env(safe-area-inset-left, 0px));
+            padding-right: max(16px, env(safe-area-inset-right, 0px));
             gap: 10px;
         }
 
@@ -1734,7 +1756,7 @@ $hdrMq = '(max-width: 768px), (max-height: 800px)';
             left: auto;
             right: 12px;
             width: 320px;
-            max-height: calc(100dvh - 56px - 44px - 16px);
+            max-height: calc(100dvh - 56px - 44px - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
             border: 1px solid rgba(255, 255, 255, 0.14);
             border-radius: 0 0 14px 14px;
         }
@@ -1748,12 +1770,12 @@ $hdrMq = '(max-width: 768px), (max-height: 800px)';
         }
 
         body {
-            padding-bottom: 44px;
+            padding-bottom: calc(44px + env(safe-area-inset-bottom, 0px));
         }
 
         .site-footer {
-            padding: 0 16px;
-            max-height: calc(100dvh - 56px);
+            padding: 0 max(16px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(16px, env(safe-area-inset-left, 0px));
+            max-height: calc(100dvh - 56px - env(safe-area-inset-top, 0px));
         }
 
         .site-footer__inner {

@@ -90,7 +90,7 @@ $deliveryLabels = mp_delivery_labels();
 <html lang="uk">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>AI LAB HUB — Marketplace: пропозиції</title>
     <link rel="stylesheet" href="/assets/css/crm-ads.css">
     <link rel="stylesheet" href="/assets/css/mp-crm.css">

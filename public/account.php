@@ -565,7 +565,7 @@ usort($mergedRequests, static fn(array $a, array $b): int => strtotime($a['sort_
 <html lang="<?= htmlspecialchars(current_lang(), ENT_QUOTES) ?>">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>AI LAB HUB — <?= htmlspecialchars(t('nav_account'), ENT_QUOTES) ?></title>
     <style>
         *,
@@ -1213,7 +1213,7 @@ usort($mergedRequests, static fn(array $a, array $b): int => strtotime($a['sort_
         .accordion-back {
             position: fixed;
             right: 20px;
-            bottom: calc(var(--footer-h, 0px) + 16px);
+            bottom: calc(max(var(--footer-h, 0px), env(safe-area-inset-bottom, 0px)) + 16px);
             z-index: 90; /* нижче за шапку/підвал (100), вище за контент */
             display: inline-flex;
             align-items: center;

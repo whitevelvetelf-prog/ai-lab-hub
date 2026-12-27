@@ -114,7 +114,7 @@ $canonical = 'https://ailabhub-directory.com/advertise.php';
 <html lang="<?= $e($lang) ?>">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title><?= $tr('adv_title') ?></title>
     <meta name="description" content="<?= $tr('adv_meta') ?>">
     <link rel="canonical" href="<?= $e(lang_canonical($canonical)) ?>">
