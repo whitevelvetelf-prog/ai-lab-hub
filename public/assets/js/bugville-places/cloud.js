@@ -19,7 +19,11 @@ you:["Ти","You"],upd:["Оновлено","Updated"],guest:["Зареєстру
 soon:["Ти з'явишся тут після завершеної зміни й наступного оновлення.","You'll appear here after a finished shift and the next update."],paused:["Твій рядок зараз не показується.","Your row is not shown right now."],
 nick:["Твій псевдонім для рейтингу","Your leaderboard nickname"],nickh:["Не вказуй справжнє ім'я, пошту чи телефон. 3–20 символів.","Don't use your real name, email or phone. 3–20 characters."],nicks:["Зберегти","Save"],nickn:["Це не моє справжнє ім'я","This is not my real name"],
 nickgo:["Обери псевдонім, щоб потрапити в рейтинг","Choose a nickname to join the leaderboard"],more:["Налаштування рейтингу","Leaderboard settings"],
-ext:["Іспити й грамоти відкриваються за місії старої гри. Проходь будинки по черзі, і іспити відчиняться.","Exams and certificates are unlocked by missions in the classic game. Complete the buildings in order to open them."]};
+exc:["Іспит Junior","Junior exam"],exn:["Десять завдань із реальної роботи тестувальника","Ten tasks from the real work of a tester"],exy:["Складено! Можна покращити результат","Passed! You can improve your score"],
+cert:["Моя грамота","My certificate"],certt:["Твоя грамота готова!","Your certificate is ready!"],certx:["Її можна відкрити й надрукувати. Це відзнака навчальної гри, а не офіційна сертифікація.","You can open and print it. It is an award of a learning game, not an official certification."],
+certg:["Іспит складено!","You passed the exam!"],certgx:["Зареєструйся або увійди, і результат збережеться, а грамота буде з твоїм псевдонімом.","Sign up or sign in to save the result and get a certificate with your nickname."],
+certa:["Щоб отримати грамоту, увімкни збереження прогресу в акаунті.","Turn on saving to your account to get the certificate."],certl:["Немає зв'язку. Результат збережеться, коли він з'явиться, і грамота чекатиме на головному екрані гри.","No connection. The result will be saved when it is back, and the certificate will be on the main screen of the game."],
+certr:["Увійди знову, щоб зберегти результат і отримати грамоту.","Sign in again to save the result and get the certificate."],certf:["Результат не вдалося зберегти, тому грамоти поки немає. Спробуй скласти іспит ще раз.","The result could not be saved, so there is no certificate yet. Please try the exam again."],later2:["Пізніше","Later"]};
 const CLOUD=(()=>{
  const C=window.BV_PLACES||{},acc=!!C.saving,Q='bugville-places-q-'+(C.key||'');
  const read=()=>{try{return JSON.parse(localStorage.getItem(Q)||'{}')||{}}catch(e){return {}}};
@@ -41,7 +45,20 @@ const CLOUD=(()=>{
   keep(sh,true);return send(sh.token,sh.log,true)}
  const checkpoint=sh=>{if(sh&&sh.token&&sh.log.length)send(sh.token,[...sh.log],false,true)};
  async function flush(){let st=null;for(const [t,v] of Object.entries(read())){const r=await send(t,v.log,v.done);if(r.state)st=r.state;if(!r.ok&&r.status!==422&&r.status!==400)break}return st}
- if(acc)addEventListener('online',()=>flush());
+ // іспит: тренування й результати чекають у браузері, доки сервер їх не прийме; ключ результату не дає зарахувати спробу двічі
+ const XQ='bugville-places-x-'+(C.key||''),known={...(C.state&&C.state.exam&&C.state.exam.train)};
+ const readX=()=>{let q={};try{q=JSON.parse(localStorage.getItem(XQ)||'{}')||{}}catch(e){}return {train:q.train||{},res:q.res||[]}};
+ const writeX=q=>{try{q.res.length||Object.keys(q.train).length?localStorage.setItem(XQ,JSON.stringify(q)):localStorage.removeItem(XQ)}catch(e){}};
+ const final=r=>r.ok||r.status===422||r.status===400;
+ let chain=Promise.resolve();
+ async function sendX(mem){let out={ok:true};const q=readX();if(mem&&!q.res.some(x=>x.key===mem.key))q.res.push(mem);   // сховище браузера вимкнено
+  if(Object.keys(q.train).length){const r=await api('exam_train',{train:q.train});if(!final(r))return r;Object.assign(known,q.train);const n=readX();for(const k in q.train)delete n.train[k];writeX(n);if(r.state)out.state=r.state}
+  for(const x of q.res){const r=await api('exam_result',x);if(!final(r))return {...r,state:out.state};const n=readX();n.res=n.res.filter(y=>y.key!==x.key);writeX(n);out={ok:r.ok,status:r.status,state:r.state||out.state}}
+  return out}
+ const flushExam=mem=>{const p=chain.then(()=>sendX(mem));chain=p.catch(()=>{});return p};
+ function examTrain(train){if(!acc)return;const q=readX();let n=0;for(const k in train)if(!known[k]&&!q.train[k]){q.train[k]=1;n++}if(n){writeX(q);flushExam()}}
+ function examResult(x){const e={...x,key:Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')},q=readX();q.res.push(e);writeX(q);return flushExam(e)}
+ if(acc)addEventListener('online',()=>{flush();flushExam()});
  let sent='',timer=0,last=null;
  const pick=S=>({prefs:{aud:S.aud,mus:S.mus,calm:S.calm,quiet:S.quiet,fact:S.fact||0},seen:S.seen});
  const pushPrefs=ka=>{clearTimeout(timer);timer=0;if(!last)return;const d=pick(last),j=JSON.stringify(d);if(j===sent)return;sent=j;api('prefs',d,ka).then(r=>{if(!r.ok)sent=''})};
@@ -49,5 +66,5 @@ const CLOUD=(()=>{
  // мова — та сама, що на всьому сайті: сервер запам'ятовує вибір (кукі alh_lang, профіль), адреса — ?lang=
  function lang(l){const u=new URL(location.href);u.searchParams.set('lang',l);history.replaceState(history.state,'',u.pathname+u.search+u.hash);if(C.titles)document.title=C.titles[l];
   fetch(u.pathname+'?lang='+l,{credentials:'same-origin',cache:'no-store',headers:{'X-Alh-Lang-Only':'1'}}).catch(()=>{})}
- return {C,acc,api,start,push,finish,checkpoint,flush,prefs,pushPrefs,lang,seed(S){sent=JSON.stringify(pick(S))}};
+ return {C,acc,api,start,push,finish,checkpoint,flush,flushExam,examTrain,examResult,prefs,pushPrefs,lang,seed(S){sent=JSON.stringify(pick(S))}};
 })();

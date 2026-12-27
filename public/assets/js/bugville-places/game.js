@@ -2,11 +2,13 @@
 const $=i=>document.getElementById(i), rnd=n=>Math.floor(Math.random()*n), pick=a=>a[rnd(a.length)];
 const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const KEY='bugville-places-1';
-let S={lang:'uk',aud:true,mus:true,calm:false,quiet:false,xp:0,best:0,fix:{},gold:{},words:{},seen:{}};
+let S={lang:'uk',aud:true,mus:true,calm:false,quiet:false,xp:0,best:0,fix:{},gold:{},words:{},seen:{},exam:{}};
 // гість — localStorage; акаунт — стан із сервера (бали рахує сервер, тут лише показ)
 const C=CLOUD.C, ACC=CLOUD.acc;
 let guest={};try{guest=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
-const adopt=st=>{if(!st)return;for(const k of ['xp','best','fix','gold','words','old','nick'])S[k]=st[k];S.seen={...st.seen,...S.seen}};
+// іспит: стан із двох місць разом — тренування обох, кращий результат, більше спроб, раніша дата складання (так само — bvx_merge на сервері)
+const exJoin=(x,y)=>{if(!y)return x;x.train={...y.train,...x.train};for(const k of ['best','tries'])x[k]=Math.max(x[k]||0,y[k]||0);const p=[x.passed,y.passed].filter(Boolean);x.passed=p.length?Math.min(...p):0;return x};
+const adopt=st=>{if(!st)return;exJoin(S.exam,st.exam);for(const k of ['xp','best','fix','gold','words','old','nick'])S[k]=st[k];S.seen={...st.seen,...S.seen}};
 if(ACC){Object.assign(S,C.state.prefs);adopt(C.state)}else{S={...S,...guest};if(!S.gid)S.gid=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')}
 if(C.lang&&(ACC||C.langFixed))S.lang=C.lang;
 const save=()=>{if(ACC)return CLOUD.prefs(S);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -46,11 +48,14 @@ function chrome(){
 const rankOf=x=>RANKS.filter(r=>x>=r[0]).length-1;
 const stick=()=>PLACES.reduce((n,p)=>n+stickers(p).filter(Boolean).length,0);
 function home(){
+ if(exOn)return;   // іспит відкрито поверх міста: місто оновиться після виходу
  if(G&&!G.fin&&G.sh&&G.sh.log.length){G.fin=1;CLOUD.finish(G.sh)}
  clear();G=R=null;FX.env('town');SND.music('town');$('home').hidden=false;$('play').hidden=$('over').hidden=$('sheet').hidden=true;
  $('h1').textContent=U('h1');$('lead').textContent=U('lead');$('mix').textContent=U('mix');shell();
  const k=rankOf(S.xp),a=RANKS[k],z=RANKS[k+1];
  $('stat').innerHTML=`<div><strong>${T(a[1])}</strong>${S.xp} XP<div class="xp"><i style="width:${z?(S.xp-a[0])/(z[0]-a[0])*100:100}%"></i></div></div><div><strong>${S.best}</strong>${U('best')}</div><button data-a="album"><strong>${stick()} / ${PLACES.length*3}</strong>${U('album')} ➜</button>`;
+ $('exb').innerHTML=BOT(S.exam.passed?'wow':'')+`<span><b>🎓 ${T(CT.exc)}</b>${T(S.exam.passed?CT.exy:CT.exn)}</span>`;
+ $('exc').hidden=!S.exam.passed;$('exc').innerHTML=!S.exam.passed?'':ACC?`<a href="bugville-junior.php">📜 ${T(CT.cert)}</a>`:C.askAge?`<button data-a="age">📜 ${T(CT.certa)}</button>`:C.logged?'':`📜 ${T(CT.certgx)} <a href="${esc(C.urls.register)}">${T(CT.reg)}</a>`;
  $('places').innerHTML=GROUPS.map(([e,n],g)=>`<h2 class="grp" id="g${g}">${e} ${T(n)}</h2><div class="pl">${PLACES.filter(p=>p.g===g).map((p,i)=>{const s=stickers(p),c=FX.E[p.id];return `<button data-a="go" data-v="${p.id}" class="${s[0]?'lit':''}" style="--i:${i+g};background:linear-gradient(155deg,${c[1]},${c[0]})"><span class="e">${p.e}</span><span class="n">${T(p.n)}</span><span class="d">${T(p.d)}</span><span class="s">${['🥉','🥈','🥇'].filter((_,i)=>s[i]).join('')}</span></button>`}).join('')}</div>`).join('');
  town();
 }
@@ -85,16 +90,18 @@ document.addEventListener('submit',async e=>{if(e.target.id!=='nf')return;e.prev
  if(r.ok){S.nick=r.nickname;NK={v:'',m:'',c:false};loadBoard(RP)}else{NK.m=r.message||T(CT.fail);NK.c=r.error==='confirm';draw();$('ni')&&$('ni').focus()}});
 
 /* ---------- вікна ---------- */
-let popCb=null,popDef=null,modalOpen=false;
+let popCb=null,popDef=null,modalOpen=false,exOn=false;
 const others=()=>[document.querySelector('header'),$('home'),$('play'),$('over'),$('sheet')];
+// під вікном або іспитом решта сторінки недоступна для клавіатури й читачів екрана
+const guard=()=>{others().forEach(e=>e.inert=modalOpen||exOn);const x=$('exam');if(x)x.inert=modalOpen};
 // def: {m: настрій, c: клас, ic, t, x, demo, html, b: кнопка, b2: друга кнопка}
 function pop(def,cb){
- popDef=def;popCb=cb;modalOpen=true;others().forEach(e=>e.inert=true);const d=typeof def==='function'?def():def;
+ popDef=def;popCb=cb;modalOpen=true;guard();const d=typeof def==='function'?def():def;
  $('pop').hidden=false;$('pop').innerHTML=`<div class="bx ${d.c||''}">${BOT(d.m||'')}${d.ic?`<div class="ic">${d.ic}</div>`:''}<h2>${T(d.t)}</h2>${d.demo?`<div class="demo" aria-hidden="true">${d.demo}</div>`:''}${d.x?`<p>${T(d.x)}</p>`:''}${d.html||''}<button class="go" data-a="popok">${T(d.b||PU.got)}</button>${d.b2?`<button data-a="popno">${T(d.b2)}</button>`:''}</div>`;
  $('pop').scrollTop=0;$('pop').querySelector('[data-a=popok]').focus({preventScroll:true});
  if(d.c==='win'){FX.rain();play('fan')}else play('open')
 }
-function shut(yes){play('shut');const cb=popCb;$('pop').hidden=true;modalOpen=false;popCb=popDef=null;others().forEach(e=>e.inert=false);if(cb)cb(yes)}
+function shut(yes){play('shut');const cb=popCb;$('pop').hidden=true;modalOpen=false;popCb=popDef=null;guard();if(cb)cb(yes)}
 function toast(x,m='',must=false){if(S.quiet&&!must)return;play('toast');const e=document.createElement('div');e.className='toast';e.innerHTML=BOT(m)+`<span>${T(x)}</span>`;const b=$('toasts');while(b.children.length>1)b.firstChild.remove();b.append(e);setTimeout(()=>e.remove(),3600)}
 const once=k=>{if(S.seen[k])return false;S.seen[k]=1;save();return true};
 const settings=()=>({t:PU.set,b:UI.close,html:[['snd',S.aud],['mus',S.mus],['calm',S.calm],['pops',!S.quiet]].map(([k,v])=>`<div class="row"><span>${T(PU[k])}</span><button class="${v?'ok':''}" data-a="tg" data-v="${k}" aria-pressed="${v}">${T(PU[v?'on':'off'])}</button></div>`).join('')});
@@ -234,13 +241,20 @@ function over(again){
 function tail(){const e=$('sv');if(!e||!G)return;
  e.innerHTML=!ACC?(G.score?(C.askAge?`<button data-a="age">${T(CT.age)}</button>`:C.logged?'':`${T(CT.inv)} <a href="${esc(C.urls.register)}">${T(CT.reg)}</a>`):''):T(CT[G.sv||'saving'])+(G.sv==='saved'&&!S.nick?`<br><button data-a="rating">🏆 ${T(CT.nickgo)}</button>`:'')}
 async function store(g){if(!ACC||g.fin)return;g.fin=1;const r=await CLOUD.finish(g.sh);g.sv=r.ok?'saved':r.status===401||r.status===403?'relog':r.status===422||r.status===400?'lost':'later';if(G===g||!G)adopt(r.state);if(G===g)tail();else if(!G&&!modalOpen)home()}
+// іспит Junior (exam.js): результат зберігає сервер, він же видає грамоту
+async function examDone(x){
+ let d=null;
+ if(ACC){const r=await CLOUD.examResult(x);adopt(r.state);if(!x.passed)return;
+  d=r.ok?{t:CT.certt,x:CT.certx,html:`<a class="certl" href="bugville-junior.php" target="_blank" rel="noopener">📜 ${T(CT.cert)}</a>`,b:UI.close}:{t:CT.certg,x:r.status===401||r.status===403?CT.certr:r.status===422||r.status===400?CT.certf:CT.certl,b:UI.close}}
+ else if(x.passed)d=C.askAge?{t:CT.certg,x:CT.certa,b:UI.close,html:`<button data-a="age">${T(CT.age)}</button>`}:C.logged?null:{t:CT.certg,x:CT.certgx,html:`<a class="certl" href="${esc(C.urls.register)}">${T(CT.reg)}</a><a class="certl two" href="${esc(C.urls.login)}">${T(CT.login)}</a>`,b:CT.later2};
+ if(d)setTimeout(()=>{if(exOn&&!modalOpen)pop({c:'win',m:'wow',ic:'🎓',...d})},1600)}
 const mute=()=>{S.aud=!S.aud;SND.set(S.aud,S.mus);save();chrome();if(S.aud)setTimeout(()=>play('win'),60)};
 const A={
  snd:mute,
  tg(v){if(v==='snd')mute();if(v==='mus'){S.mus=!S.mus;SND.set(S.aud,S.mus)}if(v==='calm'){S.calm=!S.calm;if(S.calm&&R&&!R.done){clearInterval(tick);$('bar').style.visibility='hidden'}}if(v==='pops')S.quiet=!S.quiet;save();pop(settings,popCb);[...$('pop').querySelectorAll('[data-v]')].find(e=>e.dataset.v===v).focus()},
  set(){pop(settings)},help(){pop(()=>howDef(R?R.p.how:'odd'),y=>{if(!R&&!G&&y)helpNext(1)})},album(){pop(albumDef)},
  rating(){pop(()=>({t:CT.rating,ic:'🏆',b:UI.close,html:`<div id="rt">${board()}</div>`}));loadBoard(RP)},period(v){loadBoard(v)},
- exams(){pop(()=>({t:CT.exams,ic:'🎓',x:CT.ext,b:UI.close,html:`<div class="exl"><a href="${esc(C.urls.classic)}">${T(CT.classic)}</a>${(C.exams||[]).map(e=>`<a href="bugville-exam.php?e=${+e.p}">${esc(T(e.t))}</a>`).join('')}</div>`}))},
+ exams(){exOn=true;SND.music(6);EXAM.open({lang:()=>S.lang,toggleLang:()=>A.lng(),stickers:stick,state:S.exam,zone:KYIV,save(x){S.exam=exJoin(x,S.exam);save();CLOUD.examTrain(x.train)},onExit(){exOn=false;guard();home();$('exb').focus({preventScroll:true})},onResult:examDone});guard()},
  age(){pop({t:CT.aget,x:CT.agex(C.minAge),b:CT.agey(C.minAge),b2:CT.agen},async y=>{if(y===true&&(await CLOUD.api('confirm_age',{confirm:true})).ok)location.reload()})},
  async share(){const u=new URL(C.urls.share);u.searchParams.set('lang',S.lang);if(navigator.share){try{await navigator.share({title:document.title,url:u.href})}catch(e){}return}
   try{await navigator.clipboard.writeText(u.href)}catch(e){const i=document.createElement('input');i.value=u.href;document.body.append(i);i.select();document.execCommand('copy');i.remove()}toast(CT.copied,'',true)},
@@ -273,15 +287,18 @@ if(once('hi'))pop({m:'wow',t:PU.hi,x:PU.hix,b:PU.hib,b2:PU.look},y=>{if(y)shift(
 else if(S.xp&&!S.quiet)setTimeout(()=>{if(!G){const g=goal();toast([PU.back[0]+' '+g[0],PU.back[1]+' '+g[1]],'wow')}},900);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&ACC){if(G&&!G.fin)CLOUD.checkpoint(G.sh);CLOUD.pushPrefs(true)}});
 // після входу: незбережені зміни з черги і — один раз — прогрес гостя з цього браузера
-if(ACC)(async()=>{let st=await CLOUD.flush(),got=0;
+if(ACC)(async()=>{let st=await CLOUD.flush(),got=0;const fx=await CLOUD.flushExam();if(fx.state)st=fx.state;
+ const gx=guest.exam;if(gx&&!guest.exno&&(gx.tries||Object.keys(gx.train||{}).length)){const r=await CLOUD.api('exam_merge',{exam:gx});
+  if(r.ok){st=r.state;delete guest.exam}else if(r.status===422)guest.exno=1;
+  if(r.ok||r.status===422)try{localStorage.setItem(KEY,JSON.stringify(guest))}catch(e){}}
  if(guest.gid===undefined&&(guest.xp||guest.seen))guest.gid=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
  if(guest.gid&&!guest.no&&(guest.xp>0||Object.keys(guest.seen||{}).length)){
   try{localStorage.setItem(KEY,JSON.stringify(guest))}catch(e){}
   const {gid,xp=0,best=0,fix={},gold={},words={},seen={},aud,mus,calm,quiet,fact}=guest,r=await CLOUD.api('import',{guest:{gid,xp,best,fix,gold,words,seen,aud,mus,calm,quiet,fact}});
-  if(r.ok){got=r.xp;st=r.state;Object.assign(S,st.prefs);CLOUD.seed(S);SND.set(S.aud,S.mus);chrome();try{localStorage.setItem(KEY,JSON.stringify({lang:S.lang,aud,mus,calm,quiet}))}catch(e){}}
+  if(r.ok){got=r.xp;st=r.state;Object.assign(S,st.prefs);CLOUD.seed(S);SND.set(S.aud,S.mus);chrome();try{localStorage.setItem(KEY,JSON.stringify({lang:S.lang,aud,mus,calm,quiet,...(guest.exam?{exam:guest.exam,exno:guest.exno}:{})}))}catch(e){}}
   else if(r.status===422){guest.no=1;try{localStorage.setItem(KEY,JSON.stringify(guest))}catch(e){}}}
  if(!st)return;
- if(G){S.xp=st.xp+(G.fin?0:G.score);S.best=Math.max(S.best,st.best);for(const k of ['gold','words'])S[k]={...st[k],...S[k]};for(const k in st.fix)S.fix[k]=Math.max(S.fix[k]||0,st.fix[k])}else{adopt(st);home()}
+ if(G){exJoin(S.exam,st.exam);S.xp=st.xp+(G.fin?0:G.score);S.best=Math.max(S.best,st.best);for(const k of ['gold','words'])S[k]={...st[k],...S[k]};for(const k in st.fix)S.fix[k]=Math.max(S.fix[k]||0,st.fix[k])}else{adopt(st);home()}
  if(got)toast(CT.moved(got),'wow',true)})();
 window.__bv={S,shift,get R(){return R},get G(){return G},M,A};
 }

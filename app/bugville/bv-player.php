@@ -297,7 +297,7 @@ const BV_PLAYER_TABLES = [
     'bv_xp_log', 'bv_exam_tasks', 'bv_attempts', 'bv_seen_variants',
     'bv_progress', 'bv_wallet', 'bv_daily_results', 'bv_user_badges', 'bv_user_words', 'bv_user_items', 'bv_user_look', 'bv_streaks', 'bv_certificates',
     'bv_leaderboard_snapshots', 'bv_runs',
-    'bv_place_shifts', 'bv_place_imports', 'bv_place_progress',
+    'bv_place_shifts', 'bv_place_imports', 'bv_place_progress', 'bv_place_exam_results', 'bv_place_exam',
     'bv_players',
 ];
 

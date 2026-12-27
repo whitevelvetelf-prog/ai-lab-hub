@@ -15,6 +15,7 @@ require_once __DIR__ . '/bv-player.php';
 require_once __DIR__ . '/bv-progress.php';
 require_once __DIR__ . '/bv-nickname.php';
 require_once __DIR__ . '/bv-i18n.php';
+require_once __DIR__ . '/bv-places-exam.php';
 
 /** Місце → [спосіб гри, слово за знайдену поломку (лише odd)]. Має збігатися з places.js (tests/bugville-places-tests.php). */
 const BVG_PLACES = [
@@ -225,7 +226,8 @@ function bvg_state(PDO $pdo, int $uid): array
     return ['xp' => $oldXp + (int) $r['xp'], 'best' => (int) $r['best'],
         'fix' => (object) bvg_map($r['fix_json'], $places, PHP_INT_MAX), 'gold' => (object) bvg_map($r['gold_json'], $places),
         'words' => (object) bvg_map($r['words_json'], BVG_WORDS), 'seen' => (object) bvg_map($r['seen_json'], BVG_SEEN),
-        'prefs' => (object) bvg_prefs($r['prefs_json']), 'old' => $old, 'nick' => $nick['nickname'] ?? null];
+        'prefs' => (object) bvg_prefs($r['prefs_json']), 'old' => $old, 'nick' => $nick['nickname'] ?? null,
+        'exam' => bvx_state($pdo, $uid)];
 }
 
 function bvg_shift_start(PDO $pdo, int $uid): string

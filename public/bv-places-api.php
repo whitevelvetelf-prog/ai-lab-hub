@@ -13,6 +13,9 @@ declare(strict_types=1);
  *   shift_save  — {token, log: [...], done} → бали рахує сервер (app/bugville/bv-places.php), {state}.
  *   import      — {guest} → прогрес гостя додається один раз, {state}.
  *   prefs       — {prefs, seen} → налаштування й переглянуті вікна.
+ *   exam_train  — {train} → пройдені тренування іспиту Junior.
+ *   exam_result — {key, level, total, points, passed} → результат іспиту перевіряє сервер (app/bugville/bv-places-exam.php).
+ *   exam_merge  — {exam} → прогрес іспиту гостя разом із прогресом акаунта.
  *   nick        — {nickname, confirm} → псевдонім для рейтингу.
  */
 
@@ -89,12 +92,16 @@ try {
     if (!bvg_ready($pdo)) {
         bvg_out(['ok' => false, 'error' => 'unavailable'], 503);
     }
-    $limit = ['shift_start' => bvg_limit('starts_per_min'), 'shift_save' => bvg_limit('saves_per_min'), 'import' => 6, 'prefs' => 40, 'nick' => 10][$action] ?? null;
+    $limit = ['shift_start' => bvg_limit('starts_per_min'), 'shift_save' => bvg_limit('saves_per_min'), 'import' => 6, 'prefs' => 40, 'nick' => 10,
+        'exam_train' => 40, 'exam_result' => 20, 'exam_merge' => 10][$action] ?? null;
     if ($limit === null) {
         bvg_out(['ok' => false, 'error' => 'bad_request'], 400);
     }
     if (!bv_rate_hit($pdo, 'bvg_' . $action, 'u:' . $accountId, $limit)) {
         bvg_out(['ok' => false, 'error' => 'rate_limited'], 429);
+    }
+    if (str_starts_with($action, 'exam_') && !bvx_ready($pdo)) {
+        bvg_out(['ok' => false, 'error' => 'unavailable'], 503);
     }
     switch ($action) {
         case 'shift_start':
@@ -115,6 +122,18 @@ try {
         case 'prefs':
             bvg_save_prefs($pdo, $accountId, $in['prefs'] ?? null, $in['seen'] ?? null);
             bvg_out(['ok' => true]);
+
+        case 'exam_train':
+            bvx_save_train($pdo, $accountId, is_array($in['train'] ?? null) ? $in['train'] : []);
+            bvg_out(['ok' => true, 'state' => bvg_state($pdo, $accountId)]);
+
+        case 'exam_result':
+            $r = bvx_save_result($pdo, $accountId, is_string($in['key'] ?? null) ? $in['key'] : '', $in);
+            bvg_out($r + ['state' => bvg_state($pdo, $accountId)], $r['ok'] ? 200 : 422);
+
+        case 'exam_merge':
+            $r = is_array($in['exam'] ?? null) ? bvx_merge($pdo, $accountId, $in['exam']) : ['ok' => false, 'error' => 'impossible'];
+            bvg_out($r + ['state' => bvg_state($pdo, $accountId)], $r['ok'] ? 200 : 422);
 
         case 'nick':
             $r = bv_nick_set($pdo, $accountId, is_string($in['nickname'] ?? null) ? $in['nickname'] : '', ($in['confirm'] ?? null) === true, null);
