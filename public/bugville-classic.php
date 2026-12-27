@@ -460,9 +460,9 @@ bv_page_start('Місто', ['user' => $account, 'back' => '/', 'next' => 'bugvi
             <span><b>Рейтинг гравців</b><small>Тиждень, місяць і весь час</small></span></a>
     </section>
 
-    <?php // Значки за серію днів заробляли в «Поломці дня» (сторінку прибрано 2026-12-27): показуємо лише вже отримані.
+    <?php // Значки за серію днів і вивчені слова заробляли в «Поломці дня» та Книзі слів (сторінки прибрано 2026-12-27): показуємо лише вже отримані.
     if ($prog !== null) {
-        $prog['badges'] = array_values(array_filter($prog['badges'], static fn($b) => $b['earned'] || !str_starts_with((string) ($b['key'] ?? ''), 'streak_')));
+        $prog['badges'] = array_values(array_filter($prog['badges'], static fn($b) => $b['earned'] || !preg_match('/^(streak_\d+|words_beginner|level_words)$/', (string) ($b['key'] ?? ''))));
     }
     if ($prog !== null && $prog['badges'] !== []): $got = count(array_filter($prog['badges'], static fn($b) => $b['earned'])); ?>
         <section class="bvh-card" aria-labelledby="bvh-badges-h">

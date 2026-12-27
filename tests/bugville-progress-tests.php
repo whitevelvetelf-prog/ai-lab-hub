@@ -216,7 +216,7 @@ try {
     check(($ck['correct'] ?? false) && in_array('first_bug', array_column($ck['progress']['new_badges'] ?? [], 'key'), true)
         && ($ck['progress']['streak']['current'] ?? -1) === 0, 'відповідь акаунта: у відповіді «Перша поломка»; серію звичайна місія не зараховує (лише Поломка дня)');
     $map = page($jar, $base . '/bugville-classic.php')['body'];
-    check(str_contains($map, '<b>Учень-шукач</b>') && str_contains($map, 'Значки: 2 з 38') && !str_contains($map, 'Днів поспіль'),
+    check(str_contains($map, '<b>Учень-шукач</b>') && str_contains($map, 'Значки: 2 з 36') && !str_contains($map, 'Днів поспіль'),
         'карта акаунта: звання й значки, без серії та недосяжних значків');
     $g = $jars[] = (string) tempnam(sys_get_temp_dir(), 'bvg');
     $gm = page($g, $base . '/bugville-classic.php')['body'];
