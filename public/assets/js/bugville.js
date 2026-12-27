@@ -2804,12 +2804,18 @@
                 a.href = href;
                 return a;
             }
+            // Час — за Києвом, а не за поясом пристрою; старі браузери знають лише назву Europe/Kiev.
+            function kyivZone() {
+                try { new Intl.DateTimeFormat('uk-UA', { timeZone: 'Europe/Kyiv' }); return 'Europe/Kyiv'; } catch (e) { return 'Europe/Kiev'; }
+            }
             function localTime(utc) {
                 var d = new Date(String(utc).replace(' ', 'T') + 'Z');
                 if (isNaN(d)) { return utc; }
-                var t = d.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+                var z = kyivZone();
+                var t = d.toLocaleTimeString('uk-UA', { timeZone: z, hour: '2-digit', minute: '2-digit' });
                 // Підсумковий іспит — повтор через 24 год: тоді потрібна й дата.
-                return d.toDateString() === new Date().toDateString() ? t : d.toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' }) + ', ' + t;
+                var dayOf = function (x) { return x.toLocaleDateString('uk-UA', { timeZone: z }); };
+                return dayOf(d) === dayOf(new Date()) ? t : d.toLocaleDateString('uk-UA', { timeZone: z, day: 'numeric', month: 'long' }) + ', ' + t;
             }
 
             function intro(s) {

@@ -51,7 +51,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 }
 
 $display = (string) ($cert['display_name'] ?? '') !== '' ? (string) $cert['display_name'] : 'Помічник майстра';
-$date = date('d.m.Y', strtotime($cert['created_at'] . ' UTC'));
+$date = (new DateTimeImmutable((string) $cert['created_at'], new DateTimeZone('UTC')))->setTimezone(bv_day_tz())->format('d.m.Y');
 
 bv_page_start(!empty($lv['final']) ? 'Грамота ' . $lv['path'] : 'Грамота: ' . $lv['title'], ['user' => $account, 'back' => 'bugville-classic.php', 'body_class' => 'bv-cert-page']);
 ?>

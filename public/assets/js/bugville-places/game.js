@@ -63,13 +63,16 @@ function shell(){
  $('foot').innerHTML=`${T(ACC?CT.footAcc:UI.foot)}<br>${[a(u.privacy,CT.priv),a(u.parents,CT.parents),a(u.classic,CT.classic),'<a href="/">AI LAB HUB</a>'].filter(Boolean).join(' · ')}`;
 }
 let RP='week',RD=null,NK={v:'',m:'',c:false};
+// час гри — завжди за Києвом (літній час враховує браузер), а не за поясом пристрою; старі браузери знають лише назву Europe/Kiev
+const KYIV=['Europe/Kyiv','Europe/Kiev'].find(z=>{try{new Intl.DateTimeFormat('uk-UA',{timeZone:z});return true}catch(e){return false}});
+const kyivTime=(utc,l)=>new Date(utc.replace(' ','T')+'Z').toLocaleString(l==='uk'?'uk-UA':'en-GB',{timeZone:KYIV,day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
 const day=(d,o)=>new Date(d+'T12:00:00Z').toLocaleDateString(S.lang==='uk'?'uk-UA':'en-GB',{timeZone:'UTC',...o});
 function span(){if(!RD.period_start||RP==='all')return '';if(RP==='month')return day(RD.period_start,{month:'long',year:'numeric'});const e=new Date(RD.period_start+'T12:00:00Z');e.setUTCDate(e.getUTCDate()+6);return day(RD.period_start,{day:'numeric',month:'long'})+' – '+day(e.toISOString().slice(0,10),{day:'numeric',month:'long'})}
 function board(){
  const tr=(r,me)=>`<li class="${me?'me':''}"><span class="p">${['🥇','🥈','🥉'][r.pos-1]||r.pos}</span><span class="nk" translate="no">${esc(r.nickname)}${me?` · ${T(CT.you)}`:''}</span><b>${r.score}</b></li>`,m=RD&&RD.me;
  let o=`<div class="tabs">${['week','month','all'].map(p=>`<button data-a="period" data-v="${p}" class="${p===RP?'go':''}" aria-pressed="${p===RP}">${T(CT[p])}</button>`).join('')}</div>`;
  if(!RD)o+=`<p>${T(CT.load)}</p>`;else if(!RD.ok)o+=`<p>${T(CT.fail)}</p>`;else{
-  o+=`<p class="sm">${[span(),RD.updated_at&&T(CT.upd)+' '+new Date(RD.updated_at.replace(' ','T')+'Z').toLocaleString(S.lang==='uk'?'uk-UA':'en-GB',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})].filter(Boolean).join(' · ')}</p>`;
+  o+=`<p class="sm">${[span(),RD.updated_at&&T(CT.upd)+' '+kyivTime(RD.updated_at,S.lang)].filter(Boolean).join(' · ')}</p>`;
   o+=RD.rows.length?`<ol class="rt">${RD.rows.map(r=>tr(r,m&&m.in_top&&m.pos===r.pos)).join('')}${m&&m.pos&&!m.in_top?tr(m,1):''}</ol>`:`<p>${T(CT.empty)}</p>`;
   if(!C.logged)o+=`<p class="sm">${T(CT.guest)} <a href="${esc(C.urls.register)}">${T(CT.reg)}</a></p>`;
   else if(ACC&&!S.nick)o+=`<form id="nf"><label for="ni">${T(CT.nick)}</label><div class="nf"><input id="ni" maxlength="20" autocomplete="off" spellcheck="false" value="${esc(NK.v)}"><button class="ok">${T(CT.nicks)}</button></div>${NK.c?`<label class="ck"><input type="checkbox" id="nc"> ${T(CT.nickn)}</label>`:''}<p class="sm" role="status">${esc(NK.m||T(CT.nickh))}</p></form>`;
