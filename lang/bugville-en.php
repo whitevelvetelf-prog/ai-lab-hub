@@ -4250,7 +4250,7 @@ return [
     'Зараховано спроб із гостьового сеансу: {a}' => 'Attempts added from your guest session: {a}',
     'Щось пішло не так. Спробуйте ще раз.' => 'Something went wrong. Please try again.',
     'Спробувати ще раз' => 'Try again',
-    'Щоб зберігати XP, зірки й монети, підтвердьте вік. Поки що ви граєте як гість.' => 'Confirm your age to save XP, stars and coins. For now you’re playing as a guest.',
+    'Щоб зберігати XP і зірки, підтвердьте вік. Поки що ви граєте як гість.' => 'Confirm your age to save XP and stars. For now you’re playing as a guest.',
     'Готово: тепер прогрес зберігається' => 'Done: your progress is now being saved',
     'Підказка' => 'Hint',
     'Підказка: {a} (з підказкою — до 2 зірок)' => 'Hint: {a} (with a hint you can earn up to 2 stars)',

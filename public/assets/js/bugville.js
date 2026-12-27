@@ -603,7 +603,6 @@
                 var chips = ['Поломок: ' + s.found + ' з ' + s.total];
                 var e = r.earned || (r.daily ? null : r.would_earn);   // гостю Поломки дня XP не обіцяємо
                 if (e && e.xp > 0) { chips.unshift('+' + e.xp + ' XP'); }
-                if (r.earned && r.earned.coins > 0) { chips.push('+' + r.earned.coins + (r.earned.coins % 10 >= 2 && r.earned.coins % 10 <= 4 && (r.earned.coins % 100 < 12 || r.earned.coins % 100 > 14) ? ' монети' : (r.earned.coins % 10 === 1 && r.earned.coins % 100 !== 11 ? ' монета' : ' монет'))); }
                 finale({
                     title: o.daily ? o.daily.title + ': роботу здано!' : cfg.title, stars: r.stars || 0, chips: chips, word: o.word,
                     note: (r.explain || '') + (r.hint_used ? ' Підказку використано.' : '') + (r.daily ? ' Завтра буде нова поломка.' : ''),
@@ -2969,7 +2968,7 @@
                     res.appendChild(h);
                     res.appendChild(el('p', null, 'Правильних відповідей: ' + r.right + ' з ' + r.total + '.'));
                     if (r.earned && r.earned.xp > 0) {
-                        res.appendChild(el('p', 'bv-reward', 'Збережено: +' + r.earned.xp + ' XP, +' + r.earned.coins + ' монет'));
+                        res.appendChild(el('p', 'bv-reward', 'Збережено: +' + r.earned.xp + ' XP'));
                     }
                     var newsE = progressNews(r.progress);
                     if (newsE) { res.appendChild(newsE); }
@@ -3214,7 +3213,7 @@
         if (!who.logged_in || who.age_confirmed || document.getElementById('bv-age')) { return; }
         var card = el('section', 'bv-card bv-age');
         card.id = 'bv-age';
-        card.appendChild(el('p', null, 'Щоб зберігати XP, зірки й монети, підтвердьте вік. Поки що ви граєте як гість.'));
+        card.appendChild(el('p', null, 'Щоб зберігати XP і зірки, підтвердьте вік. Поки що ви граєте як гість.'));
         var btn = el('button', 'bv-btn', 'Мені виповнилося ' + minAge + ' років');
         btn.type = 'button';
         btn.addEventListener('click', function () {
@@ -3401,7 +3400,7 @@
         if (r.saved && r.earned) {
             var e = r.earned;
             if (e.xp > 0) {
-                res.appendChild(el('p', 'bv-reward', 'Збережено: +' + e.xp + ' XP' + (e.coins > 0 ? ', +' + e.coins + ' монет' : '')));
+                res.appendChild(el('p', 'bv-reward', 'Збережено: +' + e.xp + ' XP'));
             } else if (r.correct) {
                 res.appendChild(el('p', 'bv-muted', 'Найкращий результат цієї місії вже збережено. Нагорода — лише за покращення.'));
             }
@@ -3449,7 +3448,7 @@
     function dailyReward(res, r) {
         if (r.saved && r.earned) {
             res.appendChild(el('p', r.earned.xp > 0 ? 'bv-reward' : 'bv-muted', r.earned.xp > 0
-                ? 'Збережено: +' + r.earned.xp + ' XP' + (r.earned.coins > 0 ? ', +' + r.earned.coins + ' монети' : '') + '. День зараховано в серію.'
+                ? 'Збережено: +' + r.earned.xp + ' XP. День зараховано в серію.'
                 : 'Нагороду за сьогоднішню поломку вже отримано. Грати ще можна скільки завгодно.'));
             return;
         }

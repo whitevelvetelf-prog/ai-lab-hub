@@ -181,8 +181,8 @@ try {
     check($done['code'] === 302 && $done['location'] === 'bugville-mission.php?m=105', 'після реєстрації — назад у ту саму місію');
     check($uid > 0 && bv_age_confirmed($pdo, $uid), 'вік підтверджено при реєстрації (bv_players)');
     $map3 = http($jar, $base . '/bugville-classic.php');
-    check(bv_totals($pdo, $uid)['xp'] === $guestXp && str_contains($map3['body'], '<li><i>XP</i> ' . $guestXp . '</li>') && str_contains($map3['body'], 'Монети'),
-        'гостьові спроби зараховано: XP сеансу на сторінці акаунта, є монети');
+    check(bv_totals($pdo, $uid)['xp'] === $guestXp && str_contains($map3['body'], '<li><i>XP</i> ' . $guestXp . '</li>') && !str_contains($map3['body'], 'Монети'),
+        'гостьові спроби зараховано: XP сеансу на сторінці акаунта, без лічильника монет');
     check(str_contains($map3['body'], 'href="account.php"'), 'у шапці — «Кабінет» замість «Увійти»');
 } finally {
     foreach ($userIds as $u) {

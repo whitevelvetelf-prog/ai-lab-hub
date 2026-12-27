@@ -125,7 +125,6 @@ ob_start(); ?>
         <ul class="bvh-pills" aria-label="Ваш рахунок">
             <li><i>XP</i> <?= (int) $totals['xp'] ?></li>
             <li><i aria-label="Зірки">★</i> <?= (int) $totals['stars'] ?></li>
-            <?php if ($saveId !== null): ?><li><i aria-label="Монети">●</i> <?= (int) $totals['coins'] ?></li><?php endif; ?>
         </ul>
         <?php if ($saveId === null && $doneCount > 0): ?>
             <p class="bvh-guestnote">Це прогрес цього сеансу. <a href="<?= bv_h(auth_login_url('bugville-classic.php', 'register.php')) ?>">Зареєструйтесь, щоб зберегти</a>.</p>

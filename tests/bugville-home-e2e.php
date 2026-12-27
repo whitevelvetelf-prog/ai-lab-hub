@@ -172,7 +172,7 @@ try {
     check($t1 === 'Почати: Автомат' && str_contains($h1, 'href="account.php"'), 'акаунт без прогресу: «Почати: Автомат», у шапці «Кабінет»');
     check(!str_contains($h1, '<script>alert(1)') && !str_contains($h1, '<img src=x') && str_contains($h1, '&lt;script&gt;alert(1)&lt;/script&gt;'),
         'псевдонім із HTML у привітанні екранується (без XSS)');
-    check(str_contains($h1, '<li><i aria-label="Монети">●</i> 0</li>'), 'акаунту показано монети');
+    check(!str_contains($h1, 'aria-label="Монети"'), 'лічильника монет немає (витрачати їх ніде з 2026-12-27)');
 
     echo "Зареєстрований з прогресом (1.1–1.5 пройдено)\n";
     $u2 = $mk('Тест Прогрес');
