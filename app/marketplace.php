@@ -688,7 +688,7 @@ function mp_not_found(): never
         . '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">'
         . '<title>404 ' . ($uk ? 'Сторінку не знайдено' : 'Not Found') . '</title>';
     lang_switch_assets(true);
-    echo '</head><body>' . '<div class="site-lang-bar">' . lang_switch_html() . '</div>'
+    echo '</head><body>' . '<div class="site-lang-bar">' . share_button_html('/') . lang_switch_html() . '</div>'
         . ($uk ? '<h1>Сторінку не знайдено</h1><p>Запитаної адреси на сервері немає.</p>'
                : '<h1>Not Found</h1><p>The requested URL was not found on this server.</p>')
         . '<p><a href="/">AI LAB HUB</a></p></body></html>';

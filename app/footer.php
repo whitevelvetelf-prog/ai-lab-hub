@@ -2199,7 +2199,7 @@ $hdrMq = '(max-width: 768px), (max-height: 800px)';
    Розмітку дає PHP у <template>, скрипт нижче ставить її в шапку (перед «Викликати Асистента»); на телефоні —
    іконка глобуса в тому ж рядку шапки. Перемикання — та сама адреса з ?lang=xx, без перенаправлень. */ ?>
 <style>
-    .site-lang-bar { display: flex; justify-content: flex-end; padding: 8px 16px; background: #00032c; }
+    .site-lang-bar { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 8px 16px; background: #00032c; }
 </style>
 <template id="siteLangTpl"><?= lang_switch_html() ?></template>
 <?php lang_switch_assets(); ?>

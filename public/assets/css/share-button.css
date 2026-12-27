@@ -114,3 +114,7 @@
     opacity: 1;
     transform: translateY(0);
 }
+
+/* Місце кнопки на сторінках без спільного підвалу */
+.share-slot { display: inline-flex; }
+@media print { .share-btn, .share-menu, .share-toast { display: none !important; } }

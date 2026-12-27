@@ -46,6 +46,16 @@
     function shareData() {
         var url = window.location.href;
         var rawTitle = document.title || 'AI LAB HUB';
+        var slot = document.querySelector('[data-share-slot]');
+        // Адреса з особистим ключем (відписка, вхід за посиланням, підтвердження) не для сторонніх — ділимося головною.
+        if (/[?&](token|t)=/.test(window.location.search)) {
+            url = window.location.origin + '/';
+            rawTitle = 'AI LAB HUB';
+        }
+        if (slot && slot.hasAttribute('data-share-url')) {
+            url = new URL(slot.getAttribute('data-share-url'), window.location.href).href;
+            rawTitle = slot.getAttribute('data-share-title') || 'AI LAB HUB';
+        }
         var isProduct = /product\.php/.test(window.location.pathname);
 
         if (isProduct) {
@@ -236,7 +246,21 @@
     }
 
     function mount() {
+        // Сторінка без спільного підвалу: місце для кнопки дає share_button_html() (app/lang-switch.php).
+        var slot = document.querySelector('[data-share-slot]');
+        if (slot) {
+            if (!slot.firstChild) {
+                slot.appendChild(buildButton());
+            }
+            return;
+        }
         var header = document.querySelector('.site-header');
+        var bar = document.querySelector('.site-lang-bar');
+        if (!header && bar && !bar.querySelector('.share-btn')) {
+            // Службові звіти без шапки: рядок із мовою вгорі сторінки ставить app/footer.php.
+            bar.insertBefore(buildButton(), bar.firstChild);
+            return;
+        }
         if (!header || header.querySelector('.share-btn')) {
             return;
         }

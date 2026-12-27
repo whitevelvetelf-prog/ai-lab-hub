@@ -44,6 +44,8 @@
 .site-lang-bar {
     display: flex;
     justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
     padding: 8px 16px;
     background: #00032c;
 }

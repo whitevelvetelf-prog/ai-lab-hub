@@ -155,11 +155,27 @@ function lang_switch_assets(bool $withCss = false): void
 }
 
 /**
- * Окремий рядок-перемикач угорі сторінки, що не має спільної шапки сайту (CRM без підвалу, службові сторінки):
+ * Значок «Поділитися» для сторінки без спільного підвалу (на решті його ставить app/footer.php): місце + стилі, тексти, скрипт.
+ * $url і $title — чим ділитися замість адреси самої сторінки (напр. особиста сторінка, яку інші не відкриють).
+ */
+function share_button_html(?string $url = null, ?string $title = null): string
+{
+    $v = static fn(string $f): string => '/assets/' . $f . '?v=' . (int) @filemtime(__DIR__ . '/../public/assets/' . $f);
+    $e = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES);
+    $i18n = ['button' => t('share_button'), 'copyLink' => t('share_copy_link'), 'copied' => t('share_copied'), 'email' => t('share_email'), 'productText' => t('share_product_text')];
+
+    return '<link rel="stylesheet" href="' . $v('css/share-button.css') . '"><span class="share-slot" data-share-slot'
+        . ($url !== null ? ' data-share-url="' . $e($url) . '"' : '') . ($title !== null ? ' data-share-title="' . $e($title) . '"' : '') . '></span>'
+        . '<script>window.SHARE_I18N=' . json_encode($i18n, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>'
+        . '<script src="' . $v('js/share-button.js') . '"></script>';
+}
+
+/**
+ * Окремий рядок угорі сторінки, що не має спільної шапки сайту (CRM без підвалу, службові сторінки): «Поділитися» + мова,
  * стилі + розмітка + скрипт одним викликом. Ставити одразу після <body>.
  */
 function lang_switch_bar(): void
 {
     lang_switch_assets(true);
-    echo '<div class="site-lang-bar">' . lang_switch_html() . '</div>' . "\n";
+    echo '<div class="site-lang-bar">' . share_button_html() . lang_switch_html() . '</div>' . "\n";
 }

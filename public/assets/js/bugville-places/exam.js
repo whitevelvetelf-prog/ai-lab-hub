@@ -1,5 +1,5 @@
 // Іспит Junior: десять практичних завдань, щоразу нові варіанти.
-// Гра під'єднує його так: EXAM.open({lang, toggleLang, stickers, state, save, onExit, onResult, zone}); zone — часовий пояс дати
+// Гра під'єднує його так: EXAM.open({lang, toggleLang, stickers, state, save, onExit, onResult, zone, share}); zone — часовий пояс дати, share — «Поділитися»
 const EXAM=(()=>{
 const rnd=n=>Math.floor(Math.random()*n),pick=a=>a[rnd(a.length)],mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const PASS=75,NEED=10,KEY2=['form','report'];
@@ -142,7 +142,7 @@ const IDS=Object.keys(X);
 let view='menu',tid=null,res=null,fresh=false,lastSig={};
 const trained=()=>IDS.filter(k=>st.train[k]).length,open_=()=>C.stickers()>=NEED||trained()===IDS.length;
 const make=id=>{let k=0,x,s;do{x=X[id].make();s=JSON.stringify(x)}while(s===lastSig[id]&&k++<9);lastSig[id]=s;r=x;r.id=id;r.done=false;fresh=true};
-const head=(b,t)=>`<div class="w xh"><button data-x="${b}">✕ ${T(b==='exit'?['До міста','To the town']:['До іспиту','Exam page'])}</button><b>${T(t)}</b><button data-x="lang" aria-label="${T(['Switch to English','Українською'])}">${T(['EN','UA'])}</button></div>`;
+const head=(b,t)=>`<div class="w xh"><button data-x="${b}">✕ ${T(b==='exit'?['До міста','To the town']:['До іспиту','Exam page'])}</button><b>${T(t)}</b>${C.share?`<button data-x="share" class="xsh" aria-label="${T(['Поділитися','Share'])}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" stroke="currentColor" stroke-width="2.2"/><g fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/></g></svg></button>`:''}<button data-x="lang" aria-label="${T(['Switch to English','Українською'])}">${T(['EN','UA'])}</button></div>`;
 function menu(){view='menu';run=r=null;const n=C.stickers(),t=trained(),o=open_();
  box.innerHTML=head('exit',['Іспит Junior','Junior exam'])+`<div class="w"><div class="xb in xhero">${BOT(st.passed?'wow':'')}<h2>${T(st.passed?['Junior Багвіля!','Bugville Junior!']:['Стань Junior','Become a Junior'])}</h2><p>${T(['Десять завдань із реальної роботи тестувальника-початківця. Щоразу інші. Можна не поспішати.','Ten tasks from the real work of a junior tester. New ones every time. No rush.'])}</p><p style="color:var(--soft);font-size:15px">${T([`Щоб скласти, набери ${PASS} балів зі 100 і щонайменше 6 з 10 у «Живій формі» та «Баг-репорті»: без них тестувальником не стати.`,`To pass, score ${PASS} of 100 and at least 6 of 10 in “Live form” and “Bug report”: no tester works without them.`])}</p>${st.best?`<p>${T(['Найкращий результат','Best result'])}: ${st.best}</p>`:''}<button class="go" data-x="start" style="width:100%;font-size:20px;min-height:58px" ${o?'':'disabled'}>${T(st.tries?['Скласти ще раз','Take it again']:['Скласти іспит','Take the exam'])}</button>${o?'':`<p style="margin:12px 0 0">🔒 ${T([`Відкриється за ${NEED} наклейок у місті (є ${Math.min(n,NEED)}) або коли пройдеш усі тренування (є ${t} з ${IDS.length}).`,`Opens with ${NEED} town stickers (you have ${Math.min(n,NEED)}) or after all the training (${t} of ${IDS.length} done).`])}</p>`}</div>
  <h2>${T(['Тренування','Training'])}</h2><p>${T(['Коротке пояснення і завдання, як на іспиті. Повторюй скільки хочеш.','A short explanation and a task just like in the exam. Repeat as often as you like.'])}</p><div class="xl">${IDS.map(k=>`<button data-x="train" data-v="${k}"><span class="i">${X[k].i}</span>${T(X[k].t)}<span class="k">${st.train[k]?'✓':''}</span></button>`).join('')}</div></div>`}
@@ -158,6 +158,7 @@ const draw=k=>view==='menu'?menu():view==='result'?result():task(k);
 function click(a,v){
  if(a==='exit'){box.hidden=true;box.innerHTML='';document.body.style.overflow='';return C.onExit&&C.onExit()}
  if(a==='lang'){C.toggleLang();return draw(true)}
+ if(a==='share')return C.share();
  if(a==='menu'){menu();box.scrollTop=0;return}
  if(a==='start'){run={o:['form',...mix(IDS.filter(k=>!KEY2.includes(k))),'report'],i:0,s:[]};make(run.o[0]);task();box.scrollTop=0;SND.play('whoosh');return}
  if(a==='train'){run=null;make(v);task();box.scrollTop=0;SND.play('open');return}

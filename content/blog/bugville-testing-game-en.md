@@ -1,6 +1,6 @@
 ---
 title: "Bugville: a free game about a town where everything breaks, and a first step into testing"
-description: "Bugville is a free browser game about hunting bugs: 30 places, 5 ways to play, stickers, a leaderboard and 14 words testers really use. No ads and no sign-up. Want more? There are 75 training missions, exams, and Junior and Middle certificates."
+description: "Bugville is a free browser game about hunting bugs: 30 places, 5 ways to play, stickers, a leaderboard, 14 words testers really use, and a hands-on Junior exam with a certificate. No ads and no sign-up. Want more? There are 75 training missions."
 date: "2026-12-01"
 updated: "2026-12-27"
 ---
@@ -20,7 +20,8 @@ You can [open Bugville](/bugville.php?lang=en) right now without signing up. The
 - **Price:** free, with no ads and no purchases.
 - **Who it is for:** children, teenagers and adults. No IT experience needed.
 - **What it teaches:** attention, the habit of checking, and 14 terms testers use to describe bugs.
-- **What else there is:** the classic game with 75 training missions, exams, and Junior and Middle certificates.
+- **The exam:** a hands-on Junior exam with ten tasks taken from a tester's real work, plus training and a certificate.
+- **What else there is:** the classic game with 75 training missions and its own exams and certificates.
 
 ## 30 places, and something is wrong in each one
 
@@ -103,13 +104,38 @@ You collect words by finding bugs. There are 14 of them, and all are useful in I
 - **Your record.** The game remembers your best shift.
 - **The leaderboard** covers the week, the month and all time. It is updated once a day, so today's shift appears after the next update. Other players see only your nickname and points.
 
+## The Junior exam: ten tasks from real work
+
+Once the bugs in town no longer scare you, try the **Junior exam**. Open it with the big card on the game's main screen or the "Exams" button. You won't be picking definitions from a list: each task is a small piece of a junior tester's job, and it is different every time.
+
+| Task | What you do |
+|---|---|
+| 🧾 Live form | use an order form and trigger three bugs in it |
+| 📏 Edge values | choose checks right at the limits |
+| 🗂️ No extra work | cover different groups of values without repeats |
+| 📝 Bug report | build a report that lets a developer repeat the bug |
+| 🚨 What is on fire? | decide how serious and how urgent each bug is |
+| 🔁 Which check is it? | tell smoke, retest, regression and exploratory testing apart |
+| 📜 Bad requirements | find a requirement nobody can check, and a contradiction |
+| 🧮 Decision table | find the rows the program got wrong |
+| 📡 Who is to blame? | compare the server's answer with the screen |
+| 🗃️ Database query | predict what SQL queries return |
+
+**Train first.** Every task has a training version with a short explanation. Repeat it as often as you like, because you get a new variant each time.
+
+**How to unlock it.** Collect 10 stickers in the town or complete all ten training tasks.
+
+**How to pass.** You need at least 75 points out of 100, and at least 6 out of 10 in both "Live form" and "Bug report". There is no time limit, and you can retake the exam right away. Afterwards the game shows which topics are worth training.
+
+**The certificate.** Guests can pass the exam too. With an [account](/register.php) you get a printable certificate with your nickname and the date. It is an award of a learning game, not an official certification. Exam points don't count for the leaderboard.
+
 ## Do you need an account?
 
 Not to play. A guest's progress is kept in their browser and is still there after the page reloads.
 
-You need an [account](/register.php) if you want the same progress on your phone and computer, a place on the leaderboard, or the exams. Saving game progress to an account is available from the age of 16. The points, stickers and words you collected as a guest move to your account. Only shifts played after you sign in count for the leaderboard.
+You need an [account](/register.php) if you want the same progress on your phone and computer, a place on the leaderboard, or a certificate for the exam. Saving game progress to an account is available from the age of 16. The points, stickers and words you collected as a guest, and your Junior exam result, move to your account. Only shifts played after you sign in count for the leaderboard.
 
-## Want to go deeper? 75 missions, exams and certificates
+## Want more? The 75 missions of classic Bugville
 
 The first version of the game is still here. [Classic Bugville](/bugville-classic.php) is a training path with 5 chapters, 15 buildings and 75 missions that unlock one after another:
 
@@ -119,13 +145,13 @@ The first version of the game is still here. [Classic Bugville](/bugville-classi
 - **Chapter 4 "Test planning":** decision tables, risks, test plans and test levels.
 - **Chapter 5 "Assistants and tools":** API requests, databases, test data and automated tests.
 
-After Chapters 1–3 you can take a final exam and earn the "Bugville Junior" certificate, and after Chapters 4–5 the "Bugville Middle" one. These are not official qualifications, but they are good proof to yourself that you have practised the basics. Exams are unlocked by missions in the classic game, so points from the 30 places alone are not enough. The list of exams is on the new game's home page, under "Exams". Points and ranks you earned earlier have been kept.
+The classic game has its own exams. After Chapters 1–3 you can take a final exam and earn the "Bugville Junior" certificate, and after Chapters 4–5 the "Bugville Middle" one. These are not official qualifications, but they are good proof to yourself that you have practised the basics. They are unlocked by missions in the classic game and are separate from the Junior exam in the new one. You'll find them in the "Classic version", linked at the bottom of the game's main screen. Points and ranks you earned earlier have been kept.
 
 ## Who will enjoy Bugville
 
 - **Children and teenagers:** a cheerful attention game where mistakes are not scary. Children play as guests, without signing up.
 - **Anyone considering a testing career:** a quick way to find out whether you like hunting for bugs before you pay for a course.
-- **People already studying QA:** the 30 places make a good warm-up, and the classic missions help the theory stick.
+- **People already studying QA:** the 30 places make a good warm-up, the Junior exam lets you test yourself, and the classic missions help the theory stick.
 - **Language learners:** you can switch between English and Ukrainian in the middle of a task without interrupting it.
 
 ## Safe and private
@@ -155,6 +181,9 @@ Yes. The UA/EN button at the top switches the language instantly.
 
 **I played the old version. Are my points gone?**
 No. They are added to your new ones, and the classic game has [its own link](/bugville-classic.php).
+
+**Can I retake the Junior exam?**
+Yes, as many times as you like and right away. The game keeps your best result, and the tasks are new every time.
 
 **Will the game get me a testing job?**
 Not by itself. It helps you find out whether testing is for you and introduces the basics. After that, practise on the training sites listed in [Practice sites for testers](blog-post.php?slug=qa-practice-sites).

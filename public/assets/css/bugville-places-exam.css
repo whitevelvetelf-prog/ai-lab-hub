@@ -1,6 +1,6 @@
 #exam{position:fixed;inset:0;z-index:15;overflow-y:auto;overscroll-behavior:contain;background:linear-gradient(#00032cf2,#1b1796f2);color:#fff;padding-bottom:40px}
 #exam .xh{display:flex;gap:8px;align-items:center;padding-block:12px}#exam .xh b{font:900 18px/1.1 Rubik,sans-serif;color:var(--sun);margin:0 auto}
-#exam .xh button{background:var(--glass)}
+#exam .xh button{background:var(--glass)}#exam .xh .xsh{display:grid;place-items:center;min-width:44px;padding:8px}@media (max-width:420px){#exam .xh{gap:6px}#exam .xh b{font-size:16px;text-align:center}#exam .xh button{padding:8px 10px}}
 #exam h2{font-size:27px;margin-bottom:8px}#exam p{margin-bottom:10px}
 .xb{background:#070b45c0;border-radius:28px;padding:16px;box-shadow:inset 0 2px 0 #ffffff40,0 18px 44px #0007;margin-bottom:14px}
 .xb.in{animation:st .45s var(--spring)}

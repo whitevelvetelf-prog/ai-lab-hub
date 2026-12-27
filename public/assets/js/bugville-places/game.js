@@ -43,7 +43,7 @@ function town(){
 }
 function chrome(){
  document.documentElement.lang=S.lang;$('brand').textContent=T(['Багвіль','Bugville']);$('town').setAttribute('aria-label',T(['Нічне місто Багвіль','Bugville at night']));
- $('lng').textContent=T(['EN','UA']);$('lng').setAttribute('aria-label',T(['Switch to English','Українською']));$('snd').textContent=S.aud?'🔊':'🔇';$('snd').setAttribute('aria-label',T(PU.snd));$('snd').setAttribute('aria-pressed',S.aud);$('hub').setAttribute('aria-label',T(CT.hub));$('hub').title=T(CT.hub);$('help').setAttribute('aria-label',T(['Як грати','How to play']));$('set').setAttribute('aria-label',T(PU.set));
+ $('lng').textContent=T(['EN','UA']);$('lng').setAttribute('aria-label',T(['Switch to English','Українською']));$('snd').textContent=S.aud?'🔊':'🔇';$('snd').setAttribute('aria-label',T(PU.snd));$('snd').setAttribute('aria-pressed',S.aud);$('hub').setAttribute('aria-label',T(CT.hub));$('hub').title=T(CT.hub);$('shr').setAttribute('aria-label',T(CT.share));$('help').setAttribute('aria-label',T(['Як грати','How to play']));$('set').setAttribute('aria-label',T(PU.set));
 }
 const rankOf=x=>RANKS.filter(r=>x>=r[0]).length-1;
 const stick=()=>PLACES.reduce((n,p)=>n+stickers(p).filter(Boolean).length,0);
@@ -254,9 +254,10 @@ const A={
  tg(v){if(v==='snd')mute();if(v==='mus'){S.mus=!S.mus;SND.set(S.aud,S.mus)}if(v==='calm'){S.calm=!S.calm;if(S.calm&&R&&!R.done){clearInterval(tick);$('bar').style.visibility='hidden'}}if(v==='pops')S.quiet=!S.quiet;save();pop(settings,popCb);[...$('pop').querySelectorAll('[data-v]')].find(e=>e.dataset.v===v).focus()},
  set(){pop(settings)},help(){pop(()=>howDef(R?R.p.how:'odd'),y=>{if(!R&&!G&&y)helpNext(1)})},album(){pop(albumDef)},
  rating(){pop(()=>({t:CT.rating,ic:'🏆',b:UI.close,html:`<div id="rt">${board()}</div>`}));loadBoard(RP)},period(v){loadBoard(v)},
- exams(){exOn=true;SND.music(6);EXAM.open({lang:()=>S.lang,toggleLang:()=>A.lng(),stickers:stick,state:S.exam,zone:KYIV,save(x){S.exam=exJoin(x,S.exam);save();CLOUD.examTrain(x.train)},onExit(){exOn=false;guard();home();$('exb').focus({preventScroll:true})},onResult:examDone});guard()},
+ exams(){exOn=true;SND.music(6);EXAM.open({lang:()=>S.lang,toggleLang:()=>A.lng(),stickers:stick,state:S.exam,zone:KYIV,share:()=>A.share(),save(x){S.exam=exJoin(x,S.exam);save();CLOUD.examTrain(x.train)},onExit(){exOn=false;guard();home();$('exb').focus({preventScroll:true})},onResult:examDone});guard()},
  age(){pop({t:CT.aget,x:CT.agex(C.minAge),b:CT.agey(C.minAge),b2:CT.agen},async y=>{if(y===true&&(await CLOUD.api('confirm_age',{confirm:true})).ok)location.reload()})},
- async share(){const u=new URL(C.urls.share);u.searchParams.set('lang',S.lang);if(navigator.share){try{await navigator.share({title:document.title,url:u.href})}catch(e){}return}
+ async share(){const u=new URL(C.urls.share);u.searchParams.set('lang',S.lang);// на комп'ютері системне вікно часто не відкривається — там копіюємо посилання
+  if(navigator.share&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({title:document.title,url:u.href});return}catch(e){if(e.name==='AbortError')return}}
   try{await navigator.clipboard.writeText(u.href)}catch(e){const i=document.createElement('input');i.value=u.href;document.body.append(i);i.select();document.execCommand('copy');i.remove()}toast(CT.copied,'',true)},
  popok(){shut(true)},popno(){shut(false)},
  lng(){S.lang=S.lang==='uk'?'en':'uk';save();chrome();CLOUD.lang(S.lang);if(!$('over').hidden)over(1);else if(R){stage();if(R.done){sheet(1)}}else home()},
@@ -300,5 +301,7 @@ if(ACC)(async()=>{let st=await CLOUD.flush(),got=0;const fx=await CLOUD.flushExa
  if(!st)return;
  if(G){exJoin(S.exam,st.exam);S.xp=st.xp+(G.fin?0:G.score);S.best=Math.max(S.best,st.best);for(const k of ['gold','words'])S[k]={...st[k],...S[k]};for(const k in st.fix)S.fix[k]=Math.max(S.fix[k]||0,st.fix[k])}else{adopt(st);home()}
  if(got)toast(CT.moved(got),'wow',true)})();
+// повернення кнопкою «Назад» зі збереженої копії сторінки: мову могли змінити на іншій сторінці
+addEventListener('pageshow',e=>{const l=CLOUD.cookieLang();if(e.persisted&&l&&l!==S.lang)A.lng()});
 window.__bv={S,shift,get R(){return R},get G(){return G},M,A};
 }

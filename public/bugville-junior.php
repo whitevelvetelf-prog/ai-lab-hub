@@ -12,6 +12,7 @@ require_once __DIR__ . '/../app/auth.php';
 require_once __DIR__ . '/../app/csrf.php';
 require_once __DIR__ . '/../app/bugville/bv-places.php';
 require_once __DIR__ . '/../app/bugville/bv-view.php';
+require_once __DIR__ . '/../app/lang-switch.php';
 
 /** @var PDO $pdo */
 $pdo = require __DIR__ . '/../config/database.php';
@@ -68,7 +69,7 @@ header('Content-Language: ' . $lang);
 <link rel="stylesheet" href="<?= bv_h(bv_asset('assets/css/bugville-places-exam.css')) ?>">
 </head>
 <body class="certp">
-<header class="w"><b><?= bv_h($t('Багвіль', 'Bugville')) ?></b><a class="btn" href="bugville-junior.php?lang=<?= $lang === 'en' ? 'uk' : 'en' ?>" hreflang="<?= $lang === 'en' ? 'uk' : 'en' ?>" aria-label="<?= bv_h($t('Switch to English', 'Українською')) ?>"><?= $t('EN', 'UA') ?></a></header>
+<header class="w"><b><?= bv_h($t('Багвіль', 'Bugville')) ?></b><?= share_button_html('/bugville.php?lang=' . $lang, $t('Багвіль: іспит Junior', 'Bugville: the Junior exam')) ?><a class="btn" href="bugville-junior.php?lang=<?= $lang === 'en' ? 'uk' : 'en' ?>" hreflang="<?= $lang === 'en' ? 'uk' : 'en' ?>" aria-label="<?= bv_h($t('Switch to English', 'Українською')) ?>"><?= $t('EN', 'UA') ?></a></header>
 <main class="w">
 <article class="dip">
 <p><?= bv_h($t('Майстер Гайка засвідчує:', 'Master Bolt certifies:')) ?></p>

@@ -63,8 +63,16 @@ const CLOUD=(()=>{
  const pick=S=>({prefs:{aud:S.aud,mus:S.mus,calm:S.calm,quiet:S.quiet,fact:S.fact||0},seen:S.seen});
  const pushPrefs=ka=>{clearTimeout(timer);timer=0;if(!last)return;const d=pick(last),j=JSON.stringify(d);if(j===sent)return;sent=j;api('prefs',d,ka).then(r=>{if(!r.ok)sent=''})};
  const prefs=S=>{last=S;if(!timer)timer=setTimeout(()=>pushPrefs(false),1200)};
- // мова — та сама, що на всьому сайті: сервер запам'ятовує вибір (кукі alh_lang, профіль), адреса — ?lang=
- function lang(l){const u=new URL(location.href);u.searchParams.set('lang',l);history.replaceState(history.state,'',u.pathname+u.search+u.hash);if(C.titles)document.title=C.titles[l];
-  fetch(u.pathname+'?lang='+l,{credentials:'same-origin',cache:'no-store',headers:{'X-Alh-Lang-Only':'1'}}).catch(()=>{})}
- return {C,acc,api,start,push,finish,checkpoint,flush,flushExam,examTrain,examResult,prefs,pushPrefs,lang,seed(S){sent=JSON.stringify(pick(S))}};
+ // мова — та сама, що на всьому сайті: кукі alh_lang ставимо одразу (сервер — у lang_cookie_write), профіль оновлює запит.
+ // В адресі ?lang= не лишаємо: інакше «Назад» чи оновлення сторінки знову вмикали б стару мову на всьому сайті.
+ const cookieLang=()=>(document.cookie.match(/(?:^|;\s*)alh_lang=(uk|en)(?:;|$)/)||[])[1]||'';
+ const cleanUrl=()=>{const u=new URL(location.href);if(u.searchParams.has('lang')){u.searchParams.delete('lang');history.replaceState(history.state,'',u.pathname+u.search+u.hash)}};
+ cleanUrl();
+ let want='',busyL=false;
+ async function saveLang(){if(busyL)return;busyL=true;let l;   // запити по черзі: останній вибір завжди останній
+  do{l=want;try{await fetch(location.pathname+'?lang='+l,{credentials:'same-origin',cache:'no-store',keepalive:true,headers:{'X-Alh-Lang-Only':'1'}})}catch(e){}}while(l!==want);
+  busyL=false;setLang(l)}
+ const setLang=l=>{document.cookie='alh_lang='+l+';path=/;max-age=31536000;samesite=lax'+(location.protocol==='https:'?';secure':'')};
+ function lang(l){want=l;setLang(l);cleanUrl();if(C.titles)document.title=C.titles[l];saveLang()}
+ return {C,acc,api,start,push,finish,checkpoint,flush,flushExam,examTrain,examResult,prefs,pushPrefs,lang,cookieLang,seed(S){sent=JSON.stringify(pick(S))}};
 })();
