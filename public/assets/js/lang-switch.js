@@ -252,6 +252,16 @@
             for (var j = 0; j < links.length; j++) {
                 var on = links[j].getAttribute('data-set-lang') === lang;
                 links[j].classList.toggle('is-active', on);
+                var check = links[j].querySelector('.site-lang__check');
+                if (on && !check) {
+                    check = document.createElement('span');
+                    check.className = 'site-lang__check';
+                    check.setAttribute('aria-hidden', 'true');
+                    check.textContent = '✓';
+                    links[j].appendChild(check);
+                } else if (!on && check) {
+                    check.remove();
+                }
                 if (on) {
                     links[j].setAttribute('aria-current', 'true');
                     var cur = boxes[i].querySelector('.site-lang__cur');
@@ -267,6 +277,7 @@
         }
         document.documentElement.setAttribute('lang', lang);
     }
+    window.alhLangMark = mark; // гра «30 місць» міняє мову сама й лише позначає її в перемикачі
 
     // Вибір мови: звичайний перехід за посиланням (та сама адреса з ?lang=xx), або — якщо сторінка вміє —
     // зміна текстів на місці.

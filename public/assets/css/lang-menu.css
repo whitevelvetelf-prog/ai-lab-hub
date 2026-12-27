@@ -88,8 +88,27 @@
 /* Фокус клавіатурою в списку (і в грі, де свої стилі фокусу). */
 .site-lang .site-lang__list .site-lang__opt:focus-visible { box-shadow: inset 0 0 0 2px #a5c0ff; }
 
-/* Шапка гри «Багвіль»: та сама висота, що й інші кнопки шапки. */
-.site-lang--bv .site-lang__toggle { min-height: 40px; }
+/* Обидві версії гри «Багвіль»: та сама висота, що й інші кнопки шапки (44 px). */
+.site-lang--bv .site-lang__toggle,
+header.w .site-lang__toggle,
+#exam .site-lang__toggle { min-height: 44px; }
+header.w .site-lang__toggle,
+#exam .site-lang__toggle { background: #00032c; }
+
+/* Телефон і низьке вікно: лише глобус — як у шапці сайту (app/footer.php, ті самі межі $hdrMq). */
+@media (max-width: 768px), (max-height: 800px) {
+    :is(.site-lang-bar, .bv-top, header.w, #exam) .site-lang .site-lang__toggle {
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        min-height: 0;
+        padding: 0;
+        border-radius: 10px;
+        border-color: rgba(255, 255, 255, 0.25);
+    }
+    :is(.site-lang-bar, .bv-top, header.w, #exam) .site-lang__cur,
+    :is(.site-lang-bar, .bv-top, header.w, #exam) .site-lang__caret { display: none; }
+}
 
 @media (prefers-reduced-motion: no-preference) {
     .site-lang__toggle, .site-lang__opt { transition: background-color 0.12s ease; }
@@ -99,4 +118,5 @@
    відкритий. Іноземний відвідувач часто першим ділом шукає мову — саме коли банер ще на екрані. */
 .site-header:has(.site-lang__dd[open]),
 .bv-top:has(.site-lang__dd[open]) { z-index: 1001; }
+header.w:has(.site-lang__dd[open]) { z-index: 12; }
 .site-lang-bar:has(.site-lang__dd[open]) { position: relative; z-index: 1001; }

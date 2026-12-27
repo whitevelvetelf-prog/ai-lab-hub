@@ -84,11 +84,12 @@ header('Vary: Cookie');
 <meta name="theme-color" content="#00032c">
 <link rel="icon" href="/logo.png">
 <link rel="stylesheet" href="<?= bv_h(bv_asset('assets/css/bugville-places.css')) ?>">
+<?php lang_switch_assets(); // той самий перемикач мови, що на всьому сайті ?>
 <link rel="stylesheet" href="<?= bv_h(bv_asset('assets/css/bugville-places-exam.css')) ?>">
 </head>
 <body>
 <canvas id="bg" aria-hidden="true"></canvas><canvas id="fx" aria-hidden="true"></canvas>
-<header class="w"><a id="hub" href="/" aria-label="AI LAB HUB"><img src="/logo.png" alt="" width="28" height="28"></a><b id="brand"><?= $lang === 'uk' ? 'Багвіль' : 'Bugville' ?></b><button data-a="share" id="shr" aria-label="<?= $lang === 'uk' ? 'Поділитися' : 'Share' ?>"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" stroke="currentColor" stroke-width="2.2"/><g fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/></g></svg></button><button data-a="snd" id="snd"></button><button data-a="help" id="help">?</button><button data-a="set" id="set">⚙️</button><button id="lng" data-a="lng"></button></header>
+<header class="w"><a id="hub" href="/" aria-label="AI LAB HUB"><img src="/logo.png" alt="" width="28" height="28"></a><b id="brand"><?= $lang === 'uk' ? 'Багвіль' : 'Bugville' ?></b><button data-a="share" id="shr" aria-label="<?= $lang === 'uk' ? 'Поділитися' : 'Share' ?>"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" stroke="currentColor" stroke-width="2.2"/><g fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/></g></svg></button><button data-a="snd" id="snd"></button><button data-a="help" id="help">?</button><button data-a="set" id="set">⚙️</button><?= lang_switch_html() ?></header>
 <main id="home"><div id="hero"><svg id="town" viewBox="0 0 760 430" role="img"></svg><div class="w"><h1 id="h1"><?= bv_h($intro[0]) ?></h1><p id="lead"><?= bv_h($intro[1]) ?></p><button class="go" data-a="mix" id="mix"></button></div></div>
 <div class="w"><noscript><p><?= bv_h($intro[2]) ?></p></noscript><nav class="nv" id="nav" aria-label="AI LAB HUB"></nav><div class="stat" id="stat"></div><p id="oldr" hidden></p><button data-a="exams" id="exb"></button><p id="exc" hidden></p><div id="places"></div><p id="foot" style="margin:26px 0;font-size:14px;color:var(--soft)"></p></div></main>
 <main id="play" class="w" hidden>

@@ -104,7 +104,7 @@ foreach (['/', '/catalog.php?sort=new', '/marketplace.php', '/blog.php', '/bugvi
             . ($bad ? ' [PHP-помилка]' : '') . (!$rtlOk ? ' [нема rtl]' : '') . (!$linksOk ? ' [посилання]' : '') . (!$langOk ? ' [lang]' : ''));
     }
 }
-// Гра «30 місць» перемикає мову сама (кнопка UA/EN, без site-lang): перевіряємо hreflang, canonical і версії скриптів.
+// Гра «30 місць» перемикає мову сама (на місці, без переходу; перемикач — спільний site-lang): перевіряємо hreflang, canonical і версії скриптів.
 foreach (['uk', 'en'] as $lang) {
     [$code, $html] = fetch($base . '/bugville.php?lang=' . $lang);
     ok($code === 200 && str_contains($html, '<html lang="' . $lang . '">') && preg_match_all('/<link rel="alternate" hreflang="[^"]+"/', $html) === $expectAlt

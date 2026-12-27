@@ -66,10 +66,11 @@ header('Content-Language: ' . $lang);
 <meta name="theme-color" content="#00032c">
 <link rel="icon" href="/logo.png">
 <link rel="stylesheet" href="<?= bv_h(bv_asset('assets/css/bugville-places.css')) ?>">
+<?php lang_switch_assets(); ?>
 <link rel="stylesheet" href="<?= bv_h(bv_asset('assets/css/bugville-places-exam.css')) ?>">
 </head>
 <body class="certp">
-<header class="w"><b><?= bv_h($t('Багвіль', 'Bugville')) ?></b><?= share_button_html('/bugville.php?lang=' . $lang, $t('Багвіль: іспит Junior', 'Bugville: the Junior exam')) ?><a class="btn" href="bugville-junior.php?lang=<?= $lang === 'en' ? 'uk' : 'en' ?>" hreflang="<?= $lang === 'en' ? 'uk' : 'en' ?>" aria-label="<?= bv_h($t('Switch to English', 'Українською')) ?>"><?= $t('EN', 'UA') ?></a></header>
+<header class="w"><b><?= bv_h($t('Багвіль', 'Bugville')) ?></b><?= share_button_html('/bugville.php?lang=' . $lang, $t('Багвіль: іспит Junior', 'Bugville: the Junior exam')) ?><?= lang_switch_html() ?></header>
 <main class="w">
 <article class="dip">
 <p><?= bv_h($t('Майстер Гайка засвідчує:', 'Master Bolt certifies:')) ?></p>
