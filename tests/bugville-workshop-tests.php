@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * AI LAB HUB — тест Майстерні «Багвіля» (app/bugville/bv-workshop.php, bugville-workshop.php, API ws_buy / ws_equip / ws_avatar).
+ * AI LAB HUB — тест Майстерні «Багвіля» (app/bugville/bv-workshop.php, API ws_buy / ws_equip / ws_avatar).
  *   php -S 127.0.0.1:8097 -t public      (з робочої копії)
  *   php tests/bugville-workshop-tests.php [http://127.0.0.1:8097]
  * Потрібно локально: міграції № 33, 36, 39, сид, 'bugville_public' => true. Тестові дані видаляються.
@@ -168,25 +168,18 @@ try {
     $pdo->exec("UPDATE bv_workshop_items SET status = 'active' WHERE item_key = 'frame_gear' AND lang = 'uk'");
     $offItem = null;
 
-    echo "5. HTTP: сторінка, API, карта\n";
+    echo "5. HTTP: API\n";
     $g = $jars[] = (string) tempnam(sys_get_temp_dir(), 'bvs');
-    $gp = page($g, $base . '/bugville-workshop.php');
-    check($gp['code'] === 200 && str_contains($gp['body'], 'Майстерня — для акаунтів') && !str_contains($gp['body'], 'data-action="ws_buy"')
-        && preg_match_all('/class="bvw-item(?: is-[a-z]+)*"/', $gp['body']) === 12, 'гість: каталог із 12 предметів без кнопок купівлі');
-    preg_match_all('~(?:src|href)="(https?:)?//(?!ailabhub-directory\.com/)~i', $gp['body'], $ext);
-    check($ext[0] === [] && !str_contains($gp['body'], '₴') && !preg_match('/грн|оплат/u', $gp['body']), 'без зовнішніх ресурсів і без реальних грошей на сторінці');
+    $gp = page($g, $base . '/bugville-mission.php?m=101');
     $gb = api($base, $g, csrf_of($gp['body']), ['action' => 'ws_buy', 'item' => 'sticker_star']);
     check($gb['code'] === 403 && ($gb['json']['error'] ?? '') === 'auth_required', 'гість: ws_buy — 403');
-    check(str_contains(page($g, $base . '/bugville-classic.php')['body'], 'href="bugville-workshop.php"'), 'на карті є посилання на Майстерню');
 
     $h = $mk('http');
     give_coins($pdo, $h['id'], 45);
     $jar = $jars[] = (string) tempnam(sys_get_temp_dir(), 'bvs');
-    $lp = page($jar, $base . '/login.php?next=bugville-workshop.php');
-    page($jar, $base . '/login.php', ['csrf' => csrf_of($lp['body']), 'email' => $h['email'], 'password' => $pass, 'next' => 'bugville-workshop.php']);
-    $ap = page($jar, $base . '/bugville-workshop.php');
-    check(str_contains($ap['body'], 'Монети: <strong>45</strong>') && substr_count($ap['body'], 'data-action="ws_avatar"') === 6
-        && str_contains($ap['body'], 'Потрібно 50 монет'), 'акаунт: 45 монет, 6 аватарів, дорожче за баланс — неактивна кнопка');
+    $lp = page($jar, $base . '/login.php?next=bugville-classic.php');
+    page($jar, $base . '/login.php', ['csrf' => csrf_of($lp['body']), 'email' => $h['email'], 'password' => $pass, 'next' => 'bugville-classic.php']);
+    $ap = page($jar, $base . '/bugville-mission.php?m=101');
     $csrf = csrf_of($ap['body']);
     check(api($base, $jar, $csrf, ['action' => 'ws_buy', 'item' => '../x'])['code'] === 400, 'дивний ключ предмета — 400');
     $buy = api($base, $jar, $csrf, ['action' => 'ws_buy', 'item' => 'bg_sunset']);
@@ -196,9 +189,6 @@ try {
     $eq = api($base, $jar, $csrf, ['action' => 'ws_equip', 'kind' => 'background', 'item' => 'bg_sunset']);
     $av = api($base, $jar, $csrf, ['action' => 'ws_avatar', 'avatar' => 'fox']);
     check(($eq['json']['look']['background'] ?? '') === 'bg_sunset' && ($av['json']['look']['avatar'] ?? '') === 'fox', 'фон вдягнуто, аватар — лисичка');
-    $map = page($jar, $base . '/bugville-classic.php')['body'];
-    check(str_contains($map, 'bvw-bg--bg_sunset') && str_contains($map, 'Монети: 5'), 'карта показує вигляд гравця й монети');
-    check(str_contains(page($jar, $base . '/bugville-workshop.php')['body'], 'Вдягнуто'), 'на сторінці фон позначено «Вдягнуто»');
 
     echo "6. Видалення даних гравця\n";
     $dry = bv_delete_player_data($pdo, $id, true);

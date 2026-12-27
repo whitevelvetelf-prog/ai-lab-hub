@@ -3833,6 +3833,8 @@ return [
     'Вдягнути' => 'Put on',
     'Найвище звання' => 'Top rank',
     'Ура! Усі відкриті місії пройдено. Зіграйте «Поломку дня» або складіть іспити рівнів. Нові місії вже готуються' => 'Hooray! You have completed every open mission. Play the Bug of the Day or take the level exams. New missions are on the way',
+    'Ура! Усі відкриті місії пройдено. Спробуйте нову гру або складіть іспити рівнів' => 'Hooray! You have completed every open mission. Try the new game or take the level exams',
+    'Нова гра' => 'New game',
     'Глава {a}' => 'Chapter {a}',
     'Продовжити' => 'Continue',
     'Кампанія' => 'Campaign',

@@ -363,21 +363,12 @@ try {
 
     echo "Через HTTP\n";
     $g = $jars[] = (string) tempnam(sys_get_temp_dir(), 'bvd');
-    $gm = page($g, $base . '/bugville-classic.php')['body'];
-    check(str_contains($gm, 'id="bvh-daily-h"') && str_contains($gm, 'Зареєструйтесь</a>, щоб рахувати дні підряд') && !str_contains($gm, 'Днів поспіль'),
-        'карта гостя: картка «Поломка дня» без серії, «Зареєструйтесь, щоб рахувати дні підряд»');
     $w = $mk('http');
     $jar = $jars[] = (string) tempnam(sys_get_temp_dir(), 'bvd');
     $lp = page($jar, $base . '/login.php');
     page($jar, $base . '/login.php', ['csrf' => csrf_of($lp['body']), 'email' => $w['email'], 'password' => $pass]);
-    $m0 = page($jar, $base . '/bugville-classic.php')['body'];
-    check(str_contains($m0, 'Днів поспіль: <b>0</b> · рекорд <b>0</b>') && !str_contains($m0, 'bvh-daily is-done') && str_contains($m0, '>Грати</a>'),
-        'карта акаунта до проходу: серія 0, кнопка «Грати», без ✓');
-    $dp = page($jar, $base . '/bugville-daily.php');
+    $dp = page($jar, $base . '/bugville-mission.php?m=101');
     $todayRow = bv_daily_get($pdo, bv_day_at());
-    check($dp['code'] === 200 && str_contains($dp['body'], 'data-daily="1"') && !preg_match('/daily_(machine|form|table)/', $dp['body'])
-        && !str_contains($dp['body'], $todayRow['seed']),
-        'сторінка дня: оболонка без seed і генератора');
     $csrf = csrf_of($dp['body']);
     $sd = api($base, $jar, $csrf, ['action' => 'start', 'daily' => true]);
     check(($sd['ok'] ?? false) && isset($sd['scene'], $sd['daily']['title']) && !isset($sd['scene']['bugs']) && !str_contains(json_encode($sd), 'seed'),
@@ -389,16 +380,12 @@ try {
     $hits = bv_test_solve($rules, static fn(string $op, mixed $in) => api($base, $jar, $csrf, ['action' => 'scene_act', 'token' => $sd['token'], 'op' => $op, 'input' => $in]));
     $fh = api($base, $jar, $csrf, ['action' => 'scene_finish', 'token' => $sd['token']]);
     check($hits === 3 && ($fh['earned']['xp'] ?? 0) === 15 && ($fh['progress']['streak']['current'] ?? 0) === 1, 'гра через API: 3 поломки, +15 XP, серія 1');
-    $m1 = page($jar, $base . '/bugville-classic.php')['body'];
-    check(str_contains($m1, 'bvh-daily is-done') && str_contains($m1, '✓ Пройдено') && str_contains($m1, 'Днів поспіль: <b>1</b>') && str_contains($m1, 'Зіграти ще раз'),
-        'карта після проходу: ✓ Пройдено, серія 1, «Зіграти ще раз»');
-    $sg = api($base, $g, csrf_of(page($g, $base . '/bugville-daily.php')['body']), ['action' => 'start', 'daily' => true]);
-    $hg = bv_test_solve($rules, static fn(string $op, mixed $in) => api($base, $g, csrf_of(page($g, $base . '/bugville-daily.php')['body']),
+    $sg = api($base, $g, csrf_of(page($g, $base . '/bugville-mission.php?m=101')['body']), ['action' => 'start', 'daily' => true]);
+    $hg = bv_test_solve($rules, static fn(string $op, mixed $in) => api($base, $g, csrf_of(page($g, $base . '/bugville-mission.php?m=101')['body']),
         ['action' => 'scene_act', 'token' => $sg['token'] ?? '', 'op' => $op, 'input' => $in]));
-    $gcs = csrf_of(page($g, $base . '/bugville-daily.php')['body']);
+    $gcs = csrf_of(page($g, $base . '/bugville-mission.php?m=101')['body']);
     $fg = api($base, $g, $gcs, ['action' => 'scene_finish', 'token' => $sg['token'] ?? '']);
     check($hg === 3 && ($fg['ok'] ?? false) && empty($fg['saved']) && !isset($fg['progress']), 'гість через API: той самий варіант дня, результат без збереження');
-    check(str_contains(page($g, $base . '/bugville-classic.php')['body'], 'bvh-daily is-done'), 'карта гостя після проходу: ✓ у цьому сеансі');
 
     echo "Видалення даних\n";
     $dry = bv_delete_player_data($pdo, $u['id'], true);

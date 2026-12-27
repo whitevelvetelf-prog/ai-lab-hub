@@ -133,7 +133,11 @@ try {
         '«Як грати» — три кроки');
     check(str_contains($h['body'], 'Без реклами й без зовнішніх посилань'), 'підвал: «Без реклами й без зовнішніх посилань»');
     check(!str_contains($h['body'], 'bugville-parents.php') && bv_parents_text() === null, '«Для батьків» не показано, поки в PARENTS_uk.md є [ПІДТВЕРДИТИ]');
-    check(str_contains($h['body'], 'id="bvh-daily"'), 'є місце над шляхом місій для «Поломки дня»');
+    foreach (['play', 'daily', 'words', 'workshop'] as $old) {   // сторінки прибрано 2026-12-27
+        $rh = get_headers($base . "/bugville-{$old}.php", true, stream_context_create(['http' => ['follow_location' => 0, 'ignore_errors' => true]])) ?: [];
+        check(str_contains((string) ($rh[0] ?? ''), ' 301 ') && ($rh['Location'] ?? '') === '/bugville.php' && !str_contains($h['body'], "bugville-{$old}.php"),
+            "bugville-{$old}.php: 301 на нову гру, у місті посилань немає");
+    }
     check(str_contains($h['body'], 'Ваше звання') && str_contains($h['body'], 'role="progressbar"') && !str_contains($h['body'], '<dd>'),
         'смужка звання й XP замість старих коробок «XP 0 / Зірки 0»');
     check(str_contains($h['body'], 'aria-live="polite"') && str_contains($h['body'], 'aria-pressed="true"'), 'aria-live у привітанні, будинок обраний через aria-pressed');

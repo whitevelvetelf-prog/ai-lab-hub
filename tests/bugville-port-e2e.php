@@ -128,8 +128,6 @@ try {
     $home = bvt_http($jar, $base . '/bugville-classic.php?ch=4')['body'];
     check(substr_count($home, 'class="bvh-again" href="bugville-mission.php?m=10') === 5, 'усі 5 місій Порту — «Ще раз»');
     check(str_contains($home, 'bugville-mission.php?m=1101') && !str_contains($home, 'bugville-mission.php?m=1102'), 'відкрито 11.1, далі — по черзі');
-    $words = bvt_http($jar, $base . '/bugville-words.php')['body'];
-    check($words !== '' && http_response_code() !== 500, 'Книга слів відкривається');
 } catch (Throwable $e) {
     check(false, 'виняток: ' . $e->getMessage());
 } finally {

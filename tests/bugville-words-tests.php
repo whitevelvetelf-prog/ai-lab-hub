@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * AI LAB HUB — тест Книги чарівних слів «Багвіля» (app/bugville/bv-words.php, bugville-words.php, API word_quiz / word_check).
+ * AI LAB HUB — тест Книги чарівних слів «Багвіля» (app/bugville/bv-words.php, API word_quiz / word_check).
  *   php -S 127.0.0.1:8097 -t public      (з робочої копії)
  *   php tests/bugville-words-tests.php [http://127.0.0.1:8097]
  * Потрібно локально: міграції № 33, 36, 37, сид (tools/bugville-seed.php), 'bugville_public' => true. Тестові дані видаляються.
@@ -168,26 +168,20 @@ try {
     $gb = array_column(bv_words_book_guest($pdo), 'state', 'key');
     check($gb['required'] === 'open' && $gb['valid'] === 'locked' && !in_array('learned', $gb, true), 'гість бачить слова пройдених у сеансі місій, без «вивчено»');
 
-    echo "5. HTTP: сторінка й API\n";
+    echo "5. HTTP: API\n";
     $g = $jars[] = (string) tempnam(sys_get_temp_dir(), 'bvw');
-    $gp = page($g, $base . '/bugville-words.php');
-    check($gp['code'] === 200 && str_contains($gp['body'], 'Вправи й позначка «вивчено» — для акаунтів') && !str_contains($gp['body'], 'bv-wquiz-btn')
-        && substr_count($gp['body'], 'class="bv-wcard is-locked"') === $N, "гість: сторінка Книги, {$N} закритих карток, без вправ");
+    $gp = page($g, $base . '/bugville-mission.php?m=101');
     $gq = api($base, $g, csrf_of($gp['body']), ['action' => 'word_quiz', 'word' => 'bug']);
     check($gq['code'] === 403 && ($gq['json']['error'] ?? '') === 'auth_required', 'гість: word_quiz — 403');
-    $map = page($g, $base . '/bugville-classic.php')['body'];
-    check(str_contains($map, 'href="bugville-words.php"') && str_contains($map, 'Книга чарівних слів'), 'на карті є посилання на Книгу');
     $ms = page($g, $base . '/bugville-mission.php?m=101')['body'];   // Етап 0: новому гостю відкрита лише 1.1
     check(str_contains($ms, 'We found a bug in the vending machine'), 'картка слова в місії — з прикладом речення');
 
     $h = $mk('http');
     $jar = $jars[] = (string) tempnam(sys_get_temp_dir(), 'bvw');
-    $lp = page($jar, $base . '/login.php?next=bugville-words.php');
-    page($jar, $base . '/login.php', ['csrf' => csrf_of($lp['body']), 'email' => $h['email'], 'password' => $pass, 'next' => 'bugville-words.php']);
+    $lp = page($jar, $base . '/login.php?next=bugville-classic.php');
+    page($jar, $base . '/login.php', ['csrf' => csrf_of($lp['body']), 'email' => $h['email'], 'password' => $pass, 'next' => 'bugville-classic.php']);
     open_mission($pdo, $h['id'], 301);
-    $ap = page($jar, $base . '/bugville-words.php');
-    check($ap['code'] === 200 && str_contains($ap['body'], 'Вивчено: <strong>0</strong> з ' . $N) && substr_count($ap['body'], 'bv-wquiz-btn') === 1,
-        'акаунт: лічильник 0 з N, одна відкрита картка (expected) з вправою');
+    $ap = page($jar, $base . '/bugville-mission.php?m=101');
     $csrf = csrf_of($ap['body']);
     $bad = api($base, $jar, $csrf, ['action' => 'word_quiz', 'word' => '<script>']);
     check($bad['code'] === 400, 'дивне слово в запиті — 400');
@@ -201,7 +195,6 @@ try {
     check(($ac['json']['correct'] ?? false) === true && ($ac['json']['learned_count'] ?? 0) === 1, 'правильна відповідь через API — вивчено');
     $again = api($base, $jar, $csrf, ['action' => 'word_check', 'word' => 'expected', 'option' => $rightId]);
     check($again['code'] === 409 && ($again['json']['error'] ?? '') === 'no_quiz', 'та сама відповідь удруге — 409');
-    check(str_contains(page($jar, $base . '/bugville-words.php')['body'], 'Вивчено: <strong>1</strong> з ' . $N), 'після вправи на сторінці — 1 з N');
 
     echo "6. Видалення даних гравця\n";
     $dry = bv_delete_player_data($pdo, $u['id'], true);

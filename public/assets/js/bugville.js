@@ -210,8 +210,6 @@
                 back.appendChild(ex);
                 if (o.word.example_tr) { back.appendChild(el('small', 'bvs-face__tr', o.word.example_tr)); }
             }
-            var more = el('a', 'bvs-face__book', '📖 Книга чарівних слів');
-            more.href = 'bugville-words.php';
             inner.appendChild(back);
             flip.appendChild(inner);
             flip.addEventListener('click', function () {
@@ -220,7 +218,6 @@
                 flip.setAttribute('aria-label', on ? 'Чарівне слово: ' + o.word.word + ' — ' + o.word.meaning : 'Перевернути картку чарівного слова');
             });
             box.appendChild(flip);
-            box.appendChild(more);   // посилання на Книгу — під карткою слова
         }
         if (o.note) { box.appendChild(el('p', 'bvs-note', o.note)); }
         if (o.extra) { o.extra(box); }

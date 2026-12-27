@@ -117,8 +117,8 @@ try {
     check(str_contains($home, 'bvh-reveal5-h') && str_contains($home, 'QA engineer'), 'екран після глави: «Тепер ви бачите, що відбувається за екраном», QA engineer');
     // Екрани після всіх пройдених глав і привітання мають англійську (сторінка гостя без прогресу їх не показує).
     $GLOBALS['BV_TR_LOG'] = [];
-    foreach (['bugville-classic.php?ch=1', 'bugville-classic.php?ch=2', 'bugville-classic.php?ch=3', 'bugville-classic.php?ch=4', 'bugville-classic.php?ch=5', 'bugville-classic.php?tab=rating', 'bugville-words.php',
-        'bugville-mission.php?m=1505', 'bugville-workshop.php', 'bugville-exam.php?e=115'] as $c) {
+    foreach (['bugville-classic.php?ch=1', 'bugville-classic.php?ch=2', 'bugville-classic.php?ch=3', 'bugville-classic.php?ch=4', 'bugville-classic.php?ch=5', 'bugville-classic.php?tab=rating',
+        'bugville-mission.php?m=1505', 'bugville-exam.php?e=115'] as $c) {
         bv_tr_html(bvt_http($jar, $base . '/' . $c)['body'], 'en');
     }
     $miss = array_diff(array_keys($GLOBALS['BV_TR_LOG']), bv_tr_js_literals());   // уривки рядків скрипта — у bugville-js-en-tests

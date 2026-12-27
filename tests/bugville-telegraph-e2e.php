@@ -136,8 +136,6 @@ try {
     check(str_contains($home, 'bugville-mission.php?m=1401') && !str_contains($home, 'bugville-mission.php?m=1402'), 'після 13.5 відкрито 14.1, 14.2 закрита');
     $ex = bvt_http($jar, $base . '/bugville-exam.php?e=113');
     check($ex['code'] === 200 && str_contains($ex['body'], 'Телеграф'), 'сторінка іспиту e=113 — «Телеграф»');
-    $words = bvt_http($jar, $base . '/bugville-words.php');
-    check($words['code'] === 200 && str_contains($words['body'], 'status code'), 'Книга слів відкривається, є «status code»');
 } catch (Throwable $e) {
     check(false, 'виняток: ' . $e->getMessage());
 } finally {

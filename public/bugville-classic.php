@@ -7,7 +7,7 @@ declare(strict_types=1);
  * Тут відкриваються іспити, грамоти й налаштування рейтингу. Пошуковикам — noindex. Перша сторінка (Етап 0, еталон docs/bugville/prototype/bugville_prototype_home.html).
  * Вечірнє місто: смужка звання й XP, майстер Гайка, одна головна кнопка (Почати / Продовжити), три будинки-рівні з
  * крапками прогресу (закриті — затемнені із замком), шлях місій обраного будинку («???» для ще не досягнутих),
- * «Як грати», далі — Поломка дня, Книга слів, Майстерня, значки. Місії відкриваються по черзі (bv_world_progress);
+ * «Як грати», далі — рейтинг і значки. Місії відкриваються по черзі (bv_world_progress);
  * закриту місію чи іспит закритого будинку сервер не віддає й за прямим посиланням (bugville-mission.php, bv-api.php).
  * Назви рівнів і місій — з bv_world_texts (міграція № 41). Без реклами, статистики переглядів і сторонніх ресурсів.
  * Видима для всіх лише з 'bugville_public' => true; інакше — лише admin (решті 404).
@@ -19,9 +19,6 @@ require_once __DIR__ . '/../app/bugville/bv-player.php';
 require_once __DIR__ . '/../app/bugville/bv-missions.php';
 require_once __DIR__ . '/../app/bugville/bv-exam.php';
 require_once __DIR__ . '/../app/bugville/bv-progress.php';
-require_once __DIR__ . '/../app/bugville/bv-daily.php';
-require_once __DIR__ . '/../app/bugville/bv-words.php';
-require_once __DIR__ . '/../app/bugville/bv-workshop.php';
 require_once __DIR__ . '/../app/bugville/bv-view.php';
 require_once __DIR__ . '/../app/bugville/bv-parents.php';
 
@@ -181,8 +178,8 @@ $name = $account !== null ? trim((string) ($account['name'] ?? '')) : '';
 $name = mb_substr($name, 0, 40);
 $hi = $name !== '' ? ', <span translate="no">' . bv_h($name) . '</span>' : '';
 if ($nextMs === null) {
-    $sayHtml = 'Ура! Усі відкриті місії пройдено. Зіграйте «Поломку дня» або складіть іспити рівнів. Нові місії вже готуються.';
-    $go = ['text' => 'Поломка дня', 'href' => 'bugville-daily.php'];
+    $sayHtml = 'Ура! Усі відкриті місії пройдено. Спробуйте нову гру або складіть іспити рівнів.';
+    $go = ['text' => 'Нова гра', 'href' => 'bugville.php'];
 } elseif ($doneCount === 0) {
     $sayHtml = 'Привіт' . $hi . '! Я майстер Гайка. У місті Багвіль усе ламається: автомати, пошта, бібліотека. '
         . 'Допоможи мені <em>знайти поломки</em>, і я розповім, як вони називаються.';
@@ -345,34 +342,6 @@ bv_page_start('Місто', ['user' => $account, 'back' => '/', 'next' => 'bugvi
     <?= bvh_tabs('city') ?>
     <?= $barHtml ?>
 
-    <?php /* «Апарати» (bugville-play.php): чотири режими. Тексти — обома мовами вручну (translate="no"). */
-    // Інші мови (de, fr…) — переклад українського з кешу Bugville (чого нема — у чергу), поки нема — англійський.
-    $bvpL = bv_tr_lang() === 'en' ? 'en' : 'uk';
-    $bvpOther = !in_array(bv_tr_lang(), ['uk', 'en'], true);
-    $bvpModes = [
-        ['campaign', '🗺️', ['Кампанія', 'Campaign'], ['18 апаратів по черзі: автомати, каси, банкомат, ліфт, форма на сайті.', '18 machines in a row: vending, tills, ATM, lift, a website form.']],
-        ['free', '🎲', ['Вільна гра', 'Free play'], ['Обирай апарат і шукай поломки скільки хочеш — щоразу нові.', 'Pick a machine and hunt for bugs as long as you like — new every time.']],
-        ['marathon', '🏃', ['Марафон', 'Marathon'], ['Апарат за апаратом, серія множить очки, три помилки — фініш.', 'Machine after machine, streaks multiply points, three mistakes — finish.']],
-        ['me', '📈', ['Мій прогрес', 'My progress'], ['Бали, звання, найкраща серія і пройдені рівні.', 'Points, rank, best streak and completed levels.']],
-    ];
-    $bvpNav = ['Режими гри', 'Game modes'];
-    $bvpPick = static fn(array $pair): string => $pair[$bvpL === 'en' ? 1 : 0];
-    if ($bvpOther) {
-        $bvpSrc = [$bvpNav[0]];
-        foreach ($bvpModes as [, , $t, $d]) {
-            $bvpSrc[] = $t[0];
-            $bvpSrc[] = $d[0];
-        }
-        $bvpMap = bv_tr_many($bvpSrc, bv_tr_lang());
-        $bvpPick = static fn(array $pair): string => $bvpMap[$pair[0]] ?? $pair[1];
-    } ?>
-    <nav class="bvh-modes" aria-label="<?= bv_h($bvpPick($bvpNav)) ?>" translate="no"<?= $bvpOther ? '' : ' lang="' . $bvpL . '"' ?>>
-        <?php foreach ($bvpModes as [$k, $ico, $t, $d]): ?>
-            <a class="bvh-mode" href="bugville-play.php?mode=<?= $k ?>"><span class="bvh-mode__i" aria-hidden="true"><?= $ico ?></span>
-                <b><?= bv_h($bvpPick($t)) ?></b><small><?= bv_h($bvpPick($d)) ?></small></a>
-        <?php endforeach; ?>
-    </nav>
-
     <section class="bvh-town" aria-label="Місто Багвіль">
         <svg class="bvh-sky" viewBox="0 0 400 160" preserveAspectRatio="none" aria-hidden="true" focusable="false"><g fill="#fff" opacity=".9"><circle cx="30" cy="30" r="1.6"/><circle cx="90" cy="70" r="1.2"/><circle cx="150" cy="22" r="1.8"/><circle cx="240" cy="55" r="1.3"/><circle cx="310" cy="25" r="1.7"/><circle cx="370" cy="75" r="1.2"/><circle cx="200" cy="100" r="1"/><circle cx="60" cy="120" r="1.1"/><circle cx="270" cy="110" r="1.3"/></g></svg>
         <div class="bvh-moon" aria-hidden="true"></div>
@@ -418,31 +387,6 @@ bv_page_start('Місто', ['user' => $account, 'back' => '/', 'next' => 'bugvi
         </div>
         <div class="bvh-road" aria-hidden="true"></div>
     </section>
-
-    <?php /* Резерв над шляхом місій: «Поломка дня» (окрема місія; картка — коли вона увімкнена). */
-    $daily = bv_daily_card($pdo, $saveId); ?>
-    <div class="bvh-daily-slot" id="bvh-daily"<?= $daily === null ? ' hidden' : '' ?>>
-        <?php if ($daily !== null): $ds = $daily['streak']; ?>
-            <section class="bvh-card bvh-daily<?= $daily['done'] ? ' is-done' : '' ?>" aria-labelledby="bvh-daily-h">
-                <div class="bvh-daily__icon" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false"><rect x="8" y="12" width="48" height="44" rx="6" fill="#2dd4a7"/>
-                    <rect x="8" y="12" width="48" height="12" rx="6" fill="#ff6b5b"/><rect x="8" y="18" width="48" height="6" fill="#ff6b5b"/>
-                    <rect x="18" y="6" width="5" height="12" rx="2" fill="#ffd23f"/><rect x="41" y="6" width="5" height="12" rx="2" fill="#ffd23f"/>
-                    <circle cx="32" cy="40" r="10" fill="#0f1a3d"/><circle cx="32" cy="40" r="4" fill="#ffd23f"/></svg></div>
-                <div>
-                    <h2 id="bvh-daily-h">Поломка дня<?php if ($daily['done']): ?> <span class="bvh-chip">✓ Пройдено</span><?php endif; ?></h2>
-                    <p><?= bv_h($daily['teaser']) ?></p>
-                    <?php if ($ds !== null): ?>
-                        <p class="bvh-streak"><span class="bv-flame<?= (int) $ds['current'] > 0 ? '' : ' is-sleep' ?>" aria-hidden="true"><svg viewBox="0 0 24 28">
-                            <path class="f-out" d="M12 1c1 5 7 8 7 15a7 7 0 0 1-14 0c0-4 2-6 3-8 0 3 1 4 2 5 0-5 1-8 2-12z" fill="#ff6b5b"/>
-                            <path class="f-in" d="M12 12c.5 3 4 5 4 8.5a4 4 0 0 1-8 0c0-2 1-3 2-4 0 1.5.5 2 1 2.5 0-3 .5-5 1-7z" fill="#ffd23f"/></svg></span>Днів поспіль: <b><?= (int) $ds['current'] ?></b> · рекорд <b><?= (int) $ds['best'] ?></b></p>
-                    <?php elseif ($account === null): ?>
-                        <p><a href="<?= bv_h(auth_login_url('bugville-classic.php', 'register.php')) ?>">Зареєструйтесь</a>, щоб рахувати дні підряд.</p>
-                    <?php endif; ?>
-                    <p><a class="bvh-play" href="bugville-daily.php"><?= $daily['done'] ? 'Зіграти ще раз' : 'Грати' ?></a></p>
-                </div>
-            </section>
-        <?php endif; ?>
-    </div>
 
     <?php foreach ($levels as $i => $lv): $ls = $wp['levels'][$lv['id']] ?? ['open' => false]; $prev = $levels[$i - 1] ?? null; ?>
         <section class="bvh-path" id="bvh-p<?= (int) $lv['id'] ?>" data-level="<?= (int) $lv['id'] ?>" aria-labelledby="bvh-ph<?= (int) $lv['id'] ?>">
@@ -511,44 +455,16 @@ bv_page_start('Місто', ['user' => $account, 'back' => '/', 'next' => 'bugvi
             <h3>Збери слово</h3><p>За кожну місію отримуєш чарівне англійське слово. Збирай колекцію.</p></div>
     </section>
 
-    <?php
-    try {
-        $wbook = $saveId !== null ? bv_words_book($pdo, (int) $saveId) : bv_words_book_guest($pdo);
-    } catch (Throwable) {
-        $wbook = [];
-    }
-    $wsLook = null;
-    $wsCoins = 0;
-    if ($saveId !== null) {
-        try {
-            $wsLook = bv_ws_look($pdo, (int) $saveId);
-            $wsCoins = bv_ws_balance($pdo, (int) $saveId)['coins'];
-        } catch (Throwable) {
-            $wsLook = null;
-        }
-    }
-    $wOpen = count(array_filter($wbook, static fn($w) => $w['state'] !== 'locked'));
-    $wLearned = count(array_filter($wbook, static fn($w) => $w['state'] === 'learned')); ?>
     <section class="bvh-more" aria-label="Ще в місті">
-        <?php if ($wbook !== []): ?>
-            <a class="bvh-card bvh-link" href="bugville-words.php"><span class="bvh-link__i" aria-hidden="true">📖</span>
-                <span><b>Книга чарівних слів</b><small><?= $saveId !== null ? 'Вивчено ' . $wLearned . ' з ' . count($wbook) . ' · відкрито ' . $wOpen
-                    : 'Відкрито в цьому сеансі: ' . $wOpen . ' з ' . count($wbook) ?></small></span></a>
-        <?php endif; ?>
-        <a class="bvh-card bvh-link" href="bugville-workshop.php">
-            <?php if ($wsLook !== null): ?>
-                <span class="bvw-look bvw-bg--<?= bv_h($wsLook['background'] ?? 'none') ?>"><?= bv_ws_look_svg($wsLook, 48) ?></span>
-                <span><b>Майстерня</b><small>Монети: <?= (int) $wsCoins ?> · рамки, наклейки й фони</small></span>
-            <?php else: ?>
-                <span class="bvh-link__i" aria-hidden="true">🛠</span>
-                <span><b>Майстерня</b><small>Прикраси для героя за монети гри</small></span>
-            <?php endif; ?>
-        </a>
         <a class="bvh-card bvh-link" href="bugville-classic.php?tab=rating"><span class="bvh-link__i" aria-hidden="true">🏆</span>
             <span><b>Рейтинг гравців</b><small>Тиждень, місяць і весь час</small></span></a>
     </section>
 
-    <?php if ($prog !== null && $prog['badges'] !== []): $got = count(array_filter($prog['badges'], static fn($b) => $b['earned'])); ?>
+    <?php // Значки за серію днів заробляли в «Поломці дня» (сторінку прибрано 2026-12-27): показуємо лише вже отримані.
+    if ($prog !== null) {
+        $prog['badges'] = array_values(array_filter($prog['badges'], static fn($b) => $b['earned'] || !str_starts_with((string) ($b['key'] ?? ''), 'streak_')));
+    }
+    if ($prog !== null && $prog['badges'] !== []): $got = count(array_filter($prog['badges'], static fn($b) => $b['earned'])); ?>
         <section class="bvh-card" aria-labelledby="bvh-badges-h">
             <h2 id="bvh-badges-h">Значки: <?= $got ?> з <?= count($prog['badges']) ?></h2>
             <ul class="bv-badges bvh-badges">
