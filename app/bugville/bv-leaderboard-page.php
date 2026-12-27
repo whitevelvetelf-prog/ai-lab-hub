@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /**
  * Багвіль — вкладка «Рейтинг» першої сторінки (public/bugville.php?tab=rating), у стилі bugville_prototype_home.html.
- * Підключається з bugville.php, коли вже відомі $pdo, $account, $saveId і готова смужка звання $barHtml.
+ * Підключається з bugville-classic.php, коли вже відомі $pdo, $account, $saveId і готова смужка звання $barHtml.
  *
  * Перемикач «Тиждень / Місяць / За весь час» (звичайні посилання — працює без JS і з клавіатури), справжня <table>
  * з заголовками: місце, псевдонім, звання, значки (ховаються на вузькому екрані), бали, зміна місця. Топ-3 виділені.
@@ -24,12 +24,12 @@ require_once __DIR__ . '/bv-leaderboard.php';
 $accountId = $account !== null ? (int) $account['id'] : null;
 $period = (string) ($_GET['period'] ?? 'week');
 $period = isset(BV_LB_PERIODS[$period]) ? $period : 'week';
-$selfUrl = static fn(array $q = []): string => 'bugville.php?' . http_build_query(['tab' => 'rating', 'period' => $period] + $q);
+$selfUrl = static fn(array $q = []): string => 'bugville-classic.php?' . http_build_query(['tab' => 'rating', 'period' => $period] + $q);
 
 if (!bv_lb_view_rate_ok($pdo, (string) ($_SERVER['REMOTE_ADDR'] ?? ''))) {
     http_response_code(429);
     header('Retry-After: 60');
-    bv_page_start('Рейтинг', ['user' => $account, 'back' => 'bugville.php', 'next' => 'bugville.php?tab=rating', 'body_class' => 'bv-home']);
+    bv_page_start('Рейтинг', ['user' => $account, 'back' => 'bugville-classic.php', 'next' => 'bugville-classic.php?tab=rating', 'body_class' => 'bv-home']);
     echo '<main class="bv-main bvh" id="bv-main"><section class="bvh-card"><h1 class="bvl-h1">Рейтинг</h1>'
         . '<p>Забагато запитів поспіль. Зачекайте хвилинку й оновіть сторінку.</p></section></main>';
     bv_page_end(false);
@@ -106,7 +106,7 @@ $gapText = static function (array $me): string {
         : 'До ' . ($pos - 1) . '-го місця: ще ' . (int) $me['gap'] . ' XP.';
 };
 
-bv_page_start('Рейтинг', ['user' => $account, 'back' => 'bugville.php', 'next' => 'bugville.php?tab=rating', 'body_class' => 'bv-home',
+bv_page_start('Рейтинг', ['user' => $account, 'back' => 'bugville-classic.php', 'next' => 'bugville-classic.php?tab=rating', 'body_class' => 'bv-home',
     'description' => 'Рейтинг гравців Багвіля: псевдоніми й бали за тиждень, місяць і весь час.']);
 ?>
 <main class="bv-main bvh bvl" id="bv-main">
@@ -126,7 +126,7 @@ bv_page_start('Рейтинг', ['user' => $account, 'back' => 'bugville.php', '
         </div>
         <nav class="bvl-periods" aria-label="Період рейтингу">
             <?php foreach (BV_LB_PERIODS as $k => $label): ?>
-                <a href="<?= bv_h('bugville.php?' . http_build_query(['tab' => 'rating', 'period' => $k])) ?>"<?= $k === $period ? ' aria-current="page" class="is-on"' : '' ?>><?= bv_h($label) ?></a>
+                <a href="<?= bv_h('bugville-classic.php?' . http_build_query(['tab' => 'rating', 'period' => $k])) ?>"<?= $k === $period ? ' aria-current="page" class="is-on"' : '' ?>><?= bv_h($label) ?></a>
             <?php endforeach; ?>
         </nav>
 
@@ -139,7 +139,7 @@ bv_page_start('Рейтинг', ['user' => $account, 'back' => 'bugville.php', '
                 <input type="hidden" name="ref" value="<?= (int) $reportRow['ref'] ?>">
                 <h3>Скарга на псевдонім «<span translate="no"><?= bv_h($reportRow['nickname']) ?></span>»</h3>
                 <?php if ($accountId === null): ?>
-                    <p>Скаргу можуть надіслати зареєстровані гравці. <a href="<?= bv_h(auth_login_url('bugville.php?tab=rating')) ?>">Увійти</a></p>
+                    <p>Скаргу можуть надіслати зареєстровані гравці. <a href="<?= bv_h(auth_login_url('bugville-classic.php?tab=rating')) ?>">Увійти</a></p>
                 <?php else: ?>
                     <fieldset>
                         <legend>Що не так?</legend>
@@ -204,7 +204,7 @@ bv_page_start('Рейтинг', ['user' => $account, 'back' => 'bugville.php', '
 
         <div class="bvl-mine" id="bvl-me">
             <?php if ($accountId === null): ?>
-                <p class="bvl-soft">Зареєструйтесь, щоб потрапити в рейтинг. <a href="<?= bv_h(auth_login_url('bugville.php?tab=rating', 'register.php')) ?>">Зареєструватися</a></p>
+                <p class="bvl-soft">Зареєструйтесь, щоб потрапити в рейтинг. <a href="<?= bv_h(auth_login_url('bugville-classic.php?tab=rating', 'register.php')) ?>">Зареєструватися</a></p>
             <?php elseif (($me['state'] ?? '') === 'in'): ?>
                 <p class="bvl-soft"><b>Ваше місце: <?= (int) $me['row']['pos'] ?>.</b> <?= bv_h($gapText($me)) ?></p>
             <?php elseif (($me['state'] ?? '') === 'not_player'): ?>
@@ -264,7 +264,8 @@ bv_page_start('Рейтинг', ['user' => $account, 'back' => 'bugville.php', '
         <h2 id="bvl-rules-h">Як рахується рейтинг</h2>
         <ul>
             <li>Бали — це XP, зароблений у грі: за тиждень (з понеділка), за місяць або за весь час.</li>
-            <?php if ($cap > 0): ?><li>За один день у рейтинг іде не більше <?= $cap ?> XP.</li><?php endif; ?>
+            <li>У новій грі «30 місць» рахується кожна завершена зміна.</li>
+            <?php if ($cap > 0): ?><li>За один день у рейтинг іде не більше <?= $cap ?> XP зі старої гри.</li><?php endif; ?>
             <li>Якщо балів порівну, вище той, хто набрав їх раніше.</li>
             <li>Таблиця оновлюється раз на добу, після півночі за київським часом. У таблиці — лише зареєстровані гравці.</li>
             <li>Видно лише псевдонім, бали, звання й кількість значків. Побачили образливий псевдонім — натисніть ⚑ біля нього.</li>

@@ -175,7 +175,7 @@ try {
         && substr_count($gp['body'], 'class="bv-wcard is-locked"') === $N, "гість: сторінка Книги, {$N} закритих карток, без вправ");
     $gq = api($base, $g, csrf_of($gp['body']), ['action' => 'word_quiz', 'word' => 'bug']);
     check($gq['code'] === 403 && ($gq['json']['error'] ?? '') === 'auth_required', 'гість: word_quiz — 403');
-    $map = page($g, $base . '/bugville.php')['body'];
+    $map = page($g, $base . '/bugville-classic.php')['body'];
     check(str_contains($map, 'href="bugville-words.php"') && str_contains($map, 'Книга чарівних слів'), 'на карті є посилання на Книгу');
     $ms = page($g, $base . '/bugville-mission.php?m=101')['body'];   // Етап 0: новому гостю відкрита лише 1.1
     check(str_contains($ms, 'We found a bug in the vending machine'), 'картка слова в місії — з прикладом речення');

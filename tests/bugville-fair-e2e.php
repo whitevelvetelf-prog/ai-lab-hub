@@ -41,7 +41,7 @@ try {
     echo "1. Гість проходить Глави 1–2 і Рівень 7\n";
     $played = bvt_unlock($base, $jar, $pdo, 801);
     check($played >= 35, "пройдено місій: {$played}");
-    $home = bvt_http($jar, $base . '/bugville.php?ch=3')['body'];
+    $home = bvt_http($jar, $base . '/bugville-classic.php?ch=3')['body'];
     check(str_contains($home, 'bugville-mission.php?m=801') && !str_contains($home, 'bugville-mission.php?m=802'), 'карта Глави 3: 8.1 відкрита, 8.2 закрита');
 
     $gens = [801 => 'board_smoke', 802 => 'board_regression', 803 => 'run_cases', 804 => 'run_explore', 805 => 'report_summary'];
@@ -112,7 +112,7 @@ try {
         check(($again['ok'] ?? true) === false, 'після здачі токен закрито');
     }
     echo "{$n}. Що далі\n";
-    $page = bvt_http($jar, $base . '/bugville.php?ch=3');
+    $page = bvt_http($jar, $base . '/bugville-classic.php?ch=3');
     $csrf = $csrfOf($page['body']);
     $s = bvt_http($jar, $base . '/bv-api.php', json_encode(['action' => 'start', 'mission' => 901]),
         ['Content-Type: application/json', 'X-CSRF-Token: ' . $csrf, 'Origin: ' . $base])['json'];

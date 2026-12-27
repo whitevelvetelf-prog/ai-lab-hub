@@ -70,7 +70,7 @@ $_GET = [];
 
 echo "== 3. Сторінки\n";
 $expectAlt = count($active) + 1;
-foreach (['/', '/catalog.php?sort=new', '/marketplace.php', '/blog.php', '/bugville.php', '/eli.php'] as $path) {
+foreach (['/', '/catalog.php?sort=new', '/marketplace.php', '/blog.php', '/bugville-classic.php', '/eli.php'] as $path) {
     foreach ($active as $lang) {
         if (!in_array($lang, ['uk', 'en', 'de', 'ar'], true)) {
             continue;
@@ -103,6 +103,13 @@ foreach (['/', '/catalog.php?sort=new', '/marketplace.php', '/blog.php', '/bugvi
             "$tag: без помилок, html lang" . ($lang === 'ar' ? ', rtl' : '') . ", hreflang $alts/$expectAlt + x-default, посилання ?lang=xx"
             . ($bad ? ' [PHP-помилка]' : '') . (!$rtlOk ? ' [нема rtl]' : '') . (!$linksOk ? ' [посилання]' : '') . (!$langOk ? ' [lang]' : ''));
     }
+}
+// Гра «30 місць» перемикає мову сама (кнопка UA/EN, без site-lang): перевіряємо hreflang, canonical і версії скриптів.
+foreach (['uk', 'en'] as $lang) {
+    [$code, $html] = fetch($base . '/bugville.php?lang=' . $lang);
+    ok($code === 200 && str_contains($html, '<html lang="' . $lang . '">') && preg_match_all('/<link rel="alternate" hreflang="[^"]+"/', $html) === $expectAlt
+        && preg_match('#<link rel="canonical" href="[^"]+/bugville\.php\?lang=' . $lang . '"#', $html) === 1 && preg_match_all('#bugville-places/[a-z]+\.js\?v=\d+#', $html) === 6,
+        "/bugville.php $lang: мова, hreflang, canonical, ?v= у скриптів");
 }
 // Сайт — лише увімкнені мови (uk + en): будь-який інший ?lang= → 301 на ту саму адресу без lang (українська), без помилки.
 $ch = curl_init($base . '/catalog.php?lang=zz&sort=new');

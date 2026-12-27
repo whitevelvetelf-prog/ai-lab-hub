@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * AI LAB HUB — тест першої сторінки гри (Етап 0): bugville.php за еталоном bugville_prototype_home.html і відкриття місій
+ * AI LAB HUB — тест першої сторінки гри (Етап 0): bugville-classic.php за еталоном bugville_prototype_home.html і відкриття місій
  * по черзі. php tests/bugville-home-e2e.php [http://ai-lab-hub.test]
  * Потрібно локально: міграції гри (№ 33–41), сид tools/bugville-seed.php, 'bugville_public' => true.
  *
@@ -119,7 +119,7 @@ $origTitle = null;
 try {
     echo "Гість, новий\n";
     $g = $jars[] = (string) tempnam(sys_get_temp_dir(), 'bvh');
-    $h = page($g, $base . '/bugville.php');
+    $h = page($g, $base . '/bugville-classic.php');
     [$href, $txt] = go_of($h['body']);
     check($h['code'] === 200 && $txt === 'Почати: Автомат' && $href === 'bugville-mission.php?m=101', 'гість: одна головна кнопка «Почати: Автомат» → 1.1');
     check(!bld_locked($h['body'], 1) && bld_locked($h['body'], 2) && bld_locked($h['body'], 3), 'Автомат відкритий, Пошта й Бібліотека — із замком');
@@ -156,14 +156,14 @@ try {
     $origTitle = $pdo->query("SELECT title FROM bv_world_texts WHERE text_kind = 'mission' AND ref_id = 101 AND lang = 'uk'")->fetchColumn();
     check($origTitle === 'Скільки монет?', 'у bv_world_texts є назва 1.1');
     $pdo->exec("UPDATE bv_world_texts SET title = 'Скільки монет? [з бази]' WHERE text_kind = 'mission' AND ref_id = 101 AND lang = 'uk'");
-    check(str_contains(page($g, $base . '/bugville.php')['body'], 'Скільки монет? [з бази]'), 'змінена в базі назва місії — на сторінці');
+    check(str_contains(page($g, $base . '/bugville-classic.php')['body'], 'Скільки монет? [з бази]'), 'змінена в базі назва місії — на сторінці');
     $pdo->prepare("UPDATE bv_world_texts SET title = :t WHERE text_kind = 'mission' AND ref_id = 101 AND lang = 'uk'")->execute([':t' => $origTitle]);
     $origTitle = null;
 
     echo "Зареєстрований без прогресу (псевдонім з HTML)\n";
     $u1 = $mk($xssName);
     $j1 = $login($u1);
-    $h1 = page($j1, $base . '/bugville.php')['body'];
+    $h1 = page($j1, $base . '/bugville-classic.php')['body'];
     [, $t1] = go_of($h1);
     check($t1 === 'Почати: Автомат' && str_contains($h1, 'href="account.php"'), 'акаунт без прогресу: «Почати: Автомат», у шапці «Кабінет»');
     check(!str_contains($h1, '<script>alert(1)') && !str_contains($h1, '<img src=x') && str_contains($h1, '&lt;script&gt;alert(1)&lt;/script&gt;'),
@@ -178,7 +178,7 @@ try {
             ->execute([':u' => $u2['id'], ':a' => 900000000 + $u2['id'] * 10 + $i, ':m' => $m, ':s' => $i === 4 ? 2 : 3]);
     }
     $j2 = $login($u2);
-    $h2 = page($j2, $base . '/bugville.php')['body'];
+    $h2 = page($j2, $base . '/bugville-classic.php')['body'];
     [$href2, $t2] = go_of($h2);
     check($t2 === 'Продовжити: 2.1 Порожнє поле' && $href2 === 'bugville-mission.php?m=201', 'з прогресом: «Продовжити: 2.1 Порожнє поле» → 2.1');
     check(!bld_locked($h2, 1) && !bld_locked($h2, 2) && bld_locked($h2, 3), 'Автомат і Пошта відкриті, Бібліотека — із замком');

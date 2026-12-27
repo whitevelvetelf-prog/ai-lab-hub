@@ -481,7 +481,7 @@ $lbBtn = static function (string $act, int $user, string $label, int $report = 0
     <?php else: ?>
         <p class="rep__note">Останній знімок: <?= $lbLatest !== null ? $e(bv_lb_fmt_time($lbLatest['finished_at'])) . ' (дата ' . $e($lbLatest['snap_date']) . ', у таблиці «за весь час» — ' . $lbCount . ' гравців)' : 'ще не було' ?>.
             Приховування, блокування й скидання псевдоніма діють на сторінці рейтингу одразу; знімок перераховується щодня о 00:05.
-            <a href="bugville.php?tab=rating">Відкрити рейтинг</a></p>
+            <a href="bugville-classic.php?tab=rating">Відкрити рейтинг</a></p>
 
         <h2 class="rep__h2">Скарги на псевдоніми (<?= count($reports) ?>)</h2>
         <?php if ($reports === []): ?><p class="bvc-ok">Нових скарг немає.</p><?php else: ?>

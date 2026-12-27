@@ -613,7 +613,7 @@
                     extra: function (b) { o.reward(b, r); },
                     actions: [o.nextUrl ? { text: 'Наступна місія', href: o.nextUrl, primary: true } : null,
                         { text: o.daily ? 'Зіграти ще раз' : cfg.again, onClick: o.onRestart, primary: !o.nextUrl },
-                        { text: 'До карти', href: 'bugville.php' }].filter(Boolean)
+                        { text: 'До карти', href: 'bugville-classic.php' }].filter(Boolean)
                 });
             });
         });
@@ -2846,7 +2846,7 @@
                 if (s.retry_at && !s.open) {
                     box.appendChild(el('p', null, 'Наступна спроба — після ' + localTime(s.retry_at) + '. Поки що можна потренуватися в місіях.'));
                     var rowR = el('p', 'bv-actions');
-                    rowR.appendChild(link('До карти', 'bugville.php', 'bv-btn--ghost'));
+                    rowR.appendChild(link('До карти', 'bugville-classic.php', 'bv-btn--ghost'));
                     box.appendChild(rowR);
                     return;
                 }
@@ -2987,7 +2987,7 @@
                     res.appendChild(ol);
                     var row = el('p', 'bv-actions');
                     if (r.certificate) { row.appendChild(link('Грамота', 'bugville-certificate.php?c=' + encodeURIComponent(r.certificate))); }
-                    row.appendChild(link('До карти', 'bugville.php', 'bv-btn--ghost'));
+                    row.appendChild(link('До карти', 'bugville-classic.php', 'bv-btn--ghost'));
                     res.appendChild(row);
                     if (!r.passed && r.retry_at) {
                         res.appendChild(el('p', 'bv-muted', 'Наступна спроба — після ' + localTime(r.retry_at) + '.'));
@@ -3207,7 +3207,7 @@
         again.addEventListener('click', start);
         row.appendChild(again);
         var map = el('a', 'bv-btn bv-btn--ghost', 'До карти');
-        map.href = 'bugville.php';
+        map.href = 'bugville-classic.php';
         row.appendChild(map);
         box.appendChild(row);
     }
@@ -3391,7 +3391,7 @@
             row.insertBefore(nx, again);
         }
         var map = el('a', 'bv-btn bv-btn--ghost', 'До карти');
-        map.href = 'bugville.php';
+        map.href = 'bugville-classic.php';
         row.appendChild(map);
         res.appendChild(row);
         box.appendChild(res);

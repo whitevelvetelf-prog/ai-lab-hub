@@ -10,7 +10,8 @@ declare(strict_types=1);
  * акаунт має існувати. Гості не беруть участі. Гравці з 0 балів за період у таблицю не потрапляють.
  *
  * Бали рахує лише сервер із bv_xp_log (журнал, який веде сервер): «за весь час» — увесь XP, «тиждень» / «місяць» — XP,
- * зароблений у період. Межа на добу (Europe/Kyiv) — bugville_daily_xp_cap: XP понад неї того дня не рахується.
+ * зароблений у період. Нова гра «30 місць»: бали кожної завершеної зміни (bv_place_shifts, done = 1) — без денної межі,
+ * бо їх рахує й перевіряє сервер за часом зміни (bv-places.php). Межа на добу (Europe/Kyiv) — bugville_daily_xp_cap: XP понад неї того дня не рахується.
  * Рівні бали: вище той, хто раніше набрав свої бали (reached_at), далі — менший user_id; однакових місць немає.
  *
  * Знімок: раз на добу (cron/bugville_leaderboard.php о 00:05 Europe/Kyiv; запасний варіант — перший перегляд дня)
@@ -201,8 +202,18 @@ function bv_lb_compute(PDO $pdo, string $snapDate, string $lang = 'uk'): array
     $dayOf = [];       // кеш: година UTC → день за Києвом
     $tz = bv_lb_tz();
     $utc = new DateTimeZone('UTC');
-    $st = $pdo->prepare('SELECT user_id, xp, created_at FROM bv_xp_log WHERE xp > 0 AND created_at < :c ORDER BY user_id, created_at, id');
-    $st->execute([':c' => $b['cutoff']]);
+    $old = 'SELECT user_id, xp, created_at, id, 0 AS shift FROM bv_xp_log WHERE xp > 0 AND created_at < :c';
+    try {
+        $st = $pdo->prepare("SELECT * FROM ($old UNION ALL SELECT user_id, score, finished_at, id, 1 FROM bv_place_shifts
+                             WHERE done = 1 AND score > 0 AND finished_at < :c2) x ORDER BY user_id, created_at, shift, id");
+        $st->execute([':c' => $b['cutoff'], ':c2' => $b['cutoff']]);
+    } catch (PDOException $e) {
+        if ((string) $e->getCode() !== '42S02') {
+            throw $e;
+        }
+        $st = $pdo->prepare($old . ' ORDER BY user_id, created_at, id');   // database/bugville_places.sql ще не виконано
+        $st->execute([':c' => $b['cutoff']]);
+    }
     while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
         $uid = (int) $r['user_id'];
         if (!isset($players[$uid])) {
@@ -210,14 +221,19 @@ function bv_lb_compute(PDO $pdo, string $snapDate, string $lang = 'uk'): array
         }
         $at = (string) $r['created_at'];
         $xp = (int) $r['xp'];
-        $totalXp[$uid] = ($totalXp[$uid] ?? 0) + $xp;
+        $isShift = (int) $r['shift'] === 1;
+        if (!$isShift) {
+            $totalXp[$uid] = ($totalXp[$uid] ?? 0) + $xp;   // звання старої гри — лише за її XP
+        }
         $hour = substr($at, 0, 13);
         $day = $dayOf[$hour] ??= (new DateTimeImmutable($hour . ':00:00', $utc))->setTimezone($tz)->format('Y-m-d');
-        $got = $cap > 0 ? max(0, min($xp, $cap - ($used[$uid][$day] ?? 0))) : $xp;
+        $got = $cap > 0 && !$isShift ? max(0, min($xp, $cap - ($used[$uid][$day] ?? 0))) : $xp;
         if ($got <= 0) {
             continue;
         }
-        $used[$uid][$day] = ($used[$uid][$day] ?? 0) + $got;
+        if (!$isShift) {
+            $used[$uid][$day] = ($used[$uid][$day] ?? 0) + $got;
+        }
         foreach ($b['periods'] as $p => $def) {
             if ($def['from'] === null || $at >= $def['from']) {
                 $score[$p][$uid] = ($score[$p][$uid] ?? 0) + $got;

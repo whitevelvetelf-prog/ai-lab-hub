@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * AI LAB HUB — тест сторінок гри «Багвіль» (крок 3): bugville.php, bugville-mission.php, bugville-parents.php, register.php.
+ * AI LAB HUB — тест сторінок гри «Багвіль» (крок 3): bugville-classic.php, bugville-mission.php, bugville-parents.php, register.php.
  *   php tests/bugville-pages-e2e.php [http://127.0.0.1:8097]
  * Потрібно локально: міграції № 33 і 34, сид tools/bugville-seed.php, 'bugville_public' => true у config/bugville.local.php.
  *
@@ -106,7 +106,7 @@ try {
     check($cyr === '<p>Хлопчик ходить пішки до школи</p>', 'кириличний рядок із «х» не розривається');
 
     echo "Сторінки\n";
-    $map = http($jar, $base . '/bugville.php');
+    $map = http($jar, $base . '/bugville-classic.php');
     // Етап 0: місії відкриваються по черзі; новий гість бачить лише 1.1, назви ще не досягнутих — «???».
     check($map['code'] === 200 && str_contains($map['body'], 'Скільки монет?') && !str_contains($map['body'], 'Остання монета'),
         'карта 200: є 1.1, назва закритої 1.5 прихована');
@@ -163,7 +163,7 @@ try {
     }
     $ck = $api($jar, $csrf, ['action' => 'scene_finish', 'token' => $st['token']]);
     check(($ck['correct'] ?? false) === true && ($ck['stars'] ?? 0) === 3 && ($ck['would_earn']['xp'] ?? 0) === 20, 'гість: правильно, 3 зірки, would_earn 20 XP');
-    $map2 = http($jar, $base . '/bugville.php');
+    $map2 = http($jar, $base . '/bugville-classic.php');
     $guestXp = preg_match('~<li><i>XP</i> (\d+)</li>~', $map2['body'], $gx) === 1 ? (int) $gx[1] : -1;
     check($guestXp >= 20 && str_contains($map2['body'], 'Зірок: 3 з 3') && str_contains($map2['body'], 'Зареєструйтесь, щоб зберегти'),
         'карта гостя: XP сеансу, 3 зірки в місії, «Зареєструйтесь, щоб зберегти»');
@@ -180,7 +180,7 @@ try {
     }
     check($done['code'] === 302 && $done['location'] === 'bugville-mission.php?m=105', 'після реєстрації — назад у ту саму місію');
     check($uid > 0 && bv_age_confirmed($pdo, $uid), 'вік підтверджено при реєстрації (bv_players)');
-    $map3 = http($jar, $base . '/bugville.php');
+    $map3 = http($jar, $base . '/bugville-classic.php');
     check(bv_totals($pdo, $uid)['xp'] === $guestXp && str_contains($map3['body'], '<li><i>XP</i> ' . $guestXp . '</li>') && str_contains($map3['body'], 'Монети'),
         'гостьові спроби зараховано: XP сеансу на сторінці акаунта, є монети');
     check(str_contains($map3['body'], 'href="account.php"'), 'у шапці — «Кабінет» замість «Увійти»');

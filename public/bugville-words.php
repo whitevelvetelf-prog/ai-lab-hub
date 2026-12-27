@@ -47,11 +47,11 @@ foreach ($book as $w) {
 }
 ksort($levels);
 
-bv_page_start('Книга чарівних слів', ['user' => $account, 'back' => 'bugville.php', 'next' => 'bugville-words.php',
+bv_page_start('Книга чарівних слів', ['user' => $account, 'back' => 'bugville-classic.php', 'next' => 'bugville-words.php',
     'description' => 'Книга чарівних слів Багвіля: англійські слова з вимовою, значенням і прикладом.']);
 ?>
 <main class="bv-main" id="bv-main">
-    <nav class="bv-crumbs" aria-label="Де ви"><a href="bugville.php">Карта</a> › Книга чарівних слів</nav>
+    <nav class="bv-crumbs" aria-label="Де ви"><a href="bugville-classic.php">Карта</a> › Книга чарівних слів</nav>
     <h1 class="bv-title">Книга чарівних слів</h1>
     <section class="bv-card">
         <p class="bv-lead" style="margin-top: 0">Кожна знайдена поломка дарує англійське слово. Слово відкривається, коли ви проходите його місію.</p>
@@ -93,7 +93,7 @@ bv_page_start('Книга чарівних слів', ['user' => $account, 'back
         </section>
     <?php endforeach; ?>
     </div>
-    <p><a class="bv-btn bv-btn--ghost" href="bugville.php">До карти</a></p>
+    <p><a class="bv-btn bv-btn--ghost" href="bugville-classic.php">До карти</a></p>
 </main>
 <?php
 bv_page_end(bv_parents_text() !== null);

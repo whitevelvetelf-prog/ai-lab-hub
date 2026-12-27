@@ -44,10 +44,10 @@ $locked = !bv_exam_open_for($pdo, $progressUid, $examId);
 $finalDone = $final ? bv_exam_final_progress($pdo, $progressUid, $examId) : 0;
 $heading = $final ? 'Підсумковий іспит «' . $lv['title'] . '»' : 'Іспит рівня «' . $lv['title'] . '»';
 
-bv_page_start($final ? 'Підсумковий іспит ' . $lv['path'] : 'Іспит: ' . $lv['title'], ['user' => $account, 'back' => 'bugville.php', 'next' => $self]);
+bv_page_start($final ? 'Підсумковий іспит ' . $lv['path'] : 'Іспит: ' . $lv['title'], ['user' => $account, 'back' => 'bugville-classic.php', 'next' => $self]);
 ?>
 <main class="bv-main" id="bv-main">
-    <nav class="bv-crumbs" aria-label="Де ви"><a href="bugville.php">Карта</a> › <?= $final ? 'Підсумковий іспит' : 'Рівень ' . (int) $lv['id'] . '. ' . bv_h($lv['title']) ?></nav>
+    <nav class="bv-crumbs" aria-label="Де ви"><a href="bugville-classic.php">Карта</a> › <?= $final ? 'Підсумковий іспит' : 'Рівень ' . (int) $lv['id'] . '. ' . bv_h($lv['title']) ?></nav>
     <h1 class="bv-title"><?= bv_h($heading) ?></h1>
     <?php if ($locked && $final): ?>
         <section class="bv-card bv-locked" role="status">
@@ -57,18 +57,18 @@ bv_page_start($final ? 'Підсумковий іспит ' . $lv['path'] : 'І�
                 <p><a class="bv-btn" href="<?= bv_h(auth_login_url($self, 'register.php')) ?>">Створити акаунт <?= bv_min_age() ?>+</a>
                     <a class="bv-btn bv-btn--ghost" href="<?= bv_h(auth_login_url($self)) ?>">Увійти</a></p>
             <?php else: ?>
-                <p><a class="bv-btn" href="bugville.php">До міста</a></p>
+                <p><a class="bv-btn" href="bugville-classic.php">До міста</a></p>
             <?php endif; ?>
         </section>
     <?php elseif ($locked): ?>
         <section class="bv-card bv-locked" role="status">
             <p><span aria-hidden="true">🔒</span> Цей будинок ще закритий. Іспит відкриється разом із ним.</p>
-            <p><a class="bv-btn" href="bugville.php">До міста</a></p>
+            <p><a class="bv-btn" href="bugville-classic.php">До міста</a></p>
         </section>
     <?php elseif (!$enabled): ?>
         <section class="bv-card">
             <p>Іспит цього рівня ще готується. Поки що можна потренуватися в місіях.</p>
-            <p><a class="bv-btn" href="bugville.php">До карти</a></p>
+            <p><a class="bv-btn" href="bugville-classic.php">До карти</a></p>
         </section>
     <?php else: ?>
         <p class="bv-lead"><?= bv_exam_tasks_count($examId) ?> завдань у нових варіантах<?= $final ? ($isMiddle ? ' — з Глав 4 і 5' : ' — з усіх трьох глав') : '' ?>. Щоб скласти, потрібно <?= bv_exam_rule($examId, 'pass_percent') ?>% правильних відповідей.

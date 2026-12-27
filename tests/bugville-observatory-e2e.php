@@ -41,7 +41,7 @@ try {
     echo "1. Гість проходить Глави 1–3 і Рівень 10\n";
     $played = bvt_unlock($base, $jar, $pdo, 1101);
     check($played >= 50, "пройдено місій: {$played}");
-    $home = bvt_http($jar, $base . '/bugville.php?ch=4')['body'];
+    $home = bvt_http($jar, $base . '/bugville-classic.php?ch=4')['body'];
     check(str_contains($home, 'bugville-mission.php?m=1101') && !str_contains($home, 'bugville-mission.php?m=1102'), 'карта Глави 4: 11.1 відкрита, 11.2 закрита');
 
     $gens = [1101 => 'board_risk', 1102 => 'report_impact', 1103 => 'table_estimate', 1104 => 'report_plan', 1105 => 'table_exit'];
@@ -109,7 +109,7 @@ try {
         check(($again['ok'] ?? true) === false, 'після здачі токен закрито');
     }
     echo "{$n}. Рівень 11 пройдено\n";
-    $home = bvt_http($jar, $base . '/bugville.php?ch=4')['body'];
+    $home = bvt_http($jar, $base . '/bugville-classic.php?ch=4')['body'];
     check(substr_count($home, 'class="bvh-again" href="bugville-mission.php?m=11') === 5, 'усі 5 місій Обсерваторії — «Ще раз»');
     check(str_contains($home, 'bugville-mission.php?m=1201') && !str_contains($home, 'bugville-mission.php?m=1202'), 'відкрито 12.1, 12.2 закрита');
 } catch (Throwable $e) {

@@ -177,7 +177,7 @@ try {
     check($ext[0] === [] && !str_contains($gp['body'], '₴') && !preg_match('/грн|оплат/u', $gp['body']), 'без зовнішніх ресурсів і без реальних грошей на сторінці');
     $gb = api($base, $g, csrf_of($gp['body']), ['action' => 'ws_buy', 'item' => 'sticker_star']);
     check($gb['code'] === 403 && ($gb['json']['error'] ?? '') === 'auth_required', 'гість: ws_buy — 403');
-    check(str_contains(page($g, $base . '/bugville.php')['body'], 'href="bugville-workshop.php"'), 'на карті є посилання на Майстерню');
+    check(str_contains(page($g, $base . '/bugville-classic.php')['body'], 'href="bugville-workshop.php"'), 'на карті є посилання на Майстерню');
 
     $h = $mk('http');
     give_coins($pdo, $h['id'], 45);
@@ -196,7 +196,7 @@ try {
     $eq = api($base, $jar, $csrf, ['action' => 'ws_equip', 'kind' => 'background', 'item' => 'bg_sunset']);
     $av = api($base, $jar, $csrf, ['action' => 'ws_avatar', 'avatar' => 'fox']);
     check(($eq['json']['look']['background'] ?? '') === 'bg_sunset' && ($av['json']['look']['avatar'] ?? '') === 'fox', 'фон вдягнуто, аватар — лисичка');
-    $map = page($jar, $base . '/bugville.php')['body'];
+    $map = page($jar, $base . '/bugville-classic.php')['body'];
     check(str_contains($map, 'bvw-bg--bg_sunset') && str_contains($map, 'Монети: 5'), 'карта показує вигляд гравця й монети');
     check(str_contains(page($jar, $base . '/bugville-workshop.php')['body'], 'Вдягнуто'), 'на сторінці фон позначено «Вдягнуто»');
 

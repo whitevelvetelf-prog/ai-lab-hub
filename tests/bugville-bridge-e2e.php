@@ -41,7 +41,7 @@ try {
     echo "1. Гість проходить Глави 1–3 і Рівні 10–11\n";
     $played = bvt_unlock($base, $jar, $pdo, 1201);
     check($played >= 55, "пройдено місій: {$played}");
-    $home = bvt_http($jar, $base . '/bugville.php?ch=4')['body'];
+    $home = bvt_http($jar, $base . '/bugville-classic.php?ch=4')['body'];
     check(str_contains($home, 'bugville-mission.php?m=1201') && !str_contains($home, 'bugville-mission.php?m=1202') && !str_contains($home, 'bvh-reveal4-h'), 'карта Глави 4: 12.1 відкрита, 12.2 закрита, підсумкового екрана ще немає');
 
     $gens = [1201 => 'board_unit', 1202 => 'table_integration', 1203 => 'spec_acceptance', 1204 => 'table_performance', 1205 => 'board_usability'];
@@ -107,10 +107,10 @@ try {
         check(($again['ok'] ?? true) === false, 'після здачі токен закрито');
     }
     echo "{$n}. Глава 4 пройдена\n";
-    $home = bvt_http($jar, $base . '/bugville.php?ch=4')['body'];
+    $home = bvt_http($jar, $base . '/bugville-classic.php?ch=4')['body'];
     check(substr_count($home, 'class="bvh-again" href="bugville-mission.php?m=12') === 5, 'усі 5 місій Мосту — «Ще раз»');
     check(str_contains($home, 'bvh-reveal4-h') && str_contains($home, 'test design'), 'підсумковий екран Глави 4 зі словом test design');
-    $h3 = bvt_http($jar, $base . '/bugville.php?ch=3')['body'];
+    $h3 = bvt_http($jar, $base . '/bugville-classic.php?ch=3')['body'];
     check(!str_contains($h3, 'bvh-reveal4-h'), 'на сторінці Глави 3 підсумку Глави 4 немає');
 } catch (Throwable $e) {
     check(false, 'виняток: ' . $e->getMessage());

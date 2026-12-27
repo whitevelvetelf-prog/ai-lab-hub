@@ -234,9 +234,9 @@ try {
     check(str_contains($saved['body'], 'Збережено') && str_contains($saved['body'], 'Котик-Майстер'), 'імʼя збережено й показано');
     $long = page($j, $base . '/bugville-certificate.php?c=' . $cert, ['csrf' => $cs, 'display_name' => str_repeat('я', 61)]);
     check(str_contains($long['body'], 'не довше за 60'), 'задовге імʼя — помилка');
-    $map = page($j, $base . '/bugville.php');
+    $map = page($j, $base . '/bugville-classic.php');
     check(str_contains($map['body'], '✓ Іспит складено') && str_contains($map['body'], 'bugville-certificate.php?c=' . $cert), 'карта: «Іспит складено» й грамота');
-    check(str_contains(page($g, $base . '/bugville.php')['body'], 'bugville-exam.php?e=1'), 'карта гостя: посилання на іспит рівня 1');
+    check(str_contains(page($g, $base . '/bugville-classic.php')['body'], 'bugville-exam.php?e=1'), 'карта гостя: посилання на іспит рівня 1');
 
     echo "Видалення даних гравця\n";
     $dry = bv_delete_player_data($pdo, $u['id'], true);

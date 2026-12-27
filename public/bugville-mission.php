@@ -46,22 +46,22 @@ if ($word !== null && $wdb !== null) {
     $word = ['word' => $word['word'], 'say' => $wdb['say'], 'meaning' => $wdb['meaning'], 'example' => $wdb['example_en'], 'example_tr' => $wdb['example_tr']];
 }
 
-bv_page_start($ms['n'] . ' ' . $ms['title'], ['user' => $account, 'back' => 'bugville.php', 'next' => $self,
+bv_page_start($ms['n'] . ' ' . $ms['title'], ['user' => $account, 'back' => 'bugville-classic.php', 'next' => $self,
     'body_class' => 'bv-mission-page']);
 ?>
 <main class="bv-main" id="bv-main">
-    <nav class="bv-crumbs" aria-label="Де ви"><a href="bugville.php">Карта</a> › Рівень <?= (int) $ms['level'] ?>. <?= bv_h($ms['level_title']) ?></nav>
+    <nav class="bv-crumbs" aria-label="Де ви"><a href="bugville-classic.php">Карта</a> › Рівень <?= (int) $ms['level'] ?>. <?= bv_h($ms['level_title']) ?></nav>
     <h1 class="bv-title"><span class="bv-mission__n"><?= bv_h($ms['n']) ?></span> <?= bv_h($ms['title']) ?></h1>
 
     <?php if ($locked): ?>
         <section class="bv-card bv-locked" role="status">
             <p><span aria-hidden="true">🔒</span> Ця місія ще закрита. Вона відкриється, коли ви пройдете попередні.</p>
-            <p><a class="bv-btn" href="bugville.php">До міста</a></p>
+            <p><a class="bv-btn" href="bugville-classic.php">До міста</a></p>
         </section>
     <?php elseif (!$play): ?>
         <section class="bv-card">
             <p>Ця місія ще готується. Загляньте трохи згодом.</p>
-            <p><a class="bv-btn" href="bugville.php">До карти</a></p>
+            <p><a class="bv-btn" href="bugville-classic.php">До карти</a></p>
         </section>
     <?php else: ?>
         <div id="bv-game" class="bv-game"

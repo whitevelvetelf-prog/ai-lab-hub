@@ -42,8 +42,8 @@ try {
     echo "1. Гість проходить Глави 1–3\n";
     $played = bvt_unlock($base, $jar, $pdo, 1001);
     check($played >= 45, "пройдено місій: {$played}");
-    $home = bvt_http($jar, $base . '/bugville.php')['body'];
-    check(str_contains($home, 'bugville.php?ch=4') && str_contains($home, 'Планування перевірок'), 'вкладка «Глава 4. Планування перевірок»');
+    $home = bvt_http($jar, $base . '/bugville-classic.php')['body'];
+    check(str_contains($home, 'bugville-classic.php?ch=4') && str_contains($home, 'Планування перевірок'), 'вкладка «Глава 4. Планування перевірок»');
     check(str_contains($home, 'шляху Middle') && str_contains($home, 'bugville-mission.php?m=1001'), 'привітання шляху Middle й кнопка до 10.1');
     check(str_contains($home, 'Порт') && str_contains($home, 'Обсерваторія') && str_contains($home, 'Міст'), 'будинки Порт / Обсерваторія / Міст');
     check(!str_contains($home, 'bugville-mission.php?m=1002') && !str_contains($home, 'bugville-mission.php?m=1101'), '10.2 закрита, Рівень 11 — без посилань');
@@ -125,7 +125,7 @@ try {
         check(str_contains($mp, 'data-word') || str_contains($mp, bv_world_missions()[$mid]['word']), "сторінка місії згадує слово «" . bv_world_missions()[$mid]['word'] . '»');
     }
     echo "{$n}. Рівень 10 пройдено\n";
-    $home = bvt_http($jar, $base . '/bugville.php?ch=4')['body'];
+    $home = bvt_http($jar, $base . '/bugville-classic.php?ch=4')['body'];
     check(substr_count($home, 'class="bvh-again" href="bugville-mission.php?m=10') === 5, 'усі 5 місій Порту — «Ще раз»');
     check(str_contains($home, 'bugville-mission.php?m=1101') && !str_contains($home, 'bugville-mission.php?m=1102'), 'відкрито 11.1, далі — по черзі');
     $words = bvt_http($jar, $base . '/bugville-words.php')['body'];

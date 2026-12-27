@@ -39,7 +39,7 @@ $csrfOf = static fn(string $html) => preg_match('/name="csrf-token" content="([a
 
 try {
     echo "1. Глава 2 закрита для нового гостя\n";
-    $p2 = bvt_http($jar2, $base . '/bugville.php');
+    $p2 = bvt_http($jar2, $base . '/bugville-classic.php');
     $csrf2 = $csrfOf($p2['body']);
     $call2 = static fn(array $d) => bvt_http($jar2, $base . '/bv-api.php', json_encode($d), ['Content-Type: application/json', 'X-CSRF-Token: ' . $csrf2, 'Origin: ' . $base]);
     $s = $call2(['action' => 'start', 'mission' => 401]);
@@ -49,11 +49,11 @@ try {
     echo "2. Гість проходить Главу 1\n";
     $played = bvt_unlock($base, $jar, $pdo, 401);
     check($played >= 15, "пройдено місій Глави 1: {$played}");
-    $home = bvt_http($jar, $base . '/bugville.php')['body'];
-    check(str_contains($home, 'bugville.php?ch=2') && str_contains($home, 'Ратуша') && str_contains($home, 'розповідати про них'),
+    $home = bvt_http($jar, $base . '/bugville-classic.php')['body'];
+    check(str_contains($home, 'bugville-classic.php?ch=2') && str_contains($home, 'Ратуша') && str_contains($home, 'розповідати про них'),
         'карта відкриває Главу 2: будинок «Ратуша», привітання майстра');
     check(str_contains($home, 'bugville-mission.php?m=401') && !str_contains($home, 'bugville-mission.php?m=402'), '4.1 — «Грати», 4.2 — без посилання (закрита до 4.1)');
-    $ch1 = bvt_http($jar, $base . '/bugville.php?ch=1')['body'];
+    $ch1 = bvt_http($jar, $base . '/bugville-classic.php?ch=1')['body'];
     check(str_contains($ch1, 'це називається тестування') && str_contains($ch1, 'Автомат'), '?ch=1: Глава 1 і екран «тестування»');
 
     $page = bvt_http($jar, $base . '/bugville-mission.php?m=401');
@@ -111,7 +111,7 @@ try {
             check(bvt_unlock($base, $jar, $pdo, 403) === 1, '4.2 пройдено помічником — відкрито 4.3');
         }
     }
-    $home = bvt_http($jar, $base . '/bugville.php')['body'];
+    $home = bvt_http($jar, $base . '/bugville-classic.php')['body'];
     check(str_contains($home, 'bugville-mission.php?m=501'), 'після 4.5 відкрито 5.1 (Вокзал)');
     $s601 = $call(['action' => 'start', 'mission' => 601])['json'];
     check(($s601['ok'] ?? true) === false, '6.1 закрита, поки не пройдено Рівень 5');

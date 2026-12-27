@@ -25,16 +25,16 @@ bv_load_missions($pdo);
 $self = 'bugville-daily.php';
 $card = bv_daily_card($pdo, null);
 
-bv_page_start('Поломка дня', ['user' => $account, 'back' => 'bugville.php', 'next' => $self, 'body_class' => 'bv-mission-page',
+bv_page_start('Поломка дня', ['user' => $account, 'back' => 'bugville-classic.php', 'next' => $self, 'body_class' => 'bv-mission-page',
     'description' => 'Поломка дня в Багвілі: одна коротка місія на день, однакова для всіх.']);
 ?>
 <main class="bv-main" id="bv-main">
-    <nav class="bv-crumbs" aria-label="Де ви"><a href="bugville.php">Карта</a> › Поломка дня</nav>
+    <nav class="bv-crumbs" aria-label="Де ви"><a href="bugville-classic.php">Карта</a> › Поломка дня</nav>
     <h1 class="bv-title">Поломка дня</h1>
     <?php if ($card === null): ?>
         <section class="bv-card">
             <p>Поломка дня ще готується. Загляньте трохи згодом.</p>
-            <p><a class="bv-btn" href="bugville.php">До карти</a></p>
+            <p><a class="bv-btn" href="bugville-classic.php">До карти</a></p>
         </section>
     <?php else: ?>
         <p class="bv-lead"><?= bv_h($card['teaser']) ?> Коротка місія: знайдіть щонайменше

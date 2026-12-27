@@ -53,7 +53,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 $display = (string) ($cert['display_name'] ?? '') !== '' ? (string) $cert['display_name'] : 'Помічник майстра';
 $date = date('d.m.Y', strtotime($cert['created_at'] . ' UTC'));
 
-bv_page_start(!empty($lv['final']) ? 'Грамота ' . $lv['path'] : 'Грамота: ' . $lv['title'], ['user' => $account, 'back' => 'bugville.php', 'body_class' => 'bv-cert-page']);
+bv_page_start(!empty($lv['final']) ? 'Грамота ' . $lv['path'] : 'Грамота: ' . $lv['title'], ['user' => $account, 'back' => 'bugville-classic.php', 'body_class' => 'bv-cert-page']);
 ?>
 <main class="bv-main" id="bv-main">
     <article class="bv-cert" aria-label="Грамота">
@@ -82,7 +82,7 @@ bv_page_start(!empty($lv['final']) ? 'Грамота ' . $lv['path'] : 'Грам
             <p class="bv-actions">
                 <button class="bv-btn" type="submit">Зберегти імʼя</button>
                 <button class="bv-btn bv-btn--ghost" type="button" data-print>Надрукувати</button>
-                <a class="bv-btn bv-btn--ghost" href="bugville.php">До карти</a>
+                <a class="bv-btn bv-btn--ghost" href="bugville-classic.php">До карти</a>
             </p>
         </form>
     </section>

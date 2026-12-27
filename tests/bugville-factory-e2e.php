@@ -42,7 +42,7 @@ try {
     echo "1. Гість проходить Глави 1–4 і Рівні 13–14\n";
     $played = bvt_unlock($base, $jar, $pdo, 1501);
     check($played >= 70, "пройдено місій: {$played}");
-    $home = bvt_http($jar, $base . '/bugville.php?ch=5')['body'];
+    $home = bvt_http($jar, $base . '/bugville-classic.php?ch=5')['body'];
     check(str_contains($home, 'bugville-mission.php?m=1501') && !str_contains($home, 'bugville-mission.php?m=1502'), 'карта Глави 5: 15.1 відкрита, 15.2 закрита');
     check(!str_contains($home, 'bvh-reveal5-h'), 'екрана після глави ще немає');
 
@@ -112,12 +112,12 @@ try {
         check(str_contains($mp, bv_world_missions()[$mid]['word']), 'сторінка місії згадує слово «' . bv_world_missions()[$mid]['word'] . '»');
     }
     echo "{$n}. Рівень 15 і Главу 5 пройдено\n";
-    $home = bvt_http($jar, $base . '/bugville.php?ch=5')['body'];
+    $home = bvt_http($jar, $base . '/bugville-classic.php?ch=5')['body'];
     check(substr_count($home, 'class="bvh-again" href="bugville-mission.php?m=15') === 5, 'усі 5 місій Фабрики — «Ще раз»');
     check(str_contains($home, 'bvh-reveal5-h') && str_contains($home, 'QA engineer'), 'екран після глави: «Тепер ви бачите, що відбувається за екраном», QA engineer');
     // Екрани після всіх пройдених глав і привітання мають англійську (сторінка гостя без прогресу їх не показує).
     $GLOBALS['BV_TR_LOG'] = [];
-    foreach (['bugville.php?ch=1', 'bugville.php?ch=2', 'bugville.php?ch=3', 'bugville.php?ch=4', 'bugville.php?ch=5', 'bugville.php?tab=rating', 'bugville-words.php',
+    foreach (['bugville-classic.php?ch=1', 'bugville-classic.php?ch=2', 'bugville-classic.php?ch=3', 'bugville-classic.php?ch=4', 'bugville-classic.php?ch=5', 'bugville-classic.php?tab=rating', 'bugville-words.php',
         'bugville-mission.php?m=1505', 'bugville-workshop.php', 'bugville-exam.php?e=115'] as $c) {
         bv_tr_html(bvt_http($jar, $base . '/' . $c)['body'], 'en');
     }

@@ -43,7 +43,7 @@ try {
     echo "1. Гість проходить Главу 1 і Рівень 4\n";
     $played = bvt_unlock($base, $jar, $pdo, 501);
     check($played >= 20, "пройдено місій: {$played}");
-    $home = bvt_http($jar, $base . '/bugville.php?ch=2')['body'];
+    $home = bvt_http($jar, $base . '/bugville-classic.php?ch=2')['body'];
     check(str_contains($home, 'bugville-mission.php?m=501') && !str_contains($home, 'bugville-mission.php?m=502'), 'на карті 5.1 відкрита, 5.2 ще закрита');
 
     $gens = [501 => 'kiosk_repro', 502 => 'table_env', 503 => 'report_shot', 504 => 'table_log', 505 => 'report_version', 604 => 'kiosk_retest',
@@ -100,8 +100,8 @@ try {
         check(($act($bvm = bvt_moves($r)[0][0], bvt_moves($r)[0][1])['ok'] ?? true) === false, 'після здачі токен закрито');
     }
     echo "{$n}. Що далі\n";
-    $home = bvt_http($jar, $base . '/bugville.php?ch=2')['body'];
-    check(str_contains(bvt_http($jar, $base . '/bugville.php')['body'], 'bugville-mission.php?m=701'), 'Главу 2 пройдено: далі — 7.1 у Главі 3');
+    $home = bvt_http($jar, $base . '/bugville-classic.php?ch=2')['body'];
+    check(str_contains(bvt_http($jar, $base . '/bugville-classic.php')['body'], 'bugville-mission.php?m=701'), 'Главу 2 пройдено: далі — 7.1 у Главі 3');
 } catch (Throwable $e) {
     check(false, 'виняток: ' . $e->getMessage());
 } finally {

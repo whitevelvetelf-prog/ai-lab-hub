@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * AI LAB HUB — наскрізний тест вкладки «Рейтинг» (bugville.php?tab=rating), API leaderboard і CRM «Рейтинг».
+ * AI LAB HUB — наскрізний тест вкладки «Рейтинг» (bugville-classic.php?tab=rating), API leaderboard і CRM «Рейтинг».
  * php tests/bugville-leaderboard-e2e.php [http://ai-lab-hub.test] [--keep | --cleanup]
  *   --keep    — не видаляти тестові дані (для скріншотів); сесії гравців — у файлі, шлях якого друкується.
  *   --cleanup — лише видалити дані, лишені запуском з --keep.
@@ -152,7 +152,7 @@ $login = static function (array $u) use ($base, $pass, &$jars): string {
 
     return $jar;
 };
-$url = static fn(string $period = 'all', array $q = []): string => $base . '/bugville.php?' . http_build_query(['tab' => 'rating', 'period' => $period] + $q);
+$url = static fn(string $period = 'all', array $q = []): string => $base . '/bugville-classic.php?' . http_build_query(['tab' => 'rating', 'period' => $period] + $q);
 $tbody = static function (string $html): string {
     return preg_match('~<tbody>(.*?)</tbody>~s', $html, $m) === 1 ? $m[1] : '';
 };

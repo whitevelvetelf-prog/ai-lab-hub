@@ -44,14 +44,14 @@ function bvt_http(string $jar, string $url, ?string $json = null, array $headers
 
 function bvt_unlock(string $base, string $jar, PDO $pdo, int $target): int
 {
-    $page = bvt_http($jar, $base . '/bugville.php');
+    $page = bvt_http($jar, $base . '/bugville-classic.php');
     $csrf = preg_match('/name="csrf-token" content="([a-f0-9]{64})"/', $page['body'], $m) === 1 ? $m[1] : '';
     $call = static fn(array $d) => bvt_http($jar, $base . '/bv-api.php', json_encode($d + ['lang' => 'uk'], JSON_UNESCAPED_UNICODE),
         ['Content-Type: application/json', 'X-CSRF-Token: ' . $csrf, 'Origin: ' . $base]);
     // Уже пройдені (кнопка «Ще раз» на сторінці міста) не переграємо — менше запитів, без упору в ліміт частоти.
     // Сторінка міста показує одну главу (?ch=N) — збираємо пройдені з усіх відкритих.
     $done = [];
-    foreach ([$page['body'], bvt_http($jar, $base . '/bugville.php?ch=1')['body'], bvt_http($jar, $base . '/bugville.php?ch=2')['body'], bvt_http($jar, $base . '/bugville.php?ch=3')['body'], bvt_http($jar, $base . '/bugville.php?ch=4')['body'], bvt_http($jar, $base . '/bugville.php?ch=5')['body']] as $html) {
+    foreach ([$page['body'], bvt_http($jar, $base . '/bugville-classic.php?ch=1')['body'], bvt_http($jar, $base . '/bugville-classic.php?ch=2')['body'], bvt_http($jar, $base . '/bugville-classic.php?ch=3')['body'], bvt_http($jar, $base . '/bugville-classic.php?ch=4')['body'], bvt_http($jar, $base . '/bugville-classic.php?ch=5')['body']] as $html) {
         preg_match_all('~class="bvh-again" href="bugville-mission\.php\?m=(\d+)"~', $html, $dm);
         $done += array_flip(array_map('intval', $dm[1]));
     }

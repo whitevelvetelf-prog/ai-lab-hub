@@ -44,11 +44,11 @@ if ($uid !== null) {
     }
 }
 
-bv_page_start('Майстерня', ['user' => $account, 'back' => 'bugville.php', 'next' => 'bugville-workshop.php',
+bv_page_start('Майстерня', ['user' => $account, 'back' => 'bugville-classic.php', 'next' => 'bugville-workshop.php',
     'description' => 'Майстерня Багвіля: прикраси для аватара й карти за монети гри.']);
 ?>
 <main class="bv-main" id="bv-main">
-    <nav class="bv-crumbs" aria-label="Де ви"><a href="bugville.php">Карта</a> › Майстерня</nav>
+    <nav class="bv-crumbs" aria-label="Де ви"><a href="bugville-classic.php">Карта</a> › Майстерня</nav>
     <h1 class="bv-title">Майстерня</h1>
     <section class="bv-card">
         <p class="bv-lead" style="margin-top: 0">Тут можна прикрасити свого героя: рамка, наклейка й фон карти. Прикраси купуються лише за монети гри,
@@ -114,7 +114,7 @@ bv_page_start('Майстерня', ['user' => $account, 'back' => 'bugville.php
         </section>
     <?php endforeach; ?>
     </div>
-    <p><a class="bv-btn bv-btn--ghost" href="bugville.php">До карти</a></p>
+    <p><a class="bv-btn bv-btn--ghost" href="bugville-classic.php">До карти</a></p>
 </main>
 <?php
 bv_page_end(bv_parents_text() !== null);

@@ -42,7 +42,7 @@ try {
     echo "1. Гість проходить Главу 1 і 4.1\n";
     $played = bvt_unlock($base, $jar, $pdo, 402);
     check($played >= 16, "пройдено місій: {$played}");
-    $home = bvt_http($jar, $base . '/bugville.php?ch=2')['body'];
+    $home = bvt_http($jar, $base . '/bugville-classic.php?ch=2')['body'];
     check(str_contains($home, 'bugville-mission.php?m=402') && !str_contains($home, 'bugville-mission.php?m=403')
         && !str_contains($home, 'bugville-mission.php?m=601'), 'на карті 4.2 відкрита, 4.3 і 6.1 ще закриті');
 
@@ -105,9 +105,9 @@ try {
         }
     }
     echo "{$n}. Що далі\n";
-    $home = bvt_http($jar, $base . '/bugville.php?ch=2')['body'];
+    $home = bvt_http($jar, $base . '/bugville-classic.php?ch=2')['body'];
     check(str_contains($home, 'bugville-mission.php?m=604'), 'після 6.3 відкрито 6.4');
-    $page = bvt_http($jar, $base . '/bugville.php');
+    $page = bvt_http($jar, $base . '/bugville-classic.php');
     $csrf = $csrfOf($page['body']);
     $s = bvt_http($jar, $base . '/bv-api.php', json_encode(['action' => 'start', 'mission' => 605]),
         ['Content-Type: application/json', 'X-CSRF-Token: ' . $csrf, 'Origin: ' . $base])['json'];

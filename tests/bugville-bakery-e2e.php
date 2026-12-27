@@ -41,10 +41,10 @@ try {
     echo "1. Гість проходить Глави 1–2\n";
     $played = bvt_unlock($base, $jar, $pdo, 701);
     check($played >= 30, "пройдено місій: {$played}");
-    $home = bvt_http($jar, $base . '/bugville.php')['body'];
+    $home = bvt_http($jar, $base . '/bugville-classic.php')['body'];
     check(str_contains($home, 'bugville-mission.php?m=701') && !str_contains($home, 'bugville-mission.php?m=702') && str_contains($home, 'Пекарня')
         && str_contains($home, 'ніби справжня робота'), 'карта Глави 3: 7.1 відкрита, 7.2 закрита, привітання Глави 3');
-    check(str_contains($home, 'bugville.php?ch=3'), 'перемикач глав має Главу 3');
+    check(str_contains($home, 'bugville-classic.php?ch=3'), 'перемикач глав має Главу 3');
 
     $gens = [701 => 'spec_violated', 702 => 'spec_case', 703 => 'board_negative', 704 => 'spec_classes', 705 => 'board_checklist'];
     $n = 2;
@@ -100,7 +100,7 @@ try {
     echo "{$n}. Що далі\n";
     $mp = bvt_http($jar, $base . '/bugville-mission.php?m=705')['body'];
     check(str_contains($mp, 'm=801'), 'з 7.5 «Наступна місія» веде в 8.1');
-    $page = bvt_http($jar, $base . '/bugville.php?ch=3');
+    $page = bvt_http($jar, $base . '/bugville-classic.php?ch=3');
     check(str_contains($page['body'], 'Ярмарок') && str_contains($page['body'], 'Вежа'), 'на карті Глави 3 — будинки Ярмарок і Вежа');
     $csrf = $csrfOf($page['body']);
     $s = bvt_http($jar, $base . '/bv-api.php', json_encode(['action' => 'start', 'mission' => 802]),

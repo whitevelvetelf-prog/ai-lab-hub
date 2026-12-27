@@ -181,7 +181,7 @@ try {
     $again = api($base, $jb, $csrf, ['action' => 'exam_state', 'exam' => 9120])['json'];
     check(($again['passed'] ?? false) && ($again['retry_at'] ?? null) !== null, 'стан: складено, наступна спроба — пізніше');
     foreach ([$g, $ja, $jb] as $jar) {
-        foreach (['bugville.php?ch=3', 'bugville.php?ch=5', 'bugville-exam.php?e=10', 'bugville-exam.php?e=113', 'bugville-exam.php?e=120',
+        foreach (['bugville-classic.php?ch=3', 'bugville-classic.php?ch=5', 'bugville-exam.php?e=10', 'bugville-exam.php?e=113', 'bugville-exam.php?e=120',
             'bugville-certificate.php?c=' . $f['certificate']] as $u) {
             bv_tr_html(page($jar, $base . '/' . $u)['body'], 'en');
         }

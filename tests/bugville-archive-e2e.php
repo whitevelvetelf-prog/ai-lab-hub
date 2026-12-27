@@ -41,7 +41,7 @@ try {
     echo "1. Гість проходить Глави 1–4 і Рівень 13\n";
     $played = bvt_unlock($base, $jar, $pdo, 1401);
     check($played >= 65, "пройдено місій: {$played}");
-    $home = bvt_http($jar, $base . '/bugville.php?ch=5')['body'];
+    $home = bvt_http($jar, $base . '/bugville-classic.php?ch=5')['body'];
     check(str_contains($home, 'bugville-mission.php?m=1401') && !str_contains($home, 'bugville-mission.php?m=1402'), 'карта Глави 5: 14.1 відкрита, 14.2 закрита');
 
     $gens = [1401 => 'report_query', 1402 => 'board_data', 1403 => 'table_database', 1404 => 'table_migration', 1405 => 'table_privacy'];
@@ -112,7 +112,7 @@ try {
         check(str_contains($mp, bv_world_missions()[$mid]['word']), 'сторінка місії згадує слово «' . bv_world_missions()[$mid]['word'] . '»');
     }
     echo "{$n}. Рівень 14 пройдено\n";
-    $home = bvt_http($jar, $base . '/bugville.php?ch=5')['body'];
+    $home = bvt_http($jar, $base . '/bugville-classic.php?ch=5')['body'];
     check(substr_count($home, 'class="bvh-again" href="bugville-mission.php?m=14') === 5, 'усі 5 місій Архіву — «Ще раз»');
     check(str_contains($home, 'bugville-mission.php?m=1501') && !str_contains($home, 'bugville-mission.php?m=1502'), 'далі відкрито 15.1, 15.2 закрита');
     $ex = bvt_http($jar, $base . '/bugville-exam.php?e=114');

@@ -20,7 +20,7 @@ if ($text === null || !bv_pages_visible($account)) {
     bv_not_found();
 }
 
-bv_page_start('Для батьків і вчителів', ['user' => $account, 'back' => 'bugville.php', 'next' => 'bugville.php']);
+bv_page_start('Для батьків і вчителів', ['user' => $account, 'back' => 'bugville-classic.php', 'next' => 'bugville-classic.php']);
 ?>
 <main class="bv-main" id="bv-main">
     <article class="bv-card bv-prose"><?= bv_parents_html($text) ?></article>
